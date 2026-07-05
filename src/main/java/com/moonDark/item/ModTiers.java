@@ -1,4 +1,4 @@
-package com.moonDark.item.MoonDark;
+package com.moonDark.item;
 
 
 import net.minecraft.world.item.Tier;

@@ -2,50 +2,61 @@ package com.moonDark.entity;
 
 import com.moonDark.MoonDark;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
-import com.moonDark.entity.shadowRift.ShadowRiftEntity;
-//import com.moonDark.entity.shadowType.ShadowMageEntity;
+import com.moonDark.entity.null_shadowRift.ShadowRiftEntity;
+import com.moonDark.entity.projectile.ShadowSkullProjectile;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
 import com.moonDark.entity.shadowType.ShadowWarriorEntity;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
 
 public class ModEntities {
 
     public static final DeferredRegister<EntityType<?>> ENTITIES =
-            DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MoonDark.MOD_ID);
+            DeferredRegister.create(Registries.ENTITY_TYPE, MoonDark.MOD_ID);
 
-    public static final RegistryObject<EntityType<ShadowWarriorEntity>> SHADOW_WARRIOR =
+    public static final Supplier<EntityType<ShadowWarriorEntity>> SHADOW_WARRIOR =
             ENTITIES.register("shadow_warrior",
                     () -> EntityType.Builder.of(ShadowWarriorEntity::new, MobCategory.MONSTER)
                             .sized(0.6f, 1.8f)
                             .build("shadow_warrior"));
 
-    public static final RegistryObject<EntityType<ShadowMageEntity>> SHADOW_MAGE =
+    public static final Supplier<EntityType<ShadowMageEntity>> SHADOW_MAGE =
             ENTITIES.register("shadow_mage",
                     () -> EntityType.Builder.of(ShadowMageEntity::new, MobCategory.MONSTER)
                             .sized(0.6f, 1.8f)
                             .build("shadow_mage"));
-    // Регистрация сущности разлома
+
     public static final Supplier<EntityType<ShadowRiftEntity>> SHADOW_RIFT =
             ENTITIES.register("shadow_rift",
                     () -> EntityType.Builder.<ShadowRiftEntity>of(ShadowRiftEntity::new, MobCategory.MISC)
-                            .sized(1.5f, 2.0f)           // размер: ширина 1.5, высота 2.0 блока
-                            .setTrackingRange(64)         // дальность видимости
-                            .setUpdateInterval(20)        // как часто обновляется (тики)
+                            .sized(1.5f, 2.0f)
+                            .setTrackingRange(64)
+                            .setUpdateInterval(20)
                             .setShouldReceiveVelocityUpdates(false)
-                            .fireImmune()                 // не горит в лаве
+                            .fireImmune()
                             .build("shadow_rift")
             );
-    public static final RegistryObject<EntityType<EnergySphereProjectile>> ENERGY_SPHERE =
+
+    public static final Supplier<EntityType<EnergySphereProjectile>> ENERGY_SPHERE =
             ENTITIES.register("energy_sphere",
                     () -> EntityType.Builder.<EnergySphereProjectile>of(
                                     EnergySphereProjectile::new, MobCategory.MISC)
                             .sized(0.5F, 0.5F)
                             .build("energy_sphere")
             );
+
+    public static final Supplier<EntityType<ShadowSkullProjectile>> SHADOW_SKULL =
+            ENTITIES.register("shadow_skull",
+                    () -> EntityType.Builder.<ShadowSkullProjectile>of(
+                                    ShadowSkullProjectile::new,
+                                    MobCategory.MISC
+                            )
+                            .sized(0.5f, 0.5f)
+                            .build("shadow_skull")
+            );
+
 }

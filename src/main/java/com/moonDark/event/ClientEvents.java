@@ -1,50 +1,32 @@
 package com.moonDark.event;
 
-
 import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.MineControllerRenderer;
 import com.moonDark.block.ModBlockEntities;
 import com.moonDark.entity.ModEntities;
-import com.moonDark.entity.shadowRift.ShadowRiftRenderer;
+import com.moonDark.entity.null_shadowRift.ShadowRiftRenderer;
+import com.moonDark.entity.projectile.ShadowSkullRenderer;
 import com.moonDark.entity.shadowType.ShadowMageRender;
 import com.moonDark.entity.shadowType.ShadowWarriorRender;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-import static com.moonDark.bind.KeyBindings.*;
-
-
-@Mod.EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public class ClientEvents {
-    //Клиентская регистрация
-    //Регистрация рендера существа
+
+    // ===== РЕГИСТРАЦИЯ РЕНДЕРЕРОВ =====
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        //Сущности
+        // Сущности
         event.registerEntityRenderer(ModEntities.SHADOW_WARRIOR.get(), ShadowWarriorRender::new);
         event.registerEntityRenderer(ModEntities.SHADOW_MAGE.get(), ShadowMageRender::new);
         event.registerEntityRenderer(ModEntities.SHADOW_RIFT.get(), ShadowRiftRenderer::new);
-        //event.registerEntityRenderer(ModEntities.ENERGY_SPHERE.get(),);
+        event.registerEntityRenderer(ModEntities.SHADOW_SKULL.get(), ShadowSkullRenderer::new);
 
 
-
-        //Блоки
+        // Блоки
         event.registerBlockEntityRenderer(ModBlockEntities.MINE_CONTROLLER.get(), MineControllerRenderer::new);
-
     }
-
-    @SubscribeEvent
-    public static void registerKeys(RegisterKeyMappingsEvent event) {
-        event.register(SUMMON_ALL.get());
-        event.register(CAPTURE.get());
-        event.register(RETURN_ELITE.get());
-        event.register(SUMMON_ELITE_ALL.get());
-        event.register(OPEN_COLLECTION.get());
-    }
-
-
-
 }

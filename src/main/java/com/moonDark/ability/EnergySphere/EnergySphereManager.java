@@ -1,14 +1,10 @@
 package com.moonDark.ability.EnergySphere;
 
-import com.moonDark.effects.particle.ModParticles;
 import com.moonDark.entity.ShadowEntity;
-import com.moonDark.entity.WarriorType;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
-import com.moonDark.entity.projectile.MageFireball;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
-import com.moonDark.stats.ShadowRecord;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;

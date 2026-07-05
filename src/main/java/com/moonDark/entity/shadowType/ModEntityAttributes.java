@@ -2,22 +2,16 @@ package com.moonDark.entity.shadowType;
 
 import com.moonDark.MoonDark;
 import com.moonDark.entity.ModEntities;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 
-import com.moonDark.entity.ShadowEntity;
-import com.moonDark.entity.ShadowEntityFactory;
-import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-
-@Mod.EventBusSubscriber(modid = MoonDark.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = MoonDark.MOD_ID)
 public class ModEntityAttributes {
 
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
-        // Мечник
         event.put(ModEntities.SHADOW_WARRIOR.get(), ShadowWarriorEntity.createAttributes().build());
         event.put(ModEntities.SHADOW_MAGE.get(), ShadowMageEntity.createAttributes().build());
-
-
     }
 }

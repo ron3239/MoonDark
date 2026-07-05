@@ -1,17 +1,15 @@
 package com.moonDark.bind;
 
 import com.moonDark.MoonDark;
-import com.moonDark.ability.EnergySphere.EnergySphereAbility;
 import com.moonDark.client.gui.CollectionScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.InputEvent;
 
-@Mod.EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public class KeyInputHandler {
 
     private static boolean summonPressed = false;
@@ -19,7 +17,7 @@ public class KeyInputHandler {
     private static boolean summonElitePressed = false;
     private static boolean returnPressed = false;
     private static boolean guiPressed = false;
-    private  static boolean spherePressed = false;
+    private static boolean spherePressed = false;
 
     @SubscribeEvent
     public static void onKeyInput(InputEvent.Key event) {
@@ -27,49 +25,51 @@ public class KeyInputHandler {
         if (player == null) return;
 
         // B - созвать всех воинов
-        if (KeyBindings.SUMMON_ALL.get().isDown() && !summonPressed) {
+        if (KeyBindings.SUMMON_ALL.isDown() && !summonPressed) {
             summonPressed = true;
             player.connection.sendCommand("summonall");
-        } else if (!KeyBindings.SUMMON_ALL.get().isDown()) {
+        } else if (!KeyBindings.SUMMON_ALL.isDown()) {
             summonPressed = false;
         }
 
         // N - захватить воина
-        if (KeyBindings.CAPTURE.get().isDown() && !capturePressed) {
+        if (KeyBindings.CAPTURE.isDown() && !capturePressed) {
             capturePressed = true;
             player.connection.sendCommand("shadowcapture");
-        } else if (!KeyBindings.CAPTURE.get().isDown()) {
+        } else if (!KeyBindings.CAPTURE.isDown()) {
             capturePressed = false;
         }
 
-        // M - призвать всех элитных
-        if (KeyBindings.SUMMON_ELITE_ALL.get().isDown() && !summonElitePressed) {
+        // C - призвать всех элитных
+        if (KeyBindings.SUMMON_ELITE_ALL.isDown() && !summonElitePressed) {
             summonElitePressed = true;
             player.connection.sendCommand("shadowsummonall");
-        } else if (!KeyBindings.SUMMON_ELITE_ALL.get().isDown()) {
+        } else if (!KeyBindings.SUMMON_ELITE_ALL.isDown()) {
             summonElitePressed = false;
         }
 
         // R - вернуть элитных воинов в коллекцию
-        if (KeyBindings.RETURN_ELITE.get().isDown() && !returnPressed) {
+        if (KeyBindings.RETURN_ELITE.isDown() && !returnPressed) {
             returnPressed = true;
             player.connection.sendCommand("shadowreturn");
-        } else if (!KeyBindings.RETURN_ELITE.get().isDown()) {
+        } else if (!KeyBindings.RETURN_ELITE.isDown()) {
             returnPressed = false;
         }
+
         // J - открыть коллекцию
-        if (KeyBindings.OPEN_COLLECTION.get().isDown() && !guiPressed) {
+        if (KeyBindings.OPEN_COLLECTION.isDown() && !guiPressed) {
             guiPressed = true;
             System.out.println("Открываем GUI");
             Minecraft.getInstance().setScreen(new CollectionScreen());
-        } else if (!KeyBindings.OPEN_COLLECTION.get().isDown()) {
+        } else if (!KeyBindings.OPEN_COLLECTION.isDown()) {
             guiPressed = false;
         }
 
-        if (KeyBindings.ENERGY_SPHERE.get().isDown() && !spherePressed) {
+        // K - энергетическая сфера
+        if (KeyBindings.ENERGY_SPHERE.isDown() && !spherePressed) {
             spherePressed = true;
             player.connection.sendCommand("sphere");
-        } else if (!KeyBindings.ENERGY_SPHERE.get().isDown()) {
+        } else if (!KeyBindings.ENERGY_SPHERE.isDown()) {
             spherePressed = false;
         }
     }

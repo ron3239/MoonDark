@@ -1,6 +1,5 @@
-package com.moonDark.entity.shadowRift;
+package com.moonDark.entity.null_shadowRift;
 
-import com.moonDark.entity.shadowRift.ShadowRiftEntity;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;

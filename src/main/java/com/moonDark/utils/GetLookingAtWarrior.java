@@ -16,7 +16,7 @@ public class GetLookingAtWarrior {
      * @return ShadowEntity или null, если игрок не смотрит на воина
      */
     public static ShadowEntity getLookingAtWarrior(Player player) {
-        int range = 10;
+        int range = 25;
         Vec3 eyePos = player.getEyePosition();
         Vec3 lookVec = player.getLookAngle();
         Vec3 endPos = eyePos.add(lookVec.scale(range));

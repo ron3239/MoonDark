@@ -1,38 +1,55 @@
 package com.moonDark;
 
+import com.mojang.logging.LogUtils;
 import com.moonDark.block.ModBlockEntities;
 import com.moonDark.block.ModBlocks;
 import com.moonDark.effects.particle.ModParticles;
 import com.moonDark.entity.ModEntities;
 import com.moonDark.entity.shadowType.ModEntityAttributes;
 import com.moonDark.item.Items;
-//import com.moonDark.network.SelectedCollectionDataPacket;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import com.moonDark.world.ModDimensions;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import org.slf4j.Logger;
 
 @Mod(MoonDark.MOD_ID)
 public class MoonDark {
 
     public static final String MOD_ID = "moon_dark";
+    public static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final Logger LOGGER = LogManager.getLogger();
-
-    public MoonDark(FMLJavaModLoadingContext context) {
-        var modEventBus = context.getModEventBus();
+    public MoonDark(IEventBus modEventBus, ModContainer modContainer) {
+        // Регистрация
+        modEventBus.addListener(this::commonSetup);
 
         ModEntities.ENTITIES.register(modEventBus);
-        Items.register(modEventBus);
+        Items.ITEMS.register(modEventBus);
         ModParticles.PARTICLES.register(modEventBus);
-
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
 
-        LOGGER.info("MoonDark Mod loaded");
+        // События
+        NeoForge.EVENT_BUS.register(this);
+
+        ModDimensions.register(modEventBus);
+    }
+
+    private void commonSetup(FMLCommonSetupEvent event) {
+        LOGGER.info("MoonDark Mod loaded!");
     }
 
 
-
+    @SubscribeEvent
+    public void onServerStarting(ServerStartingEvent event) {
+        LOGGER.info("HELLO from server starting");
+    }
 }

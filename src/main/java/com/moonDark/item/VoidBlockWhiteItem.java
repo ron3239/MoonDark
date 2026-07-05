@@ -1,4 +1,10 @@
 package com.moonDark.item;
 
-public class VoidBlockWhiteItem {
+import net.minecraft.world.item.Item;
+
+public class VoidBlockWhiteItem extends Item {
+
+    public VoidBlockWhiteItem() {
+        super(new Properties().stacksTo(64));
+    }
 }

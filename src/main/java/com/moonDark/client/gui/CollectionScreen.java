@@ -120,12 +120,6 @@ public class CollectionScreen extends Screen {
         renameField.setResponder(text -> {});
         addRenderableWidget(renameField);
 
-        // ===== Кнопка ОТПУСТИТЬ =====
-        Button releaseButton = Button.builder(
-                Component.literal("§cОТПУСТИТЬ"),
-                btn -> releaseWarrior()
-        ).bounds(centerX + 250, (int) (this.height / 1.3f), 80, 30).build();
-        addRenderableWidget(releaseButton);
 
         // ===== КНОПКИ ПАГИНАЦИИ (СНИЗУ ПОД СПИСКОМ ВОИНОВ) =====
         int listStartX = this.leftPos + (int) (this.imageWidth * scale) - 270;
@@ -133,27 +127,46 @@ public class CollectionScreen extends Screen {
         int listHeight = 10 * ROW_HEIGHT;
         int paginationY = listStartY + listHeight + 45;
 
-        prevPageButton = Button.builder(
-                Component.literal("<<"),
-                btn -> {
-                    if (currentPage > 0) {
-                        currentPage--;
-                        selectedIndex = -1;
-                    }
-                }
-        ).bounds(listStartX-20, paginationY, 40, 20).build();
+// ===== Кнопка ОТПУСТИТЬ =====
+        CustomButton releaseButton = CustomButton.customBuilder(
+                        Component.literal("§cОТПУСТИТЬ"),
+                        btn -> {releaseWarrior();
+                        }
+                )
+                .bounds(centerX + 250, (int) (this.height / 1.3f), 80, 40)
+                .textureSize(32, 19)
+                .build();
+        addRenderableWidget(releaseButton);
+
+// ===== Кнопка НАЗАД (<<) =====
+        CustomButton prevPageButton = CustomButton.customBuilder(
+                        Component.literal("<<"),
+                        btn -> {
+                            if (currentPage > 0) {
+                                currentPage--;
+                                selectedIndex = -1;
+                            }
+                        }
+                )
+                .bounds(listStartX - 20, paginationY, 40, 20)
+                .textureSize(32, 19)
+                .build();
         addRenderableWidget(prevPageButton);
 
-        nextPageButton = Button.builder(
-                Component.literal(">>"),
-                btn -> {
-                    int maxPage = getMaxPage();
-                    if (currentPage < maxPage) {
-                        currentPage++;
-                        selectedIndex = -1;
-                    }
-                }
-        ).bounds(listStartX + 220, paginationY, 40, 20).build();
+// ===== Кнопка ВПЕРЁД (>>) =====
+        CustomButton nextPageButton = CustomButton.customBuilder(
+                        Component.literal(">>"),
+                        btn -> {
+                            int maxPage = getMaxPage();
+                            if (currentPage < maxPage) {
+                                currentPage++;
+                                selectedIndex = -1;
+                            }
+                        }
+                )
+                .bounds(listStartX + 220, paginationY, 40, 20)
+                .textureSize(32, 19)
+                .build();
         addRenderableWidget(nextPageButton);
     }
 

@@ -1,7 +1,7 @@
 package com.moonDark.item.MoonDark;
 
-import com.moonDark.MoonDark;
 import com.moonDark.ability.ShadowAbilitiesSword;
+import com.moonDark.client.ClientCastlingHandler;
 import com.moonDark.item.ModTiers;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
@@ -10,21 +10,21 @@ import com.moonDark.utils.XPCalculator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoItem;
+import software.bernie.geckolib.animatable.client.GeoRenderProvider;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.util.RenderUtil;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -45,16 +45,15 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
                         .fireResistant()
                         .attributes(SwordItem.createAttributes(
                                 ModTiers.MOON_TIER,
-                                BASE_DAMAGE,
+                                18,
                                 -2.4F
                         ))
         );
     }
 
     @Override
-    public int damageItem(ItemStack stack, int damage, ServerLevel level,
-                          @Nullable ServerPlayer player, java.util.function.Consumer<Item> onBroken) {
-        return super.damageItem(stack, 0, level, player, onBroken);
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity, Consumer<Item> onBroken) {
+        return super.damageItem(stack, 0, entity, onBroken);
     }
 
     @Override
@@ -87,6 +86,38 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         }
 
         return result;
+    }
+    // ===== АНИМАЦИЯ УДЕРЖАНИЯ (КАК ЛУК) =====
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.BOW;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return 72000; // Бесконечное удержание
+    }
+
+    // ===== НАЖАТИЕ ПКМ (НАЧАЛО ПРИЦЕЛИВАНИЯ) =====
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack itemstack = player.getItemInHand(hand);
+        player.startUsingItem(hand);
+
+        if (level.isClientSide()) {
+            ClientCastlingHandler.isCanceled = false;
+            ClientCastlingHandler.clearTarget();
+        }
+
+        return InteractionResultHolder.consume(itemstack);
+    }
+
+    // ===== ОТПУСКАНИЕ ПКМ =====
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
+        if (level.isClientSide() && entity instanceof Player player) {
+            ClientCastlingHandler.onRelease(player);
+        }
     }
 
     // ===== ТУЛТИП (ОПИСАНИЕ) =====
@@ -131,22 +162,6 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
 
     }
 
-    // Вспомогательный метод для прогресс-бара
-    private String createProgressBar(float value, float max, char filled, char empty, String filledColor, String emptyColor) {
-        int barLength = 20;
-        int filledBars = (int) ((value / max) * barLength);
-
-        StringBuilder bar = new StringBuilder(filledColor);
-        for (int i = 0; i < barLength; i++) {
-            if (i < filledBars) {
-                bar.append(filled);
-            } else {
-                bar.append(emptyColor).append(empty);
-            }
-        }
-        return bar.toString();
-    }
-
 
 
     // ===== GECKOLIB =====
@@ -167,18 +182,21 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         return cache;
     }
 
+
     @Override
-    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
+    public void createGeoRenderer(Consumer<GeoRenderProvider> consumer) {
+        consumer.accept(new GeoRenderProvider() {
             private MoonDarkSwordRenderer renderer;
 
             @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (this.renderer == null) {
+            public BlockEntityWithoutLevelRenderer getGeoItemRenderer() {
+                if (renderer == null) {
                     renderer = new MoonDarkSwordRenderer();
                 }
-                return this.renderer;
+                return renderer;
             }
         });
     }
+
+
 }

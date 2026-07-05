@@ -1,6 +1,12 @@
 {
   "item.moon_dark.moondark_sword": "MoonDark Sword",
   "item.moon_dark.moondark_sword.desc": "A legendary sword forged in moonlight",
+  "item.moon_dark.shackles_of_humility": "Shackles of Humility",
+
+  "item.moon_dark.void_shard_black": "Black Void Shard",
+  "item.moon_dark.void_block_black": "Black Void Planks",
+  "item.moon_dark.void_shard_white": "White Void Shard",
+  "item.moon_dark.void_block_white": "White Void Planks",
 
   "entity.moon_dark.shadow_warrior": "Shadow Warrior",
   "entity.moon_dark.shadow_elite": "Elite Shadow Warrior",

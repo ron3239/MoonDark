@@ -1,4 +1,4 @@
-//package com.moonDark.event;
+package com.moonDark.event;//package com.moonDark.event;
 //
 //import com.moonDark.MoonDark;
 //import com.moonDark.item.Items;

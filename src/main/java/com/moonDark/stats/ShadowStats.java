@@ -1,60 +1,37 @@
 package com.moonDark.stats;
 
-import com.moonDark.MoonDark;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.fml.common.Mod;
 
-
-
-@Mod.EventBusSubscriber(modid = MoonDark.MOD_ID)
+// @EventBusSubscriber удалён
 public class ShadowStats {
 
-    // Ключ для хранения в NBT игрока
     private static final String SHADOW_KILLS_KEY = "moondark_shadow_kills";
     private static final String TOTAL_KILLS_KEY = "moondark_total_kills";
 
-    /**
-     * Получить количество теневых убийств (убийств мечом)
-     */
     public static int getShadowKills(Player player) {
         return player.getPersistentData().getInt(SHADOW_KILLS_KEY);
     }
 
-    /**
-     * Добавить теневое убийство
-     */
     public static void addShadowKill(Player player) {
         int current = getShadowKills(player);
         player.getPersistentData().putInt(SHADOW_KILLS_KEY, current + 1);
         addTotalKill(player);
     }
 
-    /**
-     * Получить общее количество убийств (любым оружием)
-     */
     public static int getTotalKills(Player player) {
         return player.getPersistentData().getInt(TOTAL_KILLS_KEY);
     }
 
-    /**
-     * Добавить общее убийство
-     */
     private static void addTotalKill(Player player) {
         int current = getTotalKills(player);
         player.getPersistentData().putInt(TOTAL_KILLS_KEY, current + 1);
     }
 
-    /**
-     * Сбросить статистику игрока
-     */
     public static void resetStats(Player player) {
         player.getPersistentData().putInt(SHADOW_KILLS_KEY, 0);
         player.getPersistentData().putInt(TOTAL_KILLS_KEY, 0);
     }
 
-    /**
-     * Получить ранг/титул по количеству убийств
-     */
     public static String getRank(int kills) {
         if (kills >= 1000) return "§4§l[Владыка]";
         if (kills >= 500) return "§5§l[Легенда]";
@@ -65,9 +42,6 @@ public class ShadowStats {
         return "§8§l[Начинающий]";
     }
 
-    /**
-     * Получить следующий порог для ранга
-     */
     public static int getNextRankThreshold(int kills) {
         if (kills < 10) return 10;
         if (kills < 50) return 50;
@@ -77,5 +51,4 @@ public class ShadowStats {
         if (kills < 1000) return 1000;
         return kills;
     }
-
 }

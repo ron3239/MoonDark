@@ -2,7 +2,7 @@ package com.moonDark.entity.shadowType;
 
 import com.moonDark.entity.ModEntities;
 import com.moonDark.entity.ShadowEntity;
-import com.moonDark.entity.projectile.MageFireball;
+import com.moonDark.entity.projectile.ShadowSkullProjectile;
 import com.moonDark.stats.ShadowRecord;
 import com.moonDark.utils.StatsCalculator;
 import net.minecraft.network.chat.Component;
@@ -238,30 +238,39 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     @Override
     public void performRangedAttack(LivingEntity target, float velocity) {
-
         if (this.level().isClientSide) return;
+
+
+        //todo когда создается маг его attack atribute не высчитывается от уровня монарха. Если монарх 100 то маг появляется с 2 а должен с 8
+        double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE)*4;
 
         this.setAttacking(true);
         this.attackTimer = 0;
 
-        Vec3 spawnPos = this.locatorPosition;
+        // Создаем череп вместо огненного шара
+        ShadowSkullProjectile skull = new ShadowSkullProjectile(
+                this.level(),
+                this,
+                target,
+                damage
+        );
 
-        // Fallback если позиция не получена
+        // Позиция запуска
+        Vec3 spawnPos = this.locatorPosition;
         if (spawnPos == null) {
             Vec3 lookVec = this.getLookAngle();
             spawnPos = this.getEyePosition().add(
-                    lookVec.x * 0.8,
+                    lookVec.x * 1.2,
                     lookVec.y * 0.2,
-                    lookVec.z * 0.8
+                    lookVec.z * 1.2
             );
         }
 
-        MageFireball fireball = new MageFireball(this.level(), this, target, RANGED_DAMAGE);
+        skull.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        this.level().addFreshEntity(skull);
 
-        fireball.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
-        this.level().addFreshEntity(fireball);
-
-        this.playSound(SoundEvents.FIRECHARGE_USE, 1.0f, 1.0f);
+        // Звук атаки
+        this.playSound(SoundEvents.WITHER_SHOOT, 1.0f, 0.8f);
     }
 
     @Override

@@ -1,6 +1,12 @@
 {
   "item.moon_dark.moondark_sword": "Лунная Тьма",
   "item.moon_dark.moondark_sword.desc": "Легендарный меч, выкованный в лунном свете",
+  "item.moon_dark.shackles_of_humility": "Оковы Смирения",
+
+  "item.moon_dark.void_shard_black": "Чёрный осколок Пустоты",
+  "item.moon_dark.void_block_black": "Чёрные доски Пустоты",
+  "item.moon_dark.void_shard_white": "Белый осколок Пустоты",
+  "item.moon_dark.void_block_white": "Белые доски Пустоты",
 
   "entity.moon_dark.shadow_entity": "Теневой воин",
   "entity.moon_dark.shadow_elite": "Элитный теневой воин",
@@ -26,4 +32,7 @@
   "rank.moon_dark.elite": "Элитный",
   "rank.moon_dark.master": "Мастер",
   "rank.moon_dark.legend": "Легенда"
+
+
+
 }

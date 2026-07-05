@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "SSS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "moon_dark:void_shard_black"
+    }
+  },
+  "result": {
+    "id": "moon_dark:void_block_black",
+    "count": 1
+  }
+}
