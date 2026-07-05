@@ -1,0 +1,29 @@
+{
+  "item.moon_dark.moondark_sword": "Лунная Тьма",
+  "item.moon_dark.moondark_sword.desc": "Легендарный меч, выкованный в лунном свете",
+
+  "entity.moon_dark.shadow_entity": "Теневой воин",
+  "entity.moon_dark.shadow_elite": "Элитный теневой воин",
+
+  "key.moon_dark.open_collection": "Открыть коллекцию",
+  "key.moon_dark.collectArmy": "Призвать всех воинов",
+  "key.moon_dark.summon_all": "Призвать всех воинов",
+  "key.moon_dark.capture": "Захватить воина",
+  "key.moon_dark.summon_elite_all": "Призвать всех элитных воинов",
+  "key.moon_dark.return_elite": "Вернуть элитных воинов в коллекцию",
+
+  "key.categories.moon_dark": "Moon Dark",
+
+  "message.moon_dark.army_summoned": "Все воины призваны к тебе",
+  "message.moon_dark.capture_success": "Воин захвачен",
+  "message.moon_dark.capture_failed": "Нет воина для захвата",
+  "message.moon_dark.elite_summoned": "Все элитные воины призваны",
+  "message.moon_dark.elite_returned": "Элитные воины возвращены в коллекцию",
+
+  "rank.moon_dark.novice": "Новичок",
+  "rank.moon_dark.apprentice": "Ученик",
+  "rank.moon_dark.warrior": "Воин",
+  "rank.moon_dark.elite": "Элитный",
+  "rank.moon_dark.master": "Мастер",
+  "rank.moon_dark.legend": "Легенда"
+}

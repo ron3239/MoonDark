@@ -1,0 +1,15 @@
+{
+  "name": "moon_dark:underground_pool",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "location": "moon_dark:dungeon_mine_v1/dungeon_mine_v1_10",
+        "processors": "minecraft:empty",
+        "projection": "rigid",
+        "element_type": "minecraft:single_pool_element"
+      }
+    }
+  ]
+}

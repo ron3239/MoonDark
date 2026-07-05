@@ -1,0 +1,195 @@
+package com.moonDark.entity;
+
+import com.moonDark.entity.ai.OwnerHurtByTargetGoalCustom;
+import com.moonDark.entity.ai.OwnerHurtTargetGoalCustom;
+import com.moonDark.stats.ArmyManager;
+import com.moonDark.stats.ShadowArmy;
+import com.moonDark.stats.ShadowRecord;
+import com.moonDark.utils.StatsCalculator;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
+import software.bernie.geckolib.animation.*;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+public class ShadowEntity extends Monster implements GeoEntity {
+
+    protected UUID ownerUUID;
+    protected String recordId;
+    protected AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
+    protected double lastDamageDealt = 0;
+
+    protected boolean isRangedAttacking = false;
+
+    protected static final RawAnimation IDLE_ANIM = RawAnimation.begin().then("idle", Animation.LoopType.LOOP);
+    protected static final RawAnimation WALK_ANIM = RawAnimation.begin().then("walk", Animation.LoopType.LOOP);
+
+    public ShadowEntity(EntityType<? extends ShadowEntity> type, Level level) {
+        super(type, level);
+        this.setPersistenceRequired();
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        AnimationController<ShadowEntity> controller = new AnimationController<>(this, "controller", 0, this::predicate);
+        controllers.add(controller);
+    }
+
+    protected <E extends ShadowEntity> PlayState predicate(final AnimationState<E> event) {
+        if (event.isMoving()) {
+            event.getController().setAnimation(WALK_ANIM);
+            return PlayState.CONTINUE;
+        }
+        event.getController().setAnimation(IDLE_ANIM);
+        return PlayState.CONTINUE;
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return cache;
+    }
+
+    @Nullable
+    public Player getOwner() {
+        if (ownerUUID == null) return null;
+        return level().getPlayerByUUID(ownerUUID);
+    }
+
+    public void setOwner(Player player) {
+        this.ownerUUID = player.getUUID();
+    }
+
+    public UUID getOwnerUUID() {
+        return ownerUUID;
+    }
+
+    public  void addXPToRecord(int damage, boolean isKill, boolean isBoss) {
+        if (recordId == null || level().isClientSide) return;
+        Player owner = getOwner();
+        if (owner == null) return;
+
+        ShadowArmy army = ArmyManager.getArmy(owner);
+        ShadowRecord record = army.getFromCollection(recordId);
+
+        if (record != null) {
+            int oldRank = record.getCurrentRank();
+            record.addDamage(damage, isKill, isBoss);
+
+            int newRank = record.getCurrentRank();
+            if (newRank > oldRank) {
+                owner.sendSystemMessage(Component.literal(
+                        "§5⚔ Теневой воин §d" + record.getName() +
+                                " §5повышен до ранга §d" + record.getRankName() + "§5! ⚔"
+                ));
+                updateStatsFromRecord(record);
+            }
+            ArmyManager.saveArmy(owner);
+        }
+    }
+
+    public  void updateStatsFromRecord(ShadowRecord record) {
+        StatsCalculator.applyStats(this);
+        String rankPrefix = "§7[" + record.getRankName() + "§7] ";
+        this.setCustomName(Component.literal(rankPrefix + record.getName()));
+        spawnRankUpParticles();
+    }
+
+    protected void spawnXPParticles() {
+        if (level().isClientSide) return;
+        for (int i = 0; i < 8; i++) {
+            level().addParticle(ParticleTypes.HAPPY_VILLAGER,
+                    getX() + (random.nextDouble() - 0.5) * 1.5,
+                    getY() + random.nextDouble() * 1.5,
+                    getZ() + (random.nextDouble() - 0.5) * 1.5,
+                    0, 0.1, 0);
+        }
+    }
+
+    protected void spawnRankUpParticles() {
+        if (level().isClientSide) return;
+        for (int i = 0; i < 30; i++) {
+            level().addParticle(ParticleTypes.DRAGON_BREATH,
+                    getX() + (random.nextDouble() - 0.5) * 2,
+                    getY() + 1 + random.nextDouble() * 2,
+                    getZ() + (random.nextDouble() - 0.5) * 2,
+                    (random.nextDouble() - 0.5) * 0.5,
+                    random.nextDouble() * 0.3,
+                    (random.nextDouble() - 0.5) * 0.5);
+        }
+    }
+
+    public boolean isBossEntity(LivingEntity target) {
+        if (target == null) return false;
+        String type = target.getType().toString().toLowerCase();
+        return type.contains("warden") || type.contains("wither") ||
+                type.contains("ender_dragon") || type.contains("elder_guardian");
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (!level().isClientSide && ownerUUID != null) {
+            Player owner = level().getPlayerByUUID(ownerUUID);
+            if (owner != null) {
+                ShadowArmy army = ArmyManager.getArmy(owner);
+                army.onWarriorDeath(this);
+                ArmyManager.saveArmy(owner);
+            }
+        }
+        super.die(source);
+    }
+
+    // ========== NBT С СОХРАНЕНИЕМ АТРИБУТОВ ==========
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+
+        if (ownerUUID != null) {
+            tag.putUUID("OwnerUUID", ownerUUID);
+        }
+        if (recordId != null) {
+            tag.putString("RecordId", recordId);
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+
+
+        if (tag.hasUUID("OwnerUUID")) {
+            this.ownerUUID = tag.getUUID("OwnerUUID");
+        }
+        if (tag.contains("RecordId")) {
+            this.recordId = tag.getString("RecordId");
+        }
+
+    }
+
+    public void setRecordId(String id) {
+        this.recordId = id;
+    }
+
+    public String getRecordId() {
+        return recordId;
+    }
+}

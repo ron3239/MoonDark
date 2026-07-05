@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "moon_dark:dungeon_mine_v1",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1234567890,
+    "spacing": 100,
+    "separation": 50
+  }
+}

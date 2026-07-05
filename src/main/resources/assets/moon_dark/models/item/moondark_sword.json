@@ -1,0 +1,47 @@
+{
+  "credit": "Made with Blockbench",
+  "parent": "builtin/entity",
+  "texture_size": [
+    128,
+    128
+  ],
+  "textures": {
+    "1": "moon_dark:item/moondark_sword"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        -180,
+        -90,
+        -180
+      ],
+      "translation": [
+        0,
+        -6.75,
+        1
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        0
+      ],
+      "translation": [
+        0,
+        -3,
+        2.75
+      ],
+      "scale": [
+        0.3,
+        0.3,
+        0.3
+      ]
+    }
+  }
+}

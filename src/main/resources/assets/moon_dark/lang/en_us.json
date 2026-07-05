@@ -1,0 +1,29 @@
+{
+  "item.moon_dark.moondark_sword": "MoonDark Sword",
+  "item.moon_dark.moondark_sword.desc": "A legendary sword forged in moonlight",
+
+  "entity.moon_dark.shadow_warrior": "Shadow Warrior",
+  "entity.moon_dark.shadow_elite": "Elite Shadow Warrior",
+
+  "key.moon_dark.open_collection": "Open Collection",
+  "key.moon_dark.collectArmy": "Summon All Warriors",
+  "key.moon_dark.summon_all": "Summon All Warriors",
+  "key.moon_dark.capture": "Capture Warrior",
+  "key.moon_dark.summon_elite_all": "Summon All Elite Warriors",
+  "key.moon_dark.return_elite": "Return Elite Warriors to Collection",
+
+  "key.categories.moon_dark": "Moon Dark",
+
+  "message.moon_dark.army_summoned": "All warriors summoned to your side",
+  "message.moon_dark.capture_success": "Warrior captured",
+  "message.moon_dark.capture_failed": "No warrior to capture",
+  "message.moon_dark.elite_summoned": "All elite warriors summoned",
+  "message.moon_dark.elite_returned": "Elite warriors returned to collection",
+
+  "rank.moon_dark.novice": "Novice",
+  "rank.moon_dark.apprentice": "Apprentice",
+  "rank.moon_dark.warrior": "Warrior",
+  "rank.moon_dark.elite": "Elite",
+  "rank.moon_dark.master": "Master",
+  "rank.moon_dark.legend": "Legend"
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "active=false": {
+      "model": "moon_dark:block/mine_controller"
+    },
+    "active=true": {
+      "model": "moon_dark:block/mine_controller"
+    }
+  }
+}

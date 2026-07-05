@@ -1,0 +1,740 @@
+package com.moonDark.stats;
+
+import com.moonDark.entity.ShadowEntity;
+import com.moonDark.entity.ShadowEntityFactory;
+import com.moonDark.entity.WarriorType;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+import static com.moonDark.utils.GetLookingAtWarrior.getLookingAtWarrior;
+
+
+/**
+ * Управление армией теневых воинов.
+ * <p>
+ * ТРИ списка:
+ * - collection: воины "в кармане" (данные)
+ * - eliteWarriors: призванные элитные воины (из коллекции)
+ * - temporaryWarriors: временные воины (боевые призывы)
+ */
+public class ShadowArmy {
+
+    // ==================== ПОЛЯ ====================
+
+    /**
+     * Коллекция сохранённых воинов (в кармане) - ID -> ShadowRecord
+     */
+    private Map<String, ShadowRecord> collection = new HashMap<>();
+
+    /**
+     * Элитные воины на поле (призванные из коллекции)
+     */
+    private List<ShadowEntity> eliteWarriors = new ArrayList<>();
+
+    /**
+     * Временные воины на поле (боевые призывы)
+     */
+    private List<ShadowEntity> temporaryWarriors = new ArrayList<>();
+
+    /**
+     * Максимальный размер коллекции
+     */
+    private int maxCollectionSize = 30;
+
+    /**
+     * Максимум элитных воинов на поле
+     */
+    private int maxEliteOnField = 30;
+
+
+    /**
+     * Перезарядка после смерти элитного воина (тики)
+     */
+    private int deathCooldownTicks = 20 * 30; // 30 секунд
+
+    // ==================== КОНСТРУКТОРЫ ====================
+
+    public ShadowArmy() {
+        this.collection = new HashMap<>();
+        this.eliteWarriors = new ArrayList<>();
+        this.temporaryWarriors = new ArrayList<>();
+    }
+
+    public ShadowArmy(CompoundTag tag) {
+        this();
+        this.load(tag);
+    }
+
+    // ==================== КОЛЛЕКЦИЯ (в кармане) ====================
+
+    /**
+     * Сохраняет моба в коллекцию.
+     */
+    public boolean saveToCollection(LivingEntity original) {
+        if (collection.size() >= maxCollectionSize) {
+            return false;
+        }
+
+        String id = generateId(original);
+        if (collection.containsKey(id)) {
+            return false;
+        }
+
+        ShadowRecord record = new ShadowRecord(original, id);
+        collection.put(id, record);
+        return true;
+    }
+
+    /**
+     * Захватывает теневого воина, на которого смотрит игрок, в коллекцию.
+     *
+     * @param player игрок
+     * @return true если захват успешен
+     */
+    public boolean captureLookingWarrior(Player player) {
+        ShadowEntity warrior = getLookingAtWarrior(player);
+
+        if (warrior == null) {
+            player.sendSystemMessage(Component.literal("§cВы не смотрите на теневого воина!"));
+            return false;
+        }
+
+        if (warrior.getOwnerUUID() == null || !warrior.getOwnerUUID().equals(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("§cЭто не ваш теневой воин!"));
+            return false;
+        }
+
+        // уже есть в коллекции?
+        if (warrior.getRecordId() != null) {//Если recordId такой уже есть
+            player.sendSystemMessage(Component.literal("§cЭтот воин уже из коллекции! Нельзя клонировать."));
+            return false;
+        }
+
+        if (collection.size() >= maxCollectionSize) {
+            player.sendSystemMessage(Component.literal("§cКоллекция полна! Максимум " + maxCollectionSize + " воинов."));
+            return false;
+        }
+
+        // Сохраняем в коллекцию
+        String id = generateId(warrior);
+        ShadowRecord record = new ShadowRecord(warrior, id);
+        collection.put(id, record);
+
+        temporaryWarriors.remove(warrior);
+        warrior.discard();
+
+        player.sendSystemMessage(
+                Component.literal("§5§l⛓️ §fТеневой воин §d" + warrior.getName().getString() + " §fсохранён в коллекцию!")
+        );
+
+        return true;
+    }
+
+    private String generateId(LivingEntity entity) {
+        String type = entity.getType().getDescriptionId().toString().replace(":", ".");
+        int number = collection.size() + 1;
+        String baseId = type + "_" + number;
+
+        while (collection.containsKey(baseId)) {
+            number++;
+            baseId = type + "_" + number;
+        }
+
+        return baseId;
+    }
+
+    public ShadowRecord getFromCollection(String id) {
+        return collection.get(id);
+    }
+
+    public Collection<ShadowRecord> getAllRecords() {
+        return collection.values();
+    }
+
+    public List<ShadowRecord> getRecordsAsList() {
+        return new ArrayList<>(collection.values());
+    }
+
+    public boolean deleteRecord(String id) {
+        return collection.remove(id) != null;
+    }
+
+    public void toggleFavorite(String id) {
+        ShadowRecord record = collection.get(id);
+        if (record != null) {
+            record.toggleFavorite();
+        }
+    }
+
+    public void clearCollection() {
+        collection.clear();
+    }
+
+    // ==================== ЭЛИТНЫЕ ВОИНЫ (из коллекции) ====================
+
+    /**
+     * Призывает элитного воина из коллекции на поле.
+     */
+    public boolean summonEliteAtPlayerId(String id, Player player, Vec3 position) {
+        ShadowRecord record = collection.get(id);
+
+        if (record == null) return false;
+
+
+        if (!record.isReady()) return false;
+
+
+        if (eliteWarriors.size() >= maxEliteOnField) return false;
+
+
+        if (isEliteAlreadySummoned(id)) {
+            player.sendSystemMessage(Component.literal("§cЭтот воин уже на поле!"));
+            return false;
+        }
+
+        ShadowEntity warrior = ShadowEntityFactory.createEliteFromRecord(record, player.level(), player);
+        warrior.setPos(position.x, position.y, position.z);
+        player.level().addFreshEntity(warrior);
+
+        eliteWarriors.add(warrior);
+        record.onSummon();
+
+        System.out.println("DEBUG: УСПЕХ! Воин " + id + " призван");
+        return true;
+    }
+
+    /**
+     * Призывает всех элитных воинов из коллекции на позицию игрока.
+     *
+     * @param player игрок
+     * @return
+     */
+    public boolean summonAllEliteAtPlayer(Player player) {
+        List<String> ids = new ArrayList<>(collection.keySet());
+
+        if (ids.isEmpty()) {
+            player.sendSystemMessage(Component.literal("§cНет воинов в коллекции!"));
+            return false;
+        }
+
+        // Вычисляем направление за спиной игрока
+        float yaw = player.getYRot();
+        double rad = Math.toRadians(yaw);
+
+        // Направления
+        double forwardX = -Math.sin(rad);
+        double forwardZ = Math.cos(rad);
+        double rightX = Math.cos(rad);
+        double rightZ = Math.sin(rad);
+
+        // Базовая позиция за спиной (2.5 блока назад)
+        double backX = player.getX() - forwardX * 2.5;
+        double backZ = player.getZ() - forwardZ * 2.5;
+        double baseY = player.getY() + 0.2;
+
+        int summoned = 0;
+        int index = 0;
+
+        for (String id : ids) {
+
+
+
+            // Расчёт позиции для каждого воина (дуга полукругом)
+            double offset = (index - (ids.size() - 1) / 2.0) * 1.2;
+            double posX = backX + rightX * offset;
+            double posZ = backZ + rightZ * offset;
+
+            Vec3 position = new Vec3(posX, baseY, posZ);
+
+            if (summonEliteAtPlayerId(id, player, position)) {  // ← передаём position
+                summoned++;
+            }
+            index++;
+            System.out.println("DEBUG: Пытаюсь призвать " + id + ", индекс " + index);
+        }
+
+        player.sendSystemMessage(
+                Component.literal("§5§l⛓️ §fПризвано §d" + summoned + " §fэлитных воинов!")
+        );
+        return true;
+    }
+
+    /**
+     * Призывает элитного воина из коллекции на указанную позицию.
+     *
+     * @param recordId ID записи в коллекции
+     * @param owner владелец
+     * @param position точная позиция спавна
+     * @return true если успешно
+     */
+    public boolean summonEliteAtPosition(String recordId, Player owner, Vec3 position) {
+        ShadowRecord record = collection.get(recordId);
+        if (record == null) {
+            System.out.println("summonEliteAtPosition: Record not found: " + recordId);
+            return false;
+        }
+
+        // Проверка лимита
+        if (eliteWarriors.size() >= maxEliteOnField) {
+            owner.sendSystemMessage(Component.literal("§cДостигнут лимит элитных воинов!"));
+            return false;
+        }
+
+        // Проверка: уже призван?
+        for (ShadowEntity existing : eliteWarriors) {
+            if (recordId.equals(existing.getRecordId())) {
+                System.out.println("summonEliteAtPosition: Already summoned: " + recordId);
+                return false;
+            }
+        }
+
+        // ===== ПРОВЕРКА МИРА =====
+        Level level = owner.level();
+        if (level == null) {
+            System.out.println("summonEliteAtPosition: Level is null!");
+            return false;
+        }
+
+        // ===== ПРОВЕРКА ПОЗИЦИИ =====
+        if (position == null) {
+            System.out.println("summonEliteAtPosition: Position is null!");
+            return false;
+        }
+
+        System.out.println("summonEliteAtPosition: Creating warrior at " + position);
+
+        // Создаём воина
+        ShadowEntity warrior = ShadowEntityFactory.createEliteFromRecord(record, level, owner);
+
+        if (warrior == null) {
+            System.out.println("summonEliteAtPosition: Failed to create warrior");
+            return false;
+        }
+
+        // ===== ПРОВЕРЯЕМ, НЕТ ЛИ УЖЕ ТАКОЙ СУЩНОСТИ =====
+        // Генерируем новый UUID, чтобы избежать конфликтов
+        warrior.setUUID(UUID.randomUUID());
+
+        // Устанавливаем позицию
+        warrior.setPos(position.x, position.y, position.z);
+
+        // ===== ПРИНУДИТЕЛЬНОЕ ДОБАВЛЕНИЕ =====
+        // Пытаемся добавить в мир
+        boolean spawned = level.addFreshEntity(warrior);
+
+        if (!spawned) {
+            System.out.println("summonEliteAtPosition: addFreshEntity failed, trying force spawn...");
+        }
+
+        if (spawned) {
+            eliteWarriors.add(warrior);
+            record.onSummon();
+            System.out.println("summonEliteAtPosition: ✅ Successfully spawned " + record.getName() + " at " + position);
+            return true;
+        }
+
+        System.out.println("summonEliteAtPosition: ❌ Failed to spawn entity");
+        return false;
+    }
+
+    /**
+     * Возвращает элитного воина в коллекцию (спрятать).
+     */
+    public void returnEliteToCollection(ShadowEntity warrior) {
+        if (eliteWarriors.remove(warrior)) {
+            warrior.discard();
+        }
+    }
+
+    /**
+     * Возвращает всех элитных воинов в коллекцию.
+     */
+    public void returnAllEliteToCollection() {
+        for (ShadowEntity warrior : eliteWarriors) {
+            warrior.discard();
+        }
+        eliteWarriors.clear();
+    }
+
+    // ==================== ВРЕМЕННЫЕ ВОИНЫ (боевые призывы) ====================
+
+    /**
+     * Добавляет временного воина на поле (при убийстве моба).
+     */
+    public boolean addTemporaryWarrior(ShadowEntity entity) {
+        this.temporaryWarriors.add(entity);
+        return true;
+    }
+
+
+    /**
+     * Возвращает всех временных воинов (для GUI).
+     */
+    public List<ShadowEntity> getTemporaryWarriors() {
+        return temporaryWarriors;
+    }
+
+    /**
+     * Возвращает всех коллекционных воинов (для GUI).
+     */
+    public List<ShadowEntity> getEliteWarriors() {
+        return eliteWarriors;
+    }
+
+    /**
+     * Удаляет всех временных воинов с поля.
+     */
+    public void clearAllTemporary() {
+        for (ShadowEntity warrior : temporaryWarriors) {
+            warrior.discard();
+        }
+        temporaryWarriors.clear();
+    }
+
+    /**
+     * Удаляет всех  воинов с поля.
+     */
+    public void clearAllArmy() {
+        temporaryWarriors.clear();
+        eliteWarriors.clear();
+    }
+
+    /**
+     * Добавляет элитного воина в поле.
+     */
+    public void addEliteWarrior(ShadowEntity entity) {
+        this.eliteWarriors.add(entity);
+    }
+
+
+    // ==================== ОБРАБОТКА СМЕРТИ ====================
+
+    /**
+     * Вызывается при смерти любого воина на поле.
+     */
+    public void onWarriorDeath(ShadowEntity warrior) {
+        // Проверяем элитных
+        if (eliteWarriors.remove(warrior)) {
+            String recordId = warrior.getRecordId();
+            if (recordId != null) {
+                ShadowRecord record = collection.get(recordId);
+                if (record != null) {
+                    record.startCooldown(deathCooldownTicks);
+                    //System.out.println("DEBUG: Элитный воин умер, КД " + deathCooldownTicks + " тиков");
+                }
+            }
+        }
+
+        // Проверяем временных
+        temporaryWarriors.remove(warrior);
+
+    }
+
+
+    /**
+     * Обновление состояния (каждый тик).
+     */
+    public void tick() {
+        // Обновляем перезарядку в коллекции
+        for (ShadowRecord record : collection.values()) {
+            record.tickCooldown();
+        }
+
+        // Проверка на случай, если воин умер без вызова die() (редко)
+        eliteWarriors.removeIf(warrior -> !warrior.isAlive());
+        temporaryWarriors.removeIf(warrior -> !warrior.isAlive());
+    }
+
+    // ==================== УПРАВЛЕНИЕ АРМИЕЙ ====================
+
+    /**
+     * Включить Ai воины начинают бить всех
+     */
+    public void enableTargeting() {
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
+        }
+    }
+
+
+    /**
+     * Приказ ВСЕМ воинам атаковать цель.
+     */
+    public void orderAllToAttack(LivingEntity target) {
+        enableTargeting();
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) w.setTarget(target);
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) w.setTarget(target);
+        }
+    }
+
+    /**
+     * Приказ ВСЕМ воинам атаковать цель.
+     */
+    public void attackAll(Player player) {
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) {
+                w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
+            }
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) {
+                w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
+            }
+        }
+    }
+
+    /**
+     * Приказ ВСЕМ воинам остановиться.
+     */
+    public void orderAllToStop() {
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) {
+                w.setTarget(null);
+                w.getNavigation().stop();
+            }
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) {
+                w.setTarget(null);
+                w.getNavigation().stop();
+            }
+        }
+    }
+
+    /**
+     * Приказ ВСЕМ воинам следовать за игроком.
+     */
+    public void orderAllToFollow(Player player) {
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) {
+                w.getNavigation().moveTo(player, 1.0);
+            }
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) {
+                w.getNavigation().moveTo(player, 1.0);
+            }
+        }
+    }
+
+    /**
+     * Приказ ВСЕМ воинам идти к игроку.
+     */
+    public static void executeSummon(Player player) {
+        ShadowArmy army = ArmyManager.getArmy(player);
+
+        // Отдаём приказ всем временным воинам
+        for (ShadowEntity warrior : army.getTemporaryWarriors()) {
+            if (warrior.isAlive()) {
+                warrior.targetSelector.disableControlFlag(Goal.Flag.TARGET);
+                warrior.getNavigation().moveTo(player, 1.5);  // идти к игроку
+                warrior.setTarget(null);                      // прекратить атаку
+            }
+        }
+
+//         Отдаём приказ всем элитным воинам (если есть)
+        for (ShadowEntity warrior : army.getEliteWarriors()) {
+            if (warrior.isAlive()) {
+                warrior.getNavigation().moveTo(player, 1.5);
+                warrior.setTarget(null);
+            }
+        }
+
+    }
+
+
+    /**
+     * Убить всех воинов на поле.
+     */
+    public void killAll() {
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) w.discard();
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) w.discard();
+        }
+        eliteWarriors.clear();
+        temporaryWarriors.clear();
+    }
+
+    // ==================== ГЕТТЕРЫ ====================
+
+    public int getCollectionSize() {
+        return collection.size();
+    }
+
+    public int getMaxCollectionSize() {
+        return maxCollectionSize;
+    }
+
+
+
+    public int getEliteCount() {
+        return eliteWarriors.size();
+    }
+
+    public int getMaxEliteOnField() {
+        return maxEliteOnField;
+    }
+
+    public int getTemporaryCount() {
+        return temporaryWarriors.size();
+    }
+
+    public int getTotalActiveCount() {
+        return eliteWarriors.size() + temporaryWarriors.size();
+    }
+
+    public int getReadyCount() {
+        return (int) collection.values().stream().filter(ShadowRecord::isReady).count();
+    }
+
+    public boolean isCollectionFull() {
+        return collection.size() >= maxCollectionSize;
+    }
+
+    public boolean isEliteSlotAvailable() {
+        return eliteWarriors.size() < maxEliteOnField;
+    }
+
+    public List<ShadowEntity> getAllActiveWarriors() {
+        List<ShadowEntity> all = new ArrayList<>();
+        all.addAll(eliteWarriors);
+        all.addAll(temporaryWarriors);
+        return all;
+    }
+
+    public double getTotalActiveDamage() {
+        double total = 0;
+        for (ShadowEntity w : eliteWarriors) {
+            if (w.isAlive()) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        }
+        for (ShadowEntity w : temporaryWarriors) {
+            if (w.isAlive()) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        }
+        return total;
+    }
+
+    /**
+     * Возвращает список записей коллекции, отфильтрованных по типу воина (с возможностью фильтрации по готовности).
+     *
+     * @param type тип воина (WarriorType)
+     * @param onlyReady только готовых к призыву
+     * @return список ShadowRecord
+     */
+    public List<ShadowRecord> getRecordsByType(WarriorType type, boolean onlyReady) {
+        if (type == null) return new ArrayList<>();
+        return collection.values().stream()
+                .filter(record -> record.getWarriorType() != null && record.getWarriorType() == type)
+                .filter(record -> !onlyReady || record.isReady())
+                .collect(Collectors.toList());
+    }
+
+    // ==================== СОРТИРОВКА ДЛЯ GUI ====================
+
+    public List<ShadowRecord> getRecordsSortedByDamage() {
+        return collection.values().stream()
+                .sorted((a, b) -> Double.compare(b.getAttackDamage(), a.getAttackDamage()))
+                .collect(Collectors.toList());
+    }
+
+    public List<ShadowRecord> getRecordsSortedByHealth() {
+        return collection.values().stream()
+                .sorted((a, b) -> Double.compare(b.getMaxHealth(), a.getMaxHealth()))
+                .collect(Collectors.toList());
+    }
+
+    public List<ShadowRecord> getRecordsSortedByKills() {
+        return collection.values().stream()
+                .sorted((a, b) -> Integer.compare(b.getKillsCount(), a.getKillsCount()))
+                .collect(Collectors.toList());
+    }
+
+    // ==================== СОХРАНЕНИЕ ====================
+
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+
+        tag.putInt("MaxCollectionSize", maxCollectionSize);
+        tag.putInt("MaxEliteOnField", maxEliteOnField);
+        tag.putInt("DeathCooldownTicks", deathCooldownTicks);
+
+        ListTag collectionList = new ListTag();
+        for (ShadowRecord record : collection.values()) {
+            collectionList.add(record.save());
+        }
+        tag.put("Collection", collectionList);
+
+        return tag;
+    }
+
+    public void load(CompoundTag tag) {
+        // Если в NBT нет значения, оставляем текущее значение поля
+        if (tag.contains("MaxCollectionSize")) {
+            this.maxCollectionSize = tag.getInt("MaxCollectionSize");
+        }
+        if (tag.contains("MaxEliteOnField")) {
+            this.maxEliteOnField = tag.getInt("MaxEliteOnField");
+        }
+        if (tag.contains("DeathCooldownTicks")) {
+            this.deathCooldownTicks = tag.getInt("DeathCooldownTicks");
+        }
+
+        this.collection.clear();
+
+        ListTag collectionList = tag.getList("Collection", 10);
+        for (int i = 0; i < collectionList.size(); i++) {
+            ShadowRecord record = new ShadowRecord(collectionList.getCompound(i));
+            collection.put(record.getId(), record);
+        }
+
+        this.eliteWarriors.clear();
+        this.temporaryWarriors.clear();
+    }
+
+    // ==================== УТИЛИТЫ ====================
+
+    /**
+     * Проверяет, не призван ли уже этот воин на поле.
+     */
+    private boolean isEliteAlreadySummoned(String id) {
+        for (ShadowEntity w : eliteWarriors) {
+            if (id.equals(w.getRecordId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void increaseMaxCollectionSize(int additional) {
+        this.maxCollectionSize += additional;
+    }
+
+    public void setDeathCooldown(int seconds) {
+        this.deathCooldownTicks = seconds * 20;
+    }
+
+    @Override
+    public String toString() {
+        return String.format("ShadowArmy{collection=%d/%d, elite=%d, temporary=%d, ready=%d}",
+                getCollectionSize(), maxCollectionSize,
+                eliteWarriors.size(), temporaryWarriors.size(),
+                getReadyCount());
+    }
+}
