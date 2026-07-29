@@ -64,13 +64,13 @@ public class WarriorType {
         return REGISTRY.values();
     }
 
-    public static final WarriorType WARRIOR = new WarriorType("warrior",
+    public static final WarriorType WARRIOR = new WarriorType("WARRIOR",
             ModEntities.SHADOW_WARRIOR.get(),
             (record, level, owner) -> ShadowWarriorEntity.createFromRecord(record, level, owner),
             (original, owner) -> ShadowWarriorEntity.createFrom(original, owner)
     );
 
-    public static final WarriorType MAGE = new WarriorType("mage",
+    public static final WarriorType MAGE = new WarriorType("MAGE",
             ModEntities.SHADOW_MAGE.get(),
             (record, level, owner) -> ShadowMageEntity.createFromRecord(record, level, owner),
             (original, owner) -> ShadowMageEntity.createFromMob(original, owner)
