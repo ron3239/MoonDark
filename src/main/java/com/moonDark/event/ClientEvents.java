@@ -4,6 +4,9 @@ import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.MineControllerRenderer;
 import com.moonDark.block.ModBlockEntities;
 import com.moonDark.entity.ModEntities;
+import com.moonDark.entity.figure.ArenaKnightRenderer;
+import com.moonDark.entity.figure.ArenaPawnRenderer;
+import com.moonDark.entity.figure.ArenaRookRenderer;
 import com.moonDark.entity.null_shadowRift.ShadowRiftRenderer;
 import com.moonDark.entity.projectile.ShadowSkullRenderer;
 import com.moonDark.entity.shadowType.ShadowMageRender;
@@ -24,6 +27,10 @@ public class ClientEvents {
         event.registerEntityRenderer(ModEntities.SHADOW_MAGE.get(), ShadowMageRender::new);
         event.registerEntityRenderer(ModEntities.SHADOW_RIFT.get(), ShadowRiftRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_SKULL.get(), ShadowSkullRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARENA_PAWN.get(), ArenaPawnRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARENA_KNIGHT.get(), ArenaKnightRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARENA_ROOK.get(), ArenaRookRenderer::new);
+
 
 
         // Блоки

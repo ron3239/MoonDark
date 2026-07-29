@@ -1,7 +1,7 @@
 package com.moonDark.block;
 
 import com.moonDark.MoonDark;
-import com.moonDark.block.MineController.MineControllerBlockEntity;
+import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredRegister;

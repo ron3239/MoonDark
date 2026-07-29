@@ -3,12 +3,14 @@ package com.moonDark.dungeon;
 import com.moonDark.MoonDark;
 import com.moonDark.block.DungeonTorchBlock;
 import com.moonDark.block.ModBlocks;
+import com.moonDark.dungeon.chess.ChessArenaController;
 import com.moonDark.world.ModDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -66,7 +68,6 @@ public class DungeonManager {
             createTorches(dungeonLevel, spawnPos);
 
 
-
             player.sendSystemMessage(
                     net.minecraft.network.chat.Component.literal("§5§l✦ Ты вошёл в Чистилище Малхора! ✦")
             );
@@ -85,8 +86,7 @@ public class DungeonManager {
         }
 
         // Телепортируем игрока
-        BlockPos spawnPos = data.getSpawnPos();
-        player.teleportTo(dungeonLevel, spawnPos.getX() + 0.5, spawnPos.getY() + 1, spawnPos.getZ() + 0.5, 0, 0);
+        player.teleportTo(dungeonLevel, 4, 101, 21, -90, 0);
     }
 
     // ===== СОЗДАНИЕ ФАКЕЛОВ =====
@@ -173,13 +173,20 @@ public class DungeonManager {
 
         if (dungeonLevel == null) return;
 
-        BlockPos spawnPos = data.getSpawnPos();
-        player.teleportTo(dungeonLevel, spawnPos.getX() + 0.5, spawnPos.getY() + 1, spawnPos.getZ() + 0.5, 0, 0);
+        player.teleportTo(dungeonLevel, 4, 101, 21, -90, 0);
+
+
+
 
         // Восстанавливаем здоровье
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(5.0F);
+
+
+        //Todo если креатив то креатив сохраняем
+        //setCamera
+        player.setGameMode(GameType.ADVENTURE);
     }
 
     // ===== ВЫХОД ИЗ ДАНЖА =====
@@ -193,6 +200,9 @@ public class DungeonManager {
         ServerLevel overworld = player.getServer().overworld();
         BlockPos spawnPos = overworld.getSharedSpawnPos();
         player.teleportTo(overworld, spawnPos.getX() + 0.5, spawnPos.getY() + 1, spawnPos.getZ() + 0.5, 0, 0);
+
+        //Todo если креатив то креатив сохраняем
+        player.setGameMode(GameType.SURVIVAL);
 
         player.sendSystemMessage(
                 net.minecraft.network.chat.Component.literal("§c§l✦ Ты изгнан из Чистилища! ✦")
@@ -230,7 +240,7 @@ public class DungeonManager {
 
             // Менеджер структур
             StructureTemplateManager manager = dungeonLevel.getStructureManager();
-            ResourceLocation templateId = ResourceLocation.fromNamespaceAndPath("moon_dark", "qwe");
+            ResourceLocation templateId = ResourceLocation.fromNamespaceAndPath("moon_dark", "test_table");
             Optional<StructureTemplate> template = manager.get(templateId);
 
 

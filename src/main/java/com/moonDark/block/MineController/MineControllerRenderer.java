@@ -1,6 +1,7 @@
 package com.moonDark.block.MineController;
 
 import com.moonDark.MoonDark;
+import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.model.GeoModel;

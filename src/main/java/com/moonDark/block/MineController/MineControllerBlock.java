@@ -1,8 +1,13 @@
 package com.moonDark.block.MineController;
 
 import com.mojang.serialization.MapCodec;
+import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import com.moonDark.block.ModBlockEntities;
+import com.moonDark.client.gui.CollectionScreen;
+import com.moonDark.client.gui.MineScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -72,47 +77,60 @@ public class MineControllerBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
-        if (level.isClientSide) return InteractionResult.SUCCESS;
 
         if (level.getBlockEntity(pos) instanceof MineControllerBlockEntity be) {
 
             boolean isActive = state.getValue(ACTIVE);
 
+            // ===== БЛОК АКТИВЕН - ОТКРЫВАЕМ GUI =====
             if (isActive) {
-                player.sendSystemMessage(
-                        net.minecraft.network.chat.Component.literal("§a🌀 Контроллер уже активирован!")
-                );
+                if (level.isClientSide) {
+                    Minecraft.getInstance().setScreen(new MineScreen(pos));
+                    return InteractionResult.SUCCESS;
+                }
                 return InteractionResult.SUCCESS;
             }
 
+            // ===== РЕЙД ИДЕТ =====
             if (be.isRaidActive()) {
-                player.sendSystemMessage(
-                        net.minecraft.network.chat.Component.literal(
-                                "§e⚔️ Идёт волна §6" + be.getCurrentWave() + "§e/§6" + be.getTotalWaves() +
-                                        " §e(§f" + be.getMobsAlive() + "§e мобов осталось)"
-                        )
-                );
+                if (!level.isClientSide) {
+                    player.sendSystemMessage(
+                            Component.literal("§e⚔️ Идёт волна §6" + be.getCurrentWave() + "§e/§6" + be.getTotalWaves() +
+                                    " §e(§f" + be.getMobsAlive() + "§e мобов осталось)")
+                    );
+                }
                 return InteractionResult.SUCCESS;
             }
 
+            // ===== ВОЛНЫ ЗАВЕРШЕНЫ - АКТИВИРУЕМ БЛОК =====
             if (be.isWavesComplete()) {
-                be.startAnimation();
-                level.setBlock(pos, state.setValue(ACTIVE, true), 3);
-                level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 100.0f, 0.5f);
+                if (!level.isClientSide) {
+                    be.startAnimation();
+                    level.setBlock(pos, state.setValue(ACTIVE, true), 3);
+                    level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 100.0f, 0.5f);
+
+                    player.sendSystemMessage(
+                            Component.literal("§a§l✅ Рейд завершен! Шахта активирована!")
+                    );
+                }
                 return InteractionResult.SUCCESS;
             }
 
-            be.activate();
-            level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 100.0f, 0.5f);
+            // ===== ЗАПУСКАЕМ РЕЙД =====
+            if (!level.isClientSide) {
+                System.out.println("useWithoutItem: запускаем рейд");
+                be.activate();  // ← Теперь здесь state.isActive = true
 
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal(
-                            "§c⚔️ Начинается рейд! Всего §6" + be.getTotalWaves() + " §cволн!"
-                    )
-            );
 
-            if (player instanceof ServerPlayer serverPlayer) {
-                be.addPlayerToBossBar(serverPlayer);
+                level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 100.0f, 0.5f);
+
+                player.sendSystemMessage(
+                        Component.literal("§c⚔️ Начинается рейд! Всего §6" + be.getTotalWaves() + " §cволн!")
+                );
+
+                if (player instanceof ServerPlayer serverPlayer) {
+                    be.addPlayerToBossBar(serverPlayer);
+                }
             }
         }
 
@@ -133,10 +151,14 @@ public class MineControllerBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        System.out.println("!!! getTicker() ВЫЗВАН !!! level.isClientSide=" + level.isClientSide());
+
         if (!level.isClientSide) {
+            System.out.println("getTicker: возвращаем серверный тикер");
             return createTickerHelper(type, ModBlockEntities.MINE_CONTROLLER.get(),
                     (lvl, pos, st, be) -> ((MineControllerBlockEntity) be).tick(lvl, pos, st));
         } else {
+            System.out.println("getTicker: возвращаем клиентский тикер");
             return createTickerHelper(type, ModBlockEntities.MINE_CONTROLLER.get(),
                     (lvl, pos, st, be) -> ((MineControllerBlockEntity) be).clientTick());
         }

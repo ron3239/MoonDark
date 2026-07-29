@@ -33,6 +33,7 @@ public class ShadowRecord {
     private boolean isCommander;    // Командир отряда (один на армию)
     private int cooldownTicks;      // Оставшиеся тики перезарядки (0 = готов)
     private boolean isOnCooldown;   // На перезарядке ли
+    private boolean isWorking;
 
     // === СТАТИСТИКА ===
     private int summonCount;        // Сколько раз был призван
@@ -75,6 +76,7 @@ public class ShadowRecord {
         this.isCommander = false;
         this.cooldownTicks = 0;
         this.isOnCooldown = false;
+        this.isWorking = false;
 
         // Статистика
         this.summonCount = 0;
@@ -103,7 +105,7 @@ public class ShadowRecord {
         this.id = tag.getString("Id");
         this.name = tag.getString("Name");
         String typeName = tag.getString("warriorType");
-        this.warriorType = WarriorType.valueOf(typeName);
+        this.warriorType = WarriorType.byName(typeName);
 
         this.maxHealth = tag.getDouble("MaxHealth");
         this.attackDamage = tag.getDouble("AttackDamage");
@@ -115,6 +117,8 @@ public class ShadowRecord {
         this.isCommander = tag.getBoolean("IsCommander");
         this.cooldownTicks = tag.getInt("CooldownTicks");
         this.isOnCooldown = tag.getBoolean("IsOnCooldown");
+        this.isWorking = tag.getBoolean("IsWorking");
+
 
         this.summonCount = tag.getInt("SummonCount");
         this.killsCount = tag.getInt("KillsCount");
@@ -146,7 +150,7 @@ public class ShadowRecord {
 
         tag.putString("Id", id);
         tag.putString("Name", name);
-        tag.putString("warriorType", warriorType.name());
+        tag.putString("warriorType", warriorType.getName());
 
         tag.putDouble("MaxHealth", maxHealth);
         tag.putDouble("AttackDamage", attackDamage);
@@ -158,6 +162,7 @@ public class ShadowRecord {
         tag.putBoolean("IsCommander", isCommander);
         tag.putInt("CooldownTicks", cooldownTicks);
         tag.putBoolean("IsOnCooldown", isOnCooldown);
+        tag.putBoolean("IsWorking",isWorking);
 
         tag.putInt("SummonCount", summonCount);
         tag.putInt("KillsCount", killsCount);
@@ -198,6 +203,8 @@ public class ShadowRecord {
         this.cooldownTicks = ticks;
         this.isOnCooldown = true;
     }
+
+
 
     /**
      * Снимает перезарядку (делает воина готовым к призыву).
@@ -288,6 +295,7 @@ public class ShadowRecord {
     public int getCooldownTicks() { return cooldownTicks; }
     public int getCooldownSeconds() { return cooldownTicks / 20; }
     public boolean isReady() { return !isOnCooldown; }
+    public boolean isWorking() { return isWorking; }
 
     public int getSummonCount() { return summonCount; }
     public int getKillsCount() { return killsCount; }
@@ -364,6 +372,7 @@ public class ShadowRecord {
     public void setCustomTexture(String texture) { this.customTexture = texture; }
     public void setGlowColor(int color) { this.glowColor = color; }
     public void setWarriorType(WarriorType type) { this.warriorType = type; }
+    public void setWorking(boolean working) { this.isWorking = working; }
 
     // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
 
@@ -406,71 +415,4 @@ public class ShadowRecord {
                 id, name, maxHealth, attackDamage, killsCount);
     }
 
-
-//// ========== СЕТЕВОЙ КОДЕК ==========
-//
-//
-//public ShadowRecord() {}
-//    /**
-//     * StreamCodec для передачи ShadowRecord по сети.
-//     */
-//    public static final StreamCodec<RegistryFriendlyByteBuf, ShadowRecord> STREAM_CODEC =
-//            StreamCodec.of(ShadowRecord::encode, ShadowRecord::decode);
-//
-//    /**
-//     * Сериализация (упаковка) записи в байтовый буфер.
-//     */
-//    public static void encode(RegistryFriendlyByteBuf buf, ShadowRecord record) {
-//        buf.writeUtf(record.id);
-//        buf.writeUtf(record.name);
-//        buf.writeUtf(record.originalType);
-//        buf.writeDouble(record.maxHealth);
-//        buf.writeDouble(record.attackDamage);
-//        buf.writeDouble(record.movementSpeed);
-//        buf.writeDouble(record.armor);
-//        buf.writeDouble(record.knockbackResistance);
-//        buf.writeBoolean(record.isFavorite);
-//        buf.writeBoolean(record.isCommander);
-//        buf.writeInt(record.cooldownTicks);
-//        buf.writeBoolean(record.isOnCooldown);
-//        buf.writeInt(record.summonCount);
-//        buf.writeInt(record.killsCount);
-//        buf.writeInt(record.damageDealt);
-//        buf.writeLong(record.firstSummonTime);
-//        buf.writeLong(record.lastSummonTime);
-//        buf.writeBoolean(record.customTexture != null);
-//        if (record.customTexture != null) {
-//            buf.writeUtf(record.customTexture);
-//        }
-//        buf.writeInt(record.glowColor);
-//    }
-//
-//    /**
-//     * Десериализация (распаковка) записи из байтового буфера.
-//     */
-//    public static ShadowRecord decode(RegistryFriendlyByteBuf buf) {
-//        ShadowRecord record = new ShadowRecord(); // Теперь этот конструктор существует!
-//        record.id = buf.readUtf();
-//        record.name = buf.readUtf();
-//        record.originalType = buf.readUtf();
-//        record.maxHealth = buf.readDouble();
-//        record.attackDamage = buf.readDouble();
-//        record.movementSpeed = buf.readDouble();
-//        record.armor = buf.readDouble();
-//        record.knockbackResistance = buf.readDouble();
-//        record.isFavorite = buf.readBoolean();
-//        record.isCommander = buf.readBoolean();
-//        record.cooldownTicks = buf.readInt();
-//        record.isOnCooldown = buf.readBoolean();
-//        record.summonCount = buf.readInt();
-//        record.killsCount = buf.readInt();
-//        record.damageDealt = buf.readInt();
-//        record.firstSummonTime = buf.readLong();
-//        record.lastSummonTime = buf.readLong();
-//        if (buf.readBoolean()) {
-//            record.customTexture = buf.readUtf();
-//        }
-//        record.glowColor = buf.readInt();
-//        return record;
-//    }
 }

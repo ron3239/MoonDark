@@ -2,8 +2,10 @@ package com.moonDark.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.moonDark.dungeon.DungeonManager;
+import com.moonDark.dungeon.chess.ChessArenaController;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
 public class DungeonCommand {
@@ -33,6 +35,14 @@ public class DungeonCommand {
                                         return 1;
                                     }
                                     return 0;
+                                })
+                        )
+                        .then(Commands.literal("startarena")
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    BlockPos cornerPos = new BlockPos(7, 101, 1);
+                                    ChessArenaController.getInstance().startArena(player, cornerPos);
+                                    return 1;
                                 })
                         )
         );

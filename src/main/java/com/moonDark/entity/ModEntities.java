@@ -1,6 +1,9 @@
 package com.moonDark.entity;
 
 import com.moonDark.MoonDark;
+import com.moonDark.entity.figure.ArenaKnightEntity;
+import com.moonDark.entity.figure.ArenaPawnEntity;
+import com.moonDark.entity.figure.ArenaRookEntity;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
 import com.moonDark.entity.null_shadowRift.ShadowRiftEntity;
 import com.moonDark.entity.projectile.ShadowSkullProjectile;
@@ -49,6 +52,7 @@ public class ModEntities {
                             .build("energy_sphere")
             );
 
+    //Снаряды
     public static final Supplier<EntityType<ShadowSkullProjectile>> SHADOW_SKULL =
             ENTITIES.register("shadow_skull",
                     () -> EntityType.Builder.<ShadowSkullProjectile>of(
@@ -57,6 +61,35 @@ public class ModEntities {
                             )
                             .sized(0.5f, 0.5f)
                             .build("shadow_skull")
+            );
+    // Фигуры
+    public static final Supplier<EntityType<ArenaPawnEntity>> ARENA_PAWN =
+            ENTITIES.register("arena_pawn",
+                    () -> EntityType.Builder.<ArenaPawnEntity>of(
+                                    ArenaPawnEntity::new,
+                                    MobCategory.MISC
+                            )
+                            .sized(5.0f, 7.0f) // Базовый размер, хитбокс масштабируется в коде
+                            .build("arena_pawn")
+            );
+    public static final Supplier<EntityType<ArenaKnightEntity>> ARENA_KNIGHT =
+            ENTITIES.register("arena_knight",
+                    () -> EntityType.Builder.<ArenaKnightEntity>of(
+                                    ArenaKnightEntity::new,
+                                    MobCategory.MISC
+                            )
+                            .sized(5.0f, 7.0f)
+                            .build("arena_knight")
+            );
+
+    public static final Supplier<EntityType<ArenaRookEntity>> ARENA_ROOK =
+            ENTITIES.register("arena_rook",
+                    () -> EntityType.Builder.<ArenaRookEntity>of(
+                                    ArenaRookEntity::new,
+                                    MobCategory.MISC
+                            )
+                            .sized(5.0f, 7.0f)
+                            .build("arena_rook")
             );
 
 }
