@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:ender_pearl" },
+    { "item": "minecraft:obsidian" },
+    { "item": "minecraft:obsidian" },
+    { "item": "minecraft:amethyst_shard" },
+    { "item": "minecraft:ink_sac" }
+  ],
+  "result": {
+    "id": "moon_dark:malhor_dust",
+    "count": 1
+  }
+}

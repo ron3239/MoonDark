@@ -22,6 +22,10 @@ public class Items {
     public static final DeferredItem<SpawnEggItem> REAPER_KNIGHT_SPAWN_EGG = ITEMS.register("reaper_knight_spawn_egg",
             () -> new SpawnEggItem(ModEntities.REAPER_KNIGHT.get(), 0x232833, 0x391019, new Item.Properties()));
 
+    /** Пыль Малхора: вход в данж 40-го дня через сон. */
+    public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
+            MalhorDustItem::new);
+
     // ===== НОВЫЕ МАТЕРИАЛЫ =====
     public static final DeferredItem<VoidShardBlackItem> BLACK_SHARD = ITEMS.register("void_shard_black",
             VoidShardBlackItem::new);
