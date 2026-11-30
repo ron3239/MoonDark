@@ -3,6 +3,7 @@ package com.moonDark.network;
 import com.moonDark.MoonDark;
 import com.moonDark.ability.ShadowAbilitiesSword;
 import com.moonDark.config.MoonDarkConfig;
+import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.item.MoonDark.MoonDarkSword;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -37,6 +38,7 @@ public record ServerboundCastlingPacket(int targetId) implements CustomPacketPay
         context.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer) context.player();
             if (player == null) return;
+            if (!PlayerClasses.isMonarch(player)) return;
 
             Level level = player.level();
             Entity entity = level.getEntity(packet.targetId());

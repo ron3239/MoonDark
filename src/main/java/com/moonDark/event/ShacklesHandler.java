@@ -5,6 +5,7 @@ import com.moonDark.entity.ShadowEntity;
 import com.moonDark.item.Items;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
+import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import net.minecraft.core.particles.ParticleTypes;
@@ -30,6 +31,7 @@ public class ShacklesHandler {
     public static void onPlayerHurt(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
 
+        if (!PlayerClasses.isMonarch(player)) return;
         if (!hasShacklesInCurios(player)) return;
 
         UUID uuid = player.getUUID();

@@ -3,6 +3,7 @@ package com.moonDark.item.MoonDark;
 import com.moonDark.ability.ShadowAbilitiesSword;
 import com.moonDark.client.ClientHooks;
 import com.moonDark.item.ModTiers;
+import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.stats.ShadowStats;
 import com.moonDark.utils.XPCalculator;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -57,7 +58,8 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         boolean result = super.hurtEnemy(stack, target, attacker);
 
-        if (!attacker.level().isClientSide && attacker instanceof Player player) {
+        // Бонусы меча и взлом работают только у Теневого Монарха
+        if (!attacker.level().isClientSide && attacker instanceof Player player && PlayerClasses.isMonarch(player)) {
             Level level = attacker.level();
 
             // Получаем бонус от уровня Монарха

@@ -1,6 +1,7 @@
 package com.moonDark.player;
 
 import com.moonDark.entity.ShadowEntity;
+import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.utils.StatsCalculator;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -40,6 +41,8 @@ public class MonarchEvents {
     }
 
     private static void giveMonarchXP(Player player, LivingEntity target) {
+        // Опыт получает только игрок с классом: без класса прокачки нет
+        if (!PlayerClasses.hasClass(player)) return;
         int xpGain = calculateMonarchXP(target);
         boolean leveledUp = MonarchManager.addXp(player, xpGain);
 

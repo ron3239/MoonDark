@@ -10,6 +10,7 @@ import com.moonDark.ability.EnergySphere.EnergySphereManager;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
+import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import com.moonDark.stats.ShadowStats;
@@ -86,6 +87,7 @@ public class ShadowStatsCommand {
                         .executes(context -> {
                             CommandSourceStack source = context.getSource();
                             if (source.getEntity() instanceof Player player) {
+                                if (!PlayerClasses.requireMonarch(player)) return 0;
                                 ShadowArmy.executeSummon(player);
                             }
                             return 1;
@@ -98,6 +100,7 @@ public class ShadowStatsCommand {
                         .executes(context -> {
                             CommandSourceStack source = context.getSource();
                             if (source.getEntity() instanceof Player player) {
+                                if (!PlayerClasses.requireMonarch(player)) return 0;
                                 ShadowArmy army = ArmyManager.getArmy(player);
                                 army.captureLookingWarrior(player);
                                 ArmyManager.syncToClient(player);
@@ -112,6 +115,7 @@ public class ShadowStatsCommand {
                         .executes(context -> {
                             CommandSourceStack source = context.getSource();
                             if (source.getEntity() instanceof Player player) {
+                                if (!PlayerClasses.requireMonarch(player)) return 0;
                                 ShadowArmy army = ArmyManager.getArmy(player);
                                 army.summonAllEliteAtPlayer(player);
                             }
@@ -124,6 +128,7 @@ public class ShadowStatsCommand {
                         .executes(context -> {
                             CommandSourceStack source = context.getSource();
                             if (source.getEntity() instanceof Player player) {
+                                if (!PlayerClasses.requireMonarch(player)) return 0;
                                 ShadowArmy army = ArmyManager.getArmy(player);
                                 army.returnAllEliteToCollection();
                                 player.sendSystemMessage(
@@ -221,6 +226,7 @@ public class ShadowStatsCommand {
                         .executes(context -> {
                             CommandSourceStack source = context.getSource();
                             if (source.getEntity() instanceof Player player) {
+                                if (!PlayerClasses.requireMonarch(player)) return 0;
                                 if (EnergySphereManager.getInstance().isSphereActive(player)) {
                                     // Если сфера активна - выстреливаем
                                     EnergySphereAbility.activate(player);
