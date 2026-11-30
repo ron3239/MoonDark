@@ -10,6 +10,9 @@
 
   "entity.moon_dark.shadow_entity": "Теневой воин",
   "entity.moon_dark.shadow_elite": "Элитный теневой воин",
+  "entity.moon_dark.reaper_knight": "Рыцарь-жнец",
+
+  "item.moon_dark.reaper_knight_spawn_egg": "Яйцо призыва рыцаря-жнеца",
 
   "key.moon_dark.open_collection": "Открыть коллекцию",
   "key.moon_dark.collectArmy": "Призвать всех воинов",

@@ -10,6 +10,9 @@
 
   "entity.moon_dark.shadow_warrior": "Shadow Warrior",
   "entity.moon_dark.shadow_elite": "Elite Shadow Warrior",
+  "entity.moon_dark.reaper_knight": "Reaper Knight",
+
+  "item.moon_dark.reaper_knight_spawn_egg": "Reaper Knight Spawn Egg",
 
   "key.moon_dark.open_collection": "Open Collection",
   "key.moon_dark.collectArmy": "Summon All Warriors",

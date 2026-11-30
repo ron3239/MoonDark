@@ -9,6 +9,7 @@ import com.moonDark.entity.figure.ArenaPawnRenderer;
 import com.moonDark.entity.figure.ArenaRookRenderer;
 import com.moonDark.entity.null_shadowRift.ShadowRiftRenderer;
 import com.moonDark.entity.projectile.ShadowSkullRenderer;
+import com.moonDark.entity.reaperKnight.ReaperKnightRenderer;
 import com.moonDark.entity.shadowType.ShadowMageRender;
 import com.moonDark.entity.shadowType.ShadowWarriorRender;
 import net.neoforged.api.distmarker.Dist;
@@ -25,6 +26,7 @@ public class ClientEvents {
         // Сущности
         event.registerEntityRenderer(ModEntities.SHADOW_WARRIOR.get(), ShadowWarriorRender::new);
         event.registerEntityRenderer(ModEntities.SHADOW_MAGE.get(), ShadowMageRender::new);
+        event.registerEntityRenderer(ModEntities.REAPER_KNIGHT.get(), ReaperKnightRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_RIFT.get(), ShadowRiftRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_SKULL.get(), ShadowSkullRenderer::new);
         event.registerEntityRenderer(ModEntities.ARENA_PAWN.get(), ArenaPawnRenderer::new);

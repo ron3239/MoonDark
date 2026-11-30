@@ -7,6 +7,7 @@ import com.moonDark.entity.figure.ArenaRookEntity;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
 import com.moonDark.entity.null_shadowRift.ShadowRiftEntity;
 import com.moonDark.entity.projectile.ShadowSkullProjectile;
+import com.moonDark.entity.reaperKnight.ReaperKnightEntity;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
 import com.moonDark.entity.shadowType.ShadowWarriorEntity;
 import net.minecraft.core.registries.Registries;
@@ -32,6 +33,12 @@ public class ModEntities {
                     () -> EntityType.Builder.of(ShadowMageEntity::new, MobCategory.MONSTER)
                             .sized(0.6f, 1.8f)
                             .build("shadow_mage"));
+
+    public static final Supplier<EntityType<ReaperKnightEntity>> REAPER_KNIGHT =
+            ENTITIES.register("reaper_knight",
+                    () -> EntityType.Builder.of(ReaperKnightEntity::new, MobCategory.MONSTER)
+                            .sized(1.2f, 4.2f)
+                            .build("reaper_knight"));
 
     public static final Supplier<EntityType<ShadowRiftEntity>> SHADOW_RIFT =
             ENTITIES.register("shadow_rift",

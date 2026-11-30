@@ -1,8 +1,11 @@
 package com.moonDark.item;
 
 import com.moonDark.MoonDark;
+import com.moonDark.entity.ModEntities;
 import com.moonDark.item.MoonDark.MoonDarkSword;
 import com.moonDark.item.ShacklesOfHumilityItem.ShacklesOfHumilityItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -15,6 +18,9 @@ public class Items {
 
     public static final DeferredItem<ShacklesOfHumilityItem> SHACKLES_OF_HUMILITY = ITEMS.register("shackles_of_humility",
             ShacklesOfHumilityItem::new);
+
+    public static final DeferredItem<SpawnEggItem> REAPER_KNIGHT_SPAWN_EGG = ITEMS.register("reaper_knight_spawn_egg",
+            () -> new SpawnEggItem(ModEntities.REAPER_KNIGHT.get(), 0x232833, 0x391019, new Item.Properties()));
 
     // ===== НОВЫЕ МАТЕРИАЛЫ =====
     public static final DeferredItem<VoidShardBlackItem> BLACK_SHARD = ITEMS.register("void_shard_black",
