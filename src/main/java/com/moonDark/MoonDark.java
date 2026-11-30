@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.moonDark.attachment.ModAttachments;
 import com.moonDark.block.ModBlockEntities;
 import com.moonDark.block.ModBlocks;
+import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.effects.particle.ModParticles;
 import com.moonDark.entity.ModEntities;
 import com.moonDark.item.Items;
@@ -12,6 +13,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
@@ -38,6 +40,9 @@ public class MoonDark {
         NeoForge.EVENT_BUS.register(this);
 
         ModDimensions.register(modEventBus);
+
+        // Конфиг сервера (балансные числа)
+        modContainer.registerConfig(ModConfig.Type.SERVER, MoonDarkConfig.SPEC);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
