@@ -108,6 +108,13 @@ public class ModMessages {
                 )
         );
 
+        // 7. Открыть экран коллекции (команда /shadowgui)
+        registrar.playToClient(
+                OpenCollectionScreenPacket.TYPE,
+                OpenCollectionScreenPacket.CODEC,
+                OpenCollectionScreenPacket::handleClient
+        );
+
         // 6. Синхронизация монарха
         registrar.playBidirectional(
                 SyncMonarchStatsPacket.TYPE,

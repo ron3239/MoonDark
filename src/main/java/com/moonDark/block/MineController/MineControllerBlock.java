@@ -3,9 +3,7 @@ package com.moonDark.block.MineController;
 import com.mojang.serialization.MapCodec;
 import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import com.moonDark.block.ModBlockEntities;
-import com.moonDark.client.gui.CollectionScreen;
-import com.moonDark.client.gui.MineScreen;
-import net.minecraft.client.Minecraft;
+import com.moonDark.client.ClientHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,7 +83,7 @@ public class MineControllerBlock extends BaseEntityBlock {
             // ===== БЛОК АКТИВЕН - ОТКРЫВАЕМ GUI =====
             if (isActive) {
                 if (level.isClientSide) {
-                    Minecraft.getInstance().setScreen(new MineScreen(pos));
+                    ClientHooks.openMineScreen(pos);
                     return InteractionResult.SUCCESS;
                 }
                 return InteractionResult.SUCCESS;

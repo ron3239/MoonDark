@@ -1,13 +1,10 @@
 package com.moonDark.item.MoonDark;
 
 import com.moonDark.ability.ShadowAbilitiesSword;
-import com.moonDark.client.ClientCastlingHandler;
+import com.moonDark.client.ClientHooks;
 import com.moonDark.item.ModTiers;
-import com.moonDark.player.MonarchManager;
-import com.moonDark.player.MonarchStats;
 import com.moonDark.stats.ShadowStats;
 import com.moonDark.utils.XPCalculator;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -16,7 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.animatable.client.GeoRenderProvider;
@@ -105,8 +102,7 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         player.startUsingItem(hand);
 
         if (level.isClientSide()) {
-            ClientCastlingHandler.isCanceled = false;
-            ClientCastlingHandler.clearTarget();
+            ClientHooks.onSwordUseStart();
         }
 
         return InteractionResultHolder.consume(itemstack);
@@ -116,7 +112,7 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
         if (level.isClientSide() && entity instanceof Player player) {
-            ClientCastlingHandler.onRelease(player);
+            ClientHooks.onSwordReleased(player);
         }
     }
 
@@ -126,17 +122,9 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
                                 List<Component> tooltipComponents,
                                 TooltipFlag isAdvanced) {
 
-        Player player = Minecraft.getInstance().player;
-        int monarchLevel = 0;
-        float monarchBonus = 0;
-
-        if (player != null) {
-            MonarchStats stats = MonarchManager.get(player);
-            if (stats != null) {
-                monarchLevel = stats.getLevel();
-                monarchBonus = (float) (monarchLevel * 2.5);
-            }
-        }
+        // Подсказка строится только на клиенте: уровень берётся из синхронизированных данных
+        int monarchLevel = FMLEnvironment.dist.isClient() ? ClientHooks.localMonarchLevel() : 0;
+        float monarchBonus = (float) (monarchLevel * 2.5);
 
         float baseDamage = 16.0f;
         float totalDamage = baseDamage + monarchBonus;

@@ -1,12 +1,11 @@
 package com.moonDark.network;
 
 import com.moonDark.MoonDark;
-import com.moonDark.client.gui.MineScreen;
+import com.moonDark.client.ClientHooks;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import com.moonDark.stats.ShadowRecord;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -136,10 +135,7 @@ public record SyncArmyStatusPacket(
             }
 
             // ===== ОБНОВЛЯЕМ GUI =====
-            if (Minecraft.getInstance().screen instanceof MineScreen screen) {
-                screen.needsRefresh = true;  // ← Устанавливаем флаг!
-                System.out.println("🔄 SyncArmyStatusPacket: GUI будет обновлен");
-            }
+            ClientHooks.refreshMineScreen();
         });
     }
 

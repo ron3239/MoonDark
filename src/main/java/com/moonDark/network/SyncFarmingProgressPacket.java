@@ -2,7 +2,7 @@ package com.moonDark.network;
 
 import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
-import com.moonDark.client.gui.MineScreen;
+import com.moonDark.client.ClientHooks;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
@@ -73,9 +73,7 @@ public record SyncFarmingProgressPacket(
                 controller.getState().setWorkersCount(packet.workersCount());
 
                 // ===== ОБНОВЛЯЕМ GUI =====
-                if (net.minecraft.client.Minecraft.getInstance().screen instanceof MineScreen screen) {
-                    screen.needsRefresh = true;
-                }
+                ClientHooks.refreshMineScreen();
             }
         });
     }

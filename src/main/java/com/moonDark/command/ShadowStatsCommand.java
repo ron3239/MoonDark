@@ -7,14 +7,14 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.moonDark.ability.EnergySphere.EnergySphereAbility;
 import com.moonDark.ability.EnergySphere.EnergySphereManager;
-import com.moonDark.client.gui.CollectionScreen;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import com.moonDark.stats.ShadowStats;
-import net.minecraft.client.Minecraft;
+import com.moonDark.network.OpenCollectionScreenPacket;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -137,9 +137,9 @@ public class ShadowStatsCommand {
                 Commands.literal("shadowgui")
                         .executes(context -> {
                             CommandSourceStack source = context.getSource();
-                            if (source.getEntity() instanceof Player player) {
-                                // Открываем GUI
-                                Minecraft.getInstance().setScreen(new CollectionScreen());
+                            if (source.getEntity() instanceof ServerPlayer player) {
+                                // Экран открывает клиент по пакету
+                                PacketDistributor.sendToPlayer(player, OpenCollectionScreenPacket.INSTANCE);
                             }
                             return 1;
                         })
