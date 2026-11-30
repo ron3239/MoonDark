@@ -1,25 +1,41 @@
+# MoonDark: Королевский гамбит Пустоты
 
-Installation information
-=======
+RPG-мод для Minecraft: игрок мечом «Чёрная Луна» взламывает мобов Пантеона и собирает Теневую Армию. Над основой растут данж 40-го дня, разломы, личное измерение и классы других Пантеонов.
 
-This template repository can be directly cloned to get you started with a new
-mod. Simply create a new repository cloned from this one, by following the
-instructions provided by [GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
+Геймдизайн (геймкарта, лор, референсы, план работ) лежит отдельно от кода, в хранилище Obsidian `MoonDark docs/`.
 
-Once you have your clone, simply open the repository in the IDE of your choice. The usual recommendation for an IDE is either IntelliJ IDEA or Eclipse.
+## Платформа
 
-If at any point you are missing libraries in your IDE, or you've run into problems you can
-run `gradlew --refresh-dependencies` to refresh the local cache. `gradlew clean` to reset everything 
-{this does not affect your code} and then start the process again.
+| Что | Версия |
+|---|---|
+| Minecraft | 1.21.1 |
+| NeoForge | 21.1.234 (ModDevGradle 2.0.141) |
+| Java | 21 (JDK, не JRE) |
+| GeckoLib | 4.9.1 — модели, анимации, рендер сущностей |
+| Curios | 9.x (через CurseMaven) — слот амулета |
 
-Mapping Names:
-============
-By default, the MDK is configured to use the official mapping names from Mojang for methods and fields 
-in the Minecraft codebase. These names are covered by a specific license. All modders should be aware of this
-license. For the latest license text, refer to the mapping file itself, or the reference copy here:
-https://github.com/NeoForged/NeoForm/blob/main/Mojang.md
+## Сборка и запуск
 
-Additional Resources: 
-==========
-Community Documentation: https://docs.neoforged.net/  
-NeoForged Discord: https://discord.neoforged.net/
+Нужен JDK 21 (например, Eclipse Temurin 21). Если `JAVA_HOME` указывает на старую Java, Gradle не запустится.
+
+```bash
+./gradlew build              # собрать jar в build/libs
+./gradlew runClient          # клиент, папка run/
+./gradlew runServer          # выделенный сервер, папка run-server/
+./gradlew runGameTestServer  # серверные GameTest, папка run-gametest/
+```
+
+Перед первым `runServer` прочитайте EULA Minecraft и, если согласны, поставьте `eula=true` в `run-server/eula.txt`.
+
+## Проверки
+
+- CI (GitHub Actions) собирает мод и запускает GameTest-сервер на каждый push и pull request.
+- GameTest лежат в `com.moonDark.gametest`, шаблоны — в `data/moon_dark/structure/gametest/`.
+
+## Конфиг
+
+Балансные числа — в серверном конфиге `config/moon_dark-server.toml`. Для отдельного мира его можно переопределить файлом `<мир>/serverconfig/moon_dark-server.toml`.
+
+## Модели
+
+Правила создания моделей, анимаций и текстур GeckoLib — в [SPEC_FOR_AI.md](SPEC_FOR_AI.md).
