@@ -100,7 +100,7 @@ public class ShadowStatsCommand {
                             if (source.getEntity() instanceof Player player) {
                                 ShadowArmy army = ArmyManager.getArmy(player);
                                 army.captureLookingWarrior(player);
-                                ArmyManager.saveArmy(player);
+                                ArmyManager.syncToClient(player);
                             }
                             return 1;
                         })
@@ -114,7 +114,6 @@ public class ShadowStatsCommand {
                             if (source.getEntity() instanceof Player player) {
                                 ShadowArmy army = ArmyManager.getArmy(player);
                                 army.summonAllEliteAtPlayer(player);
-                                ArmyManager.saveArmy(player);
                             }
                             return 1;
                         })
@@ -127,7 +126,6 @@ public class ShadowStatsCommand {
                             if (source.getEntity() instanceof Player player) {
                                 ShadowArmy army = ArmyManager.getArmy(player);
                                 army.returnAllEliteToCollection();
-                                ArmyManager.saveArmy(player);
                                 player.sendSystemMessage(
                                         Component.literal("§5§l⛓️ §fВсе элитные воины возвращены в коллекцию!")
                                 );

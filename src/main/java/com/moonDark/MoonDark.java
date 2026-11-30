@@ -1,6 +1,7 @@
 package com.moonDark;
 
 import com.mojang.logging.LogUtils;
+import com.moonDark.attachment.ModAttachments;
 import com.moonDark.block.ModBlockEntities;
 import com.moonDark.block.ModBlocks;
 import com.moonDark.effects.particle.ModParticles;
@@ -26,6 +27,7 @@ public class MoonDark {
         // Регистрация
         modEventBus.addListener(this::commonSetup);
 
+        ModAttachments.ATTACHMENTS.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         Items.ITEMS.register(modEventBus);
         ModParticles.PARTICLES.register(modEventBus);

@@ -79,7 +79,7 @@ public class CollectionScreen extends Screen {
         this.topPos = (this.height - scaledHeight) / 2;
 
         Player player = Minecraft.getInstance().player;
-        ShadowArmy army = ArmyManager.getArmy(player);
+        ShadowArmy army = ArmyManager.getClientArmy(player);
         this.records = army.getRecordsAsList();
 
         int centerX = this.width / 2 - 174;
@@ -347,7 +347,7 @@ public class CollectionScreen extends Screen {
                 // Сохраняем текущее значение y в финальную переменную для лямбды
                 final int currentY = y;
 
-                MonarchStats monarch = MonarchManager.get(player);
+                MonarchStats monarch = MonarchManager.getClientStats(player);
                 int monarchLevel = monarch.getLevel();
                 double monarchBonusDamage = monarch.getDamageBonus();
                 double monarchBonusHealth = monarch.getHealthBonus();
@@ -360,8 +360,8 @@ public class CollectionScreen extends Screen {
                 int y3 = y2 + lineHeight + 5;
 
                 // Итоговые характеристики
-                double finalDamage = StatsCalculator.calculateDamageForRecord(selected, player);
-                double finalHealth = StatsCalculator.calculateHealthForRecord(selected, player);
+                double finalDamage = selected.getAttackDamage() * (1 + warriorBonusDamage) * (1 + monarchBonusDamage);
+                double finalHealth = selected.getMaxHealth() * (1 + warriorBonusHealth) * (1 + monarchBonusHealth);
                 double totalBonus = (1 + warriorBonusDamage) * (1 + monarchBonusDamage) - 1;
 
                 graphics.drawString(font, "§7Итоговый бонус: §d+" + (int) (totalBonus * 100) + "%", leftX, y3, 0xFFFFFF, false);
@@ -484,7 +484,6 @@ public class CollectionScreen extends Screen {
             ShadowRecord selected = records.get(selectedIndex);
             if (!newName.isEmpty() && selected.getName() != newName) {
                 selected.rename(newName);
-                ArmyManager.saveArmy(Minecraft.getInstance().player);
 
                 // Очищаем поле
                 renameField.setValue("");
@@ -528,9 +527,8 @@ public class CollectionScreen extends Screen {
             String id = selected.getId();
 
             // Удаляем из коллекции
-            ShadowArmy army = ArmyManager.getArmy(Minecraft.getInstance().player);
+            ShadowArmy army = ArmyManager.getClientArmy(Minecraft.getInstance().player);
             army.deleteRecord(id);
-            ArmyManager.saveArmy(Minecraft.getInstance().player);
 
             // Обновляем список
             this.records = army.getRecordsAsList();

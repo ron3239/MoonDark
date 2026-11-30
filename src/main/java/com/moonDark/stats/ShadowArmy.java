@@ -62,6 +62,13 @@ public class ShadowArmy {
      */
     private int deathCooldownTicks = 20 * 30; // 30 секунд
 
+    private boolean dirty = false;
+
+    // ==================== DIRTY FLAG ====================
+
+    public boolean isDirty() { return dirty; }
+    public void markClean() { dirty = false; }
+
     // ==================== КОНСТРУКТОРЫ ====================
 
     public ShadowArmy() {
@@ -92,6 +99,7 @@ public class ShadowArmy {
 
         ShadowRecord record = new ShadowRecord(original, id);
         collection.put(id, record);
+        dirty = true;
         return true;
     }
 
@@ -132,6 +140,7 @@ public class ShadowArmy {
 
         temporaryWarriors.remove(warrior);
         warrior.discard();
+        dirty = true;
 
         player.sendSystemMessage(
                 Component.literal("§5§l⛓️ §fТеневой воин §d" + warrior.getName().getString() + " §fсохранён в коллекцию!")
@@ -166,18 +175,22 @@ public class ShadowArmy {
     }
 
     public boolean deleteRecord(String id) {
-        return collection.remove(id) != null;
+        boolean removed = collection.remove(id) != null;
+        if (removed) dirty = true;
+        return removed;
     }
 
     public void toggleFavorite(String id) {
         ShadowRecord record = collection.get(id);
         if (record != null) {
             record.toggleFavorite();
+            dirty = true;
         }
     }
 
     public void clearCollection() {
         collection.clear();
+        dirty = true;
     }
 
     // ==================== ЭЛИТНЫЕ ВОИНЫ (из коллекции) ====================
@@ -706,6 +719,7 @@ public class ShadowArmy {
 
         this.eliteWarriors.clear();
         this.temporaryWarriors.clear();
+        this.dirty = false;
     }
 
     // ==================== УТИЛИТЫ ====================

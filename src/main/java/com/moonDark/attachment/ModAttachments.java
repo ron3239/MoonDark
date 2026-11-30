@@ -1,0 +1,94 @@
+package com.moonDark.attachment;
+
+import com.moonDark.MoonDark;
+import com.moonDark.player.MonarchStats;
+import com.moonDark.stats.ShadowArmy;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import net.neoforged.neoforge.attachment.IAttachmentSerializer;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
+
+import java.util.function.Supplier;
+
+public class ModAttachments {
+
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MoonDark.MOD_ID);
+
+    public static final Supplier<AttachmentType<MonarchStats>> MONARCH_STATS = ATTACHMENTS.register(
+            "monarch_stats", () -> AttachmentType.builder(() -> new MonarchStats())
+                    .serialize(new IAttachmentSerializer<CompoundTag, MonarchStats>() {
+                        @Override
+                        public MonarchStats read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            MonarchStats stats = new MonarchStats();
+                            stats.load(tag);
+                            return stats;
+                        }
+
+                        @Override
+                        public CompoundTag write(MonarchStats stats, HolderLookup.Provider provider) {
+                            CompoundTag tag = new CompoundTag();
+                            stats.save(tag);
+                            return tag;
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+
+    public static final Supplier<AttachmentType<ShadowArmy>> SHADOW_ARMY = ATTACHMENTS.register(
+            "shadow_army", () -> AttachmentType.builder(() -> new ShadowArmy())
+                    .serialize(new IAttachmentSerializer<CompoundTag, ShadowArmy>() {
+                        @Override
+                        public ShadowArmy read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            ShadowArmy army = new ShadowArmy();
+                            army.load(tag);
+                            return army;
+                        }
+
+                        @Override
+                        public CompoundTag write(ShadowArmy army, HolderLookup.Provider provider) {
+                            return army.save();
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+
+    public static final Supplier<AttachmentType<DreamData>> DREAM_DATA = ATTACHMENTS.register(
+            "dream_data", () -> AttachmentType.builder(DreamData::new)
+                    .serialize(new IAttachmentSerializer<CompoundTag, DreamData>() {
+                        @Override
+                        public DreamData read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            return DreamData.deserialize(tag);
+                        }
+
+                        @Override
+                        public CompoundTag write(DreamData data, HolderLookup.Provider provider) {
+                            return data.serialize();
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+
+    public static final Supplier<AttachmentType<KillData>> KILL_DATA = ATTACHMENTS.register(
+            "kill_data", () -> AttachmentType.builder(KillData::new)
+                    .serialize(new IAttachmentSerializer<CompoundTag, KillData>() {
+                        @Override
+                        public KillData read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            return KillData.deserialize(tag);
+                        }
+
+                        @Override
+                        public CompoundTag write(KillData data, HolderLookup.Provider provider) {
+                            return data.serialize();
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+}

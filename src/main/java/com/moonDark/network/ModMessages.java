@@ -97,6 +97,26 @@ public class ModMessages {
                         (packet, context) -> {}
                 )
         );
+
+        // 5. Полная синхронизация армии
+        registrar.playBidirectional(
+                SyncFullArmyPacket.TYPE,
+                SyncFullArmyPacket.CODEC,
+                new DirectionalPayloadHandler<>(
+                        SyncFullArmyPacket::handleClient,
+                        (packet, context) -> {}
+                )
+        );
+
+        // 6. Синхронизация монарха
+        registrar.playBidirectional(
+                SyncMonarchStatsPacket.TYPE,
+                SyncMonarchStatsPacket.CODEC,
+                new DirectionalPayloadHandler<>(
+                        SyncMonarchStatsPacket::handleClient,
+                        (packet, context) -> {}
+                )
+        );
     }
 
 }

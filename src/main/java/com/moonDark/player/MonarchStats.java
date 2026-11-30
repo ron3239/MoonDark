@@ -14,6 +14,7 @@ public class MonarchStats {
     private int level = 0;
     private int xp = 0;
     private int totalXp = 0;
+    private boolean dirty = false;
 
     private static final int MAX_LEVEL = 100;
 
@@ -50,6 +51,9 @@ public class MonarchStats {
         int nextReq = XP_REQUIREMENTS[level + 1];
         return (float) (xp - currentReq) / (nextReq - currentReq);
     }
+
+    public boolean isDirty() { return dirty; }
+    public void markClean() { dirty = false; }
 
     // ============================================================
     //  БОНУСЫ
@@ -89,6 +93,7 @@ public class MonarchStats {
 
         this.xp += amount;
         this.totalXp += amount;
+        dirty = true;
 
         int newLevel = getLevelFromXp(xp);
         boolean leveledUp = false;
@@ -124,6 +129,7 @@ public class MonarchStats {
     public void setLevel(int level) {
         this.level = Math.min(level, MAX_LEVEL);
         this.xp = XP_REQUIREMENTS[this.level];
+        this.dirty = true;
     }
 
     /**

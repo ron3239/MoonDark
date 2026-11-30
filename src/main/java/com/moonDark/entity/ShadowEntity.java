@@ -103,7 +103,6 @@ public class ShadowEntity extends Monster implements GeoEntity {
                 ));
                 updateStatsFromRecord(record);
             }
-            ArmyManager.saveArmy(owner);
         }
     }
 
@@ -152,7 +151,6 @@ public class ShadowEntity extends Monster implements GeoEntity {
             if (owner != null) {
                 ShadowArmy army = ArmyManager.getArmy(owner);
                 army.onWarriorDeath(this);
-                ArmyManager.saveArmy(owner);
             }
         }
         super.die(source);

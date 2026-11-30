@@ -2,7 +2,6 @@ package com.moonDark.player;
 
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.utils.StatsCalculator;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,37 +16,17 @@ import java.util.List;
 
 @EventBusSubscriber
 public class MonarchEvents {
-    /**
-     * Копируем данные при смерти игрока (для respawn)
-     */
-    @SubscribeEvent
-    public static void onPlayerClone(PlayerEvent.Clone event) {
-        if (event.isWasDeath()) {
-            CompoundTag oldData = event.getOriginal().getPersistentData().getCompound("MonarchStats");
-            event.getEntity().getPersistentData().put("MonarchStats", oldData.copy());
 
-            // Обновляем воинов
-            refreshAllWarriors(event.getEntity());
-        }
-    }
-
-    /**
-     * Очищаем кэш при выходе
-     */
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        MonarchManager.remove(event.getEntity());
+        refreshAllWarriors(event.getEntity());
     }
 
-    /**
-     * ПОЛУЧЕНИЕ XP ЗА УБИЙСТВО
-     */
     @SubscribeEvent
     public static void onMobKilled(LivingDeathEvent event) {
         LivingEntity target = event.getEntity();
         Entity killer = event.getSource().getEntity();
 
-        // Если убийца - теневой воин
         if (killer instanceof ShadowEntity shadow) {
             Player owner = shadow.level().getPlayerByUUID(shadow.getOwnerUUID());
             if (owner != null) {
@@ -55,22 +34,17 @@ public class MonarchEvents {
             }
         }
 
-        // Если игрок сам убил моба
         if (killer instanceof Player player) {
             giveMonarchXP(player, target);
         }
     }
 
-    /**
-     * Выдать XP игроку
-     */
     private static void giveMonarchXP(Player player, LivingEntity target) {
         int xpGain = calculateMonarchXP(target);
         boolean leveledUp = MonarchManager.addXp(player, xpGain);
 
         MonarchStats monarch = MonarchManager.get(player);
 
-        // Показываем XP в action bar
         int xpToNext = monarch.getXpForNextLevel();
         if (xpToNext > 0) {
             player.displayClientMessage(
@@ -81,7 +55,6 @@ public class MonarchEvents {
         }
 
         if (leveledUp) {
-            // Обновляем всех воинов
             refreshAllWarriors(player);
 
             player.displayClientMessage(
@@ -103,9 +76,6 @@ public class MonarchEvents {
         }
     }
 
-    /**
-     * Обновить всех воинов игрока
-     */
     private static void refreshAllWarriors(Player player) {
         AABB area = player.getBoundingBox().inflate(100);
         List<ShadowEntity> warriors = player.level().getEntitiesOfClass(ShadowEntity.class, area);
@@ -117,9 +87,6 @@ public class MonarchEvents {
         }
     }
 
-    /**
-     * Расчёт XP за убийство
-     */
     private static int calculateMonarchXP(LivingEntity target) {
         float health = target.getMaxHealth();
         String name = target.getType().toString().toLowerCase();
@@ -137,9 +104,6 @@ public class MonarchEvents {
         return 3;
     }
 
-    /**
-     * Эффект повышения уровня
-     */
     private static void spawnLevelUpEffect(Player player) {
         if (player.level().isClientSide) return;
 

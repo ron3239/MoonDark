@@ -41,5 +41,3 @@ public class GetLookingAtWarrior {
         return closest;
     }
 }
-//TODO: добавить
-//player.sendSystemMessage(Component.literal("§cВы не смотрите на теневого воина!"));

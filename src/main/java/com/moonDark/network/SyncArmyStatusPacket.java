@@ -124,8 +124,7 @@ public record SyncArmyStatusPacket(
             Player player = context.player();
             if (player == null) return;
 
-            ShadowArmy army = ArmyManager.getArmy(player);
-            if (army == null) return;
+            ShadowArmy army = ArmyManager.getClientArmy(player);
 
             // Обновляем армию
             for (Map.Entry<String, Boolean> entry : packet.workingStatus().entrySet()) {

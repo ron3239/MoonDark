@@ -188,11 +188,7 @@ public class MineScreen extends Screen {
             return new ArrayList<>();
         }
 
-        ShadowArmy army = ArmyManager.getArmy(player);
-        if (army == null) {
-            System.out.println("getAvailableWarriors: army = null");
-            return new ArrayList<>();
-        }
+        ShadowArmy army = ArmyManager.getClientArmy(player);
 
         List<ShadowRecord> list = army.getRecordsAsList();
         System.out.println("getAvailableWarriors: найдено " + list.size() + " воинов");

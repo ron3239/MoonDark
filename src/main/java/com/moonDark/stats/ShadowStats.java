@@ -1,35 +1,24 @@
 package com.moonDark.stats;
 
+import com.moonDark.attachment.ModAttachments;
 import net.minecraft.world.entity.player.Player;
 
-// @EventBusSubscriber удалён
 public class ShadowStats {
 
-    private static final String SHADOW_KILLS_KEY = "moondark_shadow_kills";
-    private static final String TOTAL_KILLS_KEY = "moondark_total_kills";
-
     public static int getShadowKills(Player player) {
-        return player.getPersistentData().getInt(SHADOW_KILLS_KEY);
+        return player.getData(ModAttachments.KILL_DATA).getShadowKills();
     }
 
     public static void addShadowKill(Player player) {
-        int current = getShadowKills(player);
-        player.getPersistentData().putInt(SHADOW_KILLS_KEY, current + 1);
-        addTotalKill(player);
+        player.getData(ModAttachments.KILL_DATA).addShadowKill();
     }
 
     public static int getTotalKills(Player player) {
-        return player.getPersistentData().getInt(TOTAL_KILLS_KEY);
-    }
-
-    private static void addTotalKill(Player player) {
-        int current = getTotalKills(player);
-        player.getPersistentData().putInt(TOTAL_KILLS_KEY, current + 1);
+        return player.getData(ModAttachments.KILL_DATA).getTotalKills();
     }
 
     public static void resetStats(Player player) {
-        player.getPersistentData().putInt(SHADOW_KILLS_KEY, 0);
-        player.getPersistentData().putInt(TOTAL_KILLS_KEY, 0);
+        player.getData(ModAttachments.KILL_DATA).reset();
     }
 
     public static String getRank(int kills) {
