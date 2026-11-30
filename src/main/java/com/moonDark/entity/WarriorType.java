@@ -11,13 +11,15 @@ import net.minecraft.world.level.Level;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public class WarriorType {
 
     private static final Map<String, WarriorType> REGISTRY = new LinkedHashMap<>();
 
     private final String name;
-    private final EntityType<? extends ShadowEntity> entityType;
+    // Supplier: тип сущности берётся из реестра только при обращении, а не при загрузке класса
+    private final Supplier<? extends EntityType<? extends ShadowEntity>> entityType;
     private final EliteFactory eliteFactory;
     private final TemporaryFactory temporaryFactory;
 
@@ -31,7 +33,7 @@ public class WarriorType {
         ShadowEntity create(LivingEntity original, Player owner);
     }
 
-    public WarriorType(String name, EntityType<? extends ShadowEntity> entityType,
+    public WarriorType(String name, Supplier<? extends EntityType<? extends ShadowEntity>> entityType,
                        EliteFactory eliteFactory, TemporaryFactory temporaryFactory) {
         this.name = name;
         this.entityType = entityType;
@@ -41,7 +43,7 @@ public class WarriorType {
     }
 
     public String getName() { return name; }
-    public EntityType<? extends ShadowEntity> getEntityType() { return entityType; }
+    public EntityType<? extends ShadowEntity> getEntityType() { return entityType.get(); }
 
     public ShadowEntity createElite(ShadowRecord record, Level level, Player owner) {
         return eliteFactory.create(record, level, owner);
@@ -52,7 +54,7 @@ public class WarriorType {
     }
 
     public ShadowEntity createPreview(Level level) {
-        return entityType.create(level);
+        return entityType.get().create(level);
     }
 
     public static WarriorType byName(String name) {
@@ -65,13 +67,13 @@ public class WarriorType {
     }
 
     public static final WarriorType WARRIOR = new WarriorType("WARRIOR",
-            ModEntities.SHADOW_WARRIOR.get(),
+            ModEntities.SHADOW_WARRIOR,
             (record, level, owner) -> ShadowWarriorEntity.createFromRecord(record, level, owner),
             (original, owner) -> ShadowWarriorEntity.createFrom(original, owner)
     );
 
     public static final WarriorType MAGE = new WarriorType("MAGE",
-            ModEntities.SHADOW_MAGE.get(),
+            ModEntities.SHADOW_MAGE,
             (record, level, owner) -> ShadowMageEntity.createFromRecord(record, level, owner),
             (original, owner) -> ShadowMageEntity.createFromMob(original, owner)
     );
