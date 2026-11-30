@@ -23,3 +23,5 @@ jobs:
 
       - name: Build with Gradle
         run: ./gradlew build
+      - name: Run GameTests (server-side smoke)
+        run: ./gradlew runGameTestServer
