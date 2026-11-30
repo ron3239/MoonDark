@@ -2,6 +2,7 @@ package com.moonDark.network;
 
 import com.moonDark.MoonDark;
 import com.moonDark.ability.ShadowAbilitiesSword;
+import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.item.MoonDark.MoonDarkSword;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -44,14 +45,18 @@ public record ServerboundCastlingPacket(int targetId) implements CustomPacketPay
             if (!shadow.isAlive()) return;
             if (shadow.getOwnerUUID() == null || !shadow.getOwnerUUID().equals(player.getUUID())) return;
 
+            // Рокировка возможна только с мечом в руке, вне перезарядки и в пределах дальности
+            ItemStack held = player.getMainHandItem();
+            if (!(held.getItem() instanceof MoonDarkSword)) return;
+            if (player.getCooldowns().isOnCooldown(held.getItem())) return;
+            double maxDistance = MoonDarkConfig.CASTLING_MAX_DISTANCE.get();
+            if (player.distanceToSqr(shadow) > maxDistance * maxDistance) return;
+
             // ===== МЕНЯЕМ МЕСТАМИ =====
             ShadowAbilitiesSword.swapWithWarrior(player, shadow);
 
-            // ===== КУЛДАУН НА СЕРВЕРЕ (3 СЕКУНДЫ) =====
-            ItemStack sword = player.getMainHandItem();
-            if (sword.getItem() instanceof MoonDarkSword) {
-                player.getCooldowns().addCooldown(sword.getItem(), 60);
-            }
+            // ===== КУЛДАУН НА СЕРВЕРЕ =====
+            player.getCooldowns().addCooldown(held.getItem(), MoonDarkConfig.CASTLING_COOLDOWN_TICKS.get());
         });
     }
 }
