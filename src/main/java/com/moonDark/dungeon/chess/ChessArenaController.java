@@ -1,6 +1,7 @@
 package com.moonDark.dungeon.chess;
 
 import com.moonDark.dungeon.DungeonManager;
+import com.moonDark.dungeon.DungeonTrial;
 import com.moonDark.entity.figure.ArenaKnightEntity;
 import com.moonDark.entity.figure.ArenaPawnEntity;
 import com.moonDark.entity.figure.ArenaRookEntity;
@@ -33,6 +34,7 @@ public class ChessArenaController {
         ChessArenaData data = new ChessArenaData();
         data.setMode(mode);
         data.setCornerPos(cornerPos);
+        data.setDimension(player.level().dimension());
         data.setArenaActive(true);
         data.setSelectionPhase(true);
         data.setCurrentWave(1);
@@ -440,16 +442,15 @@ public class ChessArenaController {
         if (data == null || data.hasPlayerDied()) return;
         data.setPlayerDied(true);
 
-        ServerLevel level = (ServerLevel) player.level();
+        ServerLevel level = arenaLevel(player, data);
         removeBarriers(level, data);
         removeAllPieces(level, data);
         arenaData.remove(uuid);
 
-        DungeonManager.getInstance().onPlayerDeath(player);
-
         player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c§l✦ ТЫ ПРОИГРАЛ ИСПЫТАНИЕ! ✦"));
 
-        player.hurt(player.damageSources().magic(), 1000.0F);
+        // Факел гасит общий обработчик смерти в данже (DungeonEvents)
+        player.hurt(player.damageSources().magic(), Float.MAX_VALUE);
     }
 
     private void nextWave(ServerPlayer player, ChessArenaData data) {
@@ -474,6 +475,8 @@ public class ChessArenaController {
             arenaData.remove(player.getUUID());
             if (data.getMode() == ArenaMode.RAID) {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ✦ ✦ ТЫ ПРОШЁЛ ВСЕ ВОЛНЫ! ✦ ✦ ✦"));
+                // В данже 40-го дня победа открывает следующее испытание
+                DungeonManager.getInstance().onTrialCompleted(player, DungeonTrial.CALCULATION);
             } else {
                 player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ✦ ✦ ТЫ ВЫЖИЛ 10 МИНУТ! ✦ ✦ ✦"));
             }
@@ -505,11 +508,17 @@ public class ChessArenaController {
     public void exitArena(ServerPlayer player) {
         ChessArenaData data = arenaData.get(player.getUUID());
         if (data != null) {
-            ServerLevel level = (ServerLevel) player.level();
+            ServerLevel level = arenaLevel(player, data);
             removeBarriers(level, data);
             removeAllPieces(level, data);
         }
         arenaData.remove(player.getUUID());
+    }
+
+    /** Мир доски; если измерение недоступно — текущий мир игрока. */
+    private ServerLevel arenaLevel(ServerPlayer player, ChessArenaData data) {
+        ServerLevel level = player.server.getLevel(data.getDimension());
+        return level != null ? level : (ServerLevel) player.level();
     }
 
     public boolean isInArena(ServerPlayer player) {

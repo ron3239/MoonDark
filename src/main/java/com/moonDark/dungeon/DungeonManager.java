@@ -1,230 +1,394 @@
 package com.moonDark.dungeon;
 
 import com.moonDark.MoonDark;
+import com.moonDark.attachment.DreamData;
+import com.moonDark.attachment.ModAttachments;
 import com.moonDark.block.DungeonTorchBlock;
 import com.moonDark.block.ModBlocks;
+import com.moonDark.config.MoonDarkConfig;
+import com.moonDark.dungeon.chess.ArenaMode;
 import com.moonDark.dungeon.chess.ChessArenaController;
+import com.moonDark.item.Items;
+import com.moonDark.playerclass.PlayerClass;
+import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.world.ModDimensions;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.phys.Vec3;
 
-import com.moonDark.attachment.DreamData;
-import com.moonDark.attachment.ModAttachments;
-
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Данж 40-го дня — Чистилище Малхора (геймкарта, раздел 5).
+ * <p>
+ * Путь: Пыль Малхора → сон на 40-й день и позже → Чистилище без вещей → испытания
+ * («Расчёт», затем «Тень» и «Эхо», когда они появятся) → Алтарь → меч и класс Монарха.
+ * Каждая смерть гасит факел; погасли все три — игрок возвращается в мир, вещи
+ * возвращаются, счётчик дней откатывается.
+ * <p>
+ * Всё состояние живёт в {@link DungeonSession} на игроке, поэтому переживает смерть,
+ * выход из игры и перезапуск сервера. У каждого игрока свой экземпляр Чистилища.
+ */
 public class DungeonManager {
 
     private static final DungeonManager INSTANCE = new DungeonManager();
 
-    private final Map<UUID, DungeonData> dungeonData = new HashMap<>();
+    /** Структура Чистилища, ставится заново при каждом входе. */
+    private static final ResourceLocation STRUCTURE = ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "test_table");
+    /** Высота, на которой ставится структура. */
+    private static final int ORIGIN_Y = 99;
 
-    private BlockPos[] torchPositions = new BlockPos[3];
-
-    public static final int DREAM_DAY = DreamData.DREAM_DAY;
+    // Смещения от начала структуры (совпадают с прежними фиксированными координатами при начале 0, 99, 0)
+    private static final BlockPos SPAWN_OFFSET = new BlockPos(4, 2, 21);
+    private static final float SPAWN_YAW = -90;
+    private static final BlockPos[] TORCH_OFFSETS = {
+            new BlockPos(-2, 1, -2),
+            new BlockPos(2, 1, -2),
+            new BlockPos(0, 1, 2)
+    };
+    private static final BlockPos ARENA_CORNER_OFFSET = new BlockPos(7, 2, 1);
+    /** Пауза перед Алтарём после последнего испытания, тики. */
+    private static final int ALTAR_DELAY_TICKS = 40;
 
     public static DungeonManager getInstance() {
         return INSTANCE;
     }
 
-    // ===== ВХОД В ДАНЖ =====
-    public void enterDungeon(ServerPlayer player) {
-        ServerLevel dungeonLevel = player.getServer().getLevel(ModDimensions.DUNGEON_LEVEL);
+    // ==================== ДАННЫЕ ====================
 
-        if (dungeonLevel == null) {
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§cОшибка: измерение данжа не найдено!")
-            );
-            return;
-        }
-
-        UUID uuid = player.getUUID();
-
-        // Проверяем, есть ли данные игрока
-        DungeonData data = dungeonData.get(uuid);
-
-        if (data == null) {
-            // Первый вход — создаём новые данные
-            BlockPos spawnPos = new BlockPos(0, 100, 0);
-            data = new DungeonData(spawnPos);
-            dungeonData.put(uuid, data);
-
-
-            loadDungeonStructure(player.server.overworld(), spawnPos);
-
-            // Создаём факелы
-            createTorches(dungeonLevel, spawnPos);
-
-
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§5§l✦ Ты вошёл в Чистилище Малхора! ✦")
-            );
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§7Три факела горят. Не дай им погаснуть...")
-            );
-        } else {
-            // Возвращение в данж — обновляем факелы
-            updateTorches(dungeonLevel, data);
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§5§l✦ Ты вернулся в Чистилище! ✦")
-            );
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§7Горит §f" + data.getFuelCount() + " §7факела.")
-            );
-        }
-
-        // Телепортируем игрока
-        player.teleportTo(dungeonLevel, 4, 101, 21, -90, 0);
+    public DungeonSession session(Player player) {
+        return player.getData(ModAttachments.DUNGEON_SESSION);
     }
 
-    // ===== СОЗДАНИЕ ФАКЕЛОВ =====
-    private void createTorches(ServerLevel level, BlockPos center) {
-        torchPositions[0] = center.offset(-2, 0, -2);
-        torchPositions[1] = center.offset(2, 0, -2);
-        torchPositions[2] = center.offset(0, 0, 2);
-
-        for (BlockPos pos : torchPositions) {
-            level.setBlock(pos, ModBlocks.FLAME.get().defaultBlockState().setValue(DungeonTorchBlock.LIT, true), 3);
-        }
+    private DreamData dream(Player player) {
+        return player.getData(ModAttachments.DREAM_DATA);
     }
 
-    // ===== ОБНОВЛЕНИЕ ФАКЕЛОВ =====
-    private void updateTorches(ServerLevel level, DungeonData data) {
-        int fuel = data.getFuelCount();
+    public boolean isInDungeon(Player player) {
+        return session(player).isActive();
+    }
 
-        for (int i = 0; i < torchPositions.length; i++) {
-            BlockPos pos = torchPositions[i];
-            boolean shouldBeLit = i < fuel;
+    /** Угол шахматной доски в экземпляре Чистилища игрока. */
+    public BlockPos arenaCorner(Player player) {
+        return session(player).getOrigin().offset(ARENA_CORNER_OFFSET);
+    }
 
-            BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof DungeonTorchBlock) {
-                level.setBlock(pos, state.setValue(DungeonTorchBlock.LIT, shouldBeLit), 3);
+    private static int dreamDay() {
+        return MoonDarkConfig.DREAM_DAY.get();
+    }
+
+    // ==================== ПЫЛЬ МАЛХОРА ====================
+
+    /**
+     * Почему игрок не может использовать Пыль Малхора, или пусто, если может.
+     */
+    public Optional<Component> dustRefusal(ServerPlayer player) {
+        DreamData dream = dream(player);
+        if (dream.isDreamCompleted() || PlayerClasses.isMonarch(player)) {
+            return Optional.of(Component.translatable("message.moon_dark.dust.already_monarch"));
+        }
+        if (isInDungeon(player)) {
+            return Optional.of(Component.translatable("message.moon_dark.dust.in_dungeon"));
+        }
+        if (PlayerClasses.hasClass(player)) {
+            return Optional.of(Component.translatable("message.moon_dark.dust.has_class"));
+        }
+        if (MoonDarkConfig.CLASSES_UNIQUE_PER_WORLD.get()) {
+            Optional<UUID> holder = PlayerClasses.holderOf(player.server, PlayerClass.MONARCH);
+            if (holder.isPresent() && !holder.get().equals(player.getUUID())) {
+                return Optional.of(Component.translatable("message.moon_dark.dust.monarch_taken"));
+            }
+        }
+        if (!dream.isDreamDayReached(dreamDay())) {
+            return Optional.of(Component.translatable("message.moon_dark.dust.too_early",
+                    dream.getDayCount(), dreamDay()));
+        }
+        if (dream.isDustActive()) {
+            return Optional.of(Component.translatable("message.moon_dark.dust.already_active"));
+        }
+        return Optional.empty();
+    }
+
+    /** Пыль использована: следующий сон ночью откроет Чистилище. */
+    public void activateDust(ServerPlayer player) {
+        dream(player).setDustActive(true);
+    }
+
+    /** Сон с действующей пылью: можно ли сейчас уйти в Чистилище. */
+    public boolean isDreamReady(Player player) {
+        return dream(player).isDreamReady(dreamDay());
+    }
+
+    // ==================== ВХОД ====================
+
+    /**
+     * Перенести игрока в Чистилище. Если сессия уже идёт — вернуть к началу текущего испытания.
+     *
+     * @return false, если измерение данжа недоступно
+     */
+    public boolean enter(ServerPlayer player) {
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon == null) {
+            player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.no_dimension"));
+            return false;
+        }
+
+        DungeonSession session = session(player);
+        if (session.isActive()) {
+            teleportToTrialStart(player, session, dungeon);
+            scheduleTrialStart(session, MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
+            return true;
+        }
+
+        int slot = DungeonWorldData.get(player.server).slotOf(player.getUUID());
+        BlockPos origin = new BlockPos(slot * MoonDarkConfig.INSTANCE_SPACING.get(), ORIGIN_Y, 0);
+        placeStructure(dungeon, origin);
+
+        // Во сне у человека нет ничего, кроме него самого
+        session.start(origin, player.level().dimension(), player.position(), player.getYRot(),
+                player.gameMode.getGameModeForPlayer(), InventoryStash.takeAll(player));
+        player.removeAllEffects();
+
+        DreamData dream = dream(player);
+        dream.setDreamTriggered(true);
+        dream.setDustActive(false);
+
+        updateTorches(dungeon, session);
+        player.setGameMode(GameType.ADVENTURE);
+        teleportToTrialStart(player, session, dungeon);
+        scheduleTrialStart(session, MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
+
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.enter"));
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.torches", session.getFuel()));
+        MoonDark.LOGGER.info("{} вошёл в Чистилище, экземпляр {} в {}", player.getGameProfile().getName(), slot, origin);
+        return true;
+    }
+
+    // ==================== ТИК ====================
+
+    /** Вызывается каждый серверный тик игрока. */
+    public void tick(ServerPlayer player) {
+        DungeonSession session = session(player);
+        if (!session.isActive()) return;
+
+        // Во сне голода нет
+        player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(5.0F);
+
+        int delay = session.getTrialStartDelay();
+        if (delay > 0) {
+            session.setTrialStartDelay(delay - 1);
+            if (delay == 1) {
+                startCurrentTrial(player, session);
             }
         }
     }
 
-    // ===== ОБРАБОТКА СМЕРТИ ИГРОКА =====
-    public void onPlayerDeath(ServerPlayer player) {
-        UUID uuid = player.getUUID();
-        DungeonData data = dungeonData.get(uuid);
+    private void scheduleTrialStart(DungeonSession session, int ticks) {
+        session.setTrialStartDelay(Math.max(1, ticks));
+    }
 
-        if (data == null || !data.isDungeonActive()) return;
+    private void startCurrentTrial(ServerPlayer player, DungeonSession session) {
+        switch (session.getTrial()) {
+            case CALCULATION -> {
+                ChessArenaController chess = ChessArenaController.getInstance();
+                if (!chess.isInArena(player)) {
+                    chess.startArena(player, session.getOrigin().offset(ARENA_CORNER_OFFSET), ArenaMode.RAID);
+                }
+            }
+            // «Тень» и «Эхо» появятся на этапах 2.3 и 2.4
+            case SHADOW, ECHO -> onTrialCompleted(player, session.getTrial());
+            case ALTAR -> complete(player);
+        }
+    }
 
-        // Уменьшаем количество факелов
-        data.decreaseFuel();
+    /** Испытание пройдено: переход к следующему. */
+    public void onTrialCompleted(ServerPlayer player, DungeonTrial trial) {
+        DungeonSession session = session(player);
+        if (!session.isActive() || session.getTrial() != trial) return;
 
-        ServerLevel dungeonLevel = player.getServer().getLevel(ModDimensions.DUNGEON_LEVEL);
+        DungeonTrial next = trial.next();
+        session.setTrial(next);
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.trial_passed",
+                Component.translatable("trial.moon_dark." + trial.id())));
+        scheduleTrialStart(session, next == DungeonTrial.ALTAR
+                ? ALTAR_DELAY_TICKS
+                : MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
+    }
 
-        if (dungeonLevel != null) {
-            updateTorches(dungeonLevel, data);
+    // ==================== СМЕРТЬ И ВОЗРОЖДЕНИЕ ====================
+
+    /** Смерть внутри данжа гасит один факел. */
+    public void onDeath(ServerPlayer player) {
+        DungeonSession session = session(player);
+        if (!session.isActive() || session.isFailPending()) return;
+
+        ChessArenaController.getInstance().exitArena(player);
+        int left = session.extinguishOne();
+
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon != null) {
+            updateTorches(dungeon, session);
         }
 
-        // Проверяем, не погасли ли все факелы
-        if (data.isDead()) {
-            // Все факелы погасли — выгоняем игрока
-            data.setDungeonActive(false);
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§c§l✦ ВСЕ ФАКЕЛЫ ПОГАСЛИ! ✦")
-            );
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§7Малхор отвернулся от тебя...")
-            );
-
-            // Телепортируем в обычный мир (без блокировки сервера)
-            exitDungeon(player);
+        if (left <= 0) {
+            session.setFailPending(true);
+            player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.all_torches_out"));
         } else {
-            // Возрождаем игрока в данже
-            player.sendSystemMessage(
-                    net.minecraft.network.chat.Component.literal("§c✦ Ты умер! Осталось §f" + data.getFuelCount() + " §cфакела.")
-            );
-            respawnInDungeon(player);
+            player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.torch_out", left));
         }
     }
 
-    // ===== ВОЗРОЖДЕНИЕ В ДАНЖЕ =====
-    public void respawnInDungeon(ServerPlayer player) {
-        UUID uuid = player.getUUID();
-        DungeonData data = dungeonData.get(uuid);
+    /** После возрождения — к началу текущего испытания или, при провале, обратно в мир. */
+    public void onRespawn(ServerPlayer player) {
+        DungeonSession session = session(player);
+        if (!session.isActive()) return;
 
-        if (data == null) return;
-
-        ServerLevel dungeonLevel = player.getServer().getLevel(ModDimensions.DUNGEON_LEVEL);
-
-        if (dungeonLevel == null) return;
-
-        player.teleportTo(dungeonLevel, 4, 101, 21, -90, 0);
-
-
-
-
-        // Восстанавливаем здоровье
-        player.setHealth(player.getMaxHealth());
-        player.getFoodData().setFoodLevel(20);
-        player.getFoodData().setSaturation(5.0F);
-
-
-        //Todo если креатив то креатив сохраняем
-        //setCamera
+        if (session.isFailPending()) {
+            exitWithFailure(player);
+            return;
+        }
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon == null) return;
         player.setGameMode(GameType.ADVENTURE);
+        teleportToTrialStart(player, session, dungeon);
+        scheduleTrialStart(session, MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
     }
 
-    // ===== ВЫХОД ИЗ ДАНЖА =====
-    public void exitDungeon(ServerPlayer player) {
-        UUID uuid = player.getUUID();
+    /** Вход в игру посреди испытания (или после перезапуска сервера): испытание начинается заново. */
+    public void onLogin(ServerPlayer player) {
+        DungeonSession session = session(player);
+        if (!session.isActive()) return;
 
-        // Очищаем данные игрока
-        dungeonData.remove(uuid);
-
-        // Телепортируем в обычный мир
-        ServerLevel overworld = player.getServer().overworld();
-        BlockPos spawnPos = overworld.getSharedSpawnPos();
-        player.teleportTo(overworld, spawnPos.getX() + 0.5, spawnPos.getY() + 1, spawnPos.getZ() + 0.5, 0, 0);
-
-        //Todo если креатив то креатив сохраняем
-        player.setGameMode(GameType.SURVIVAL);
-
-        player.sendSystemMessage(
-                net.minecraft.network.chat.Component.literal("§c§l✦ Ты изгнан из Чистилища! ✦")
-        );
+        if (session.isFailPending()) {
+            exitWithFailure(player);
+            return;
+        }
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon == null) return;
+        teleportToTrialStart(player, session, dungeon);
+        scheduleTrialStart(session, MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.resume", session.getFuel()));
     }
 
-    // ===== ПОЛУЧЕНИЕ ДАННЫХ =====
-    public DungeonData getData(Player player) {
-        return dungeonData.get(player.getUUID());
+    // ==================== ВЫХОД ====================
+
+    /** Алтарь: игрок просыпается с мечом «Чёрная Луна» и становится Монархом. */
+    public void complete(ServerPlayer player) {
+        if (!isInDungeon(player)) return;
+        restoreAndReturn(player);
+
+        DreamData dream = dream(player);
+        dream.setDreamTriggered(false);
+        dream.setDreamCompleted(true);
+
+        PlayerClasses.AssignResult result = PlayerClasses.assign(player, PlayerClass.MONARCH);
+        if (result == PlayerClasses.AssignResult.TAKEN) {
+            // Пыль не даёт войти, если класс занят; сюда попадаем только при гонке двух игроков
+            MoonDark.LOGGER.warn("{} прошёл Чистилище, но класс Монарха уже занят", player.getGameProfile().getName());
+        }
+
+        ItemStack sword = new ItemStack(Items.MOONDARK_SWORD.get());
+        if (!player.getInventory().add(sword)) {
+            player.drop(sword, false);
+        }
+
+        player.level().playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.6F, 1.2F);
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.complete"));
+        MoonDark.LOGGER.info("{} прошёл Чистилище и стал Монархом", player.getGameProfile().getName());
     }
 
-    public boolean isInDungeon(Player player) {
-        return dungeonData.containsKey(player.getUUID());
+    /** Все факелы погасли: вещи возвращаются, дни откатываются, пыль сгорает. */
+    public void exitWithFailure(ServerPlayer player) {
+        if (!isInDungeon(player)) return;
+        restoreAndReturn(player);
+        int rollback = MoonDarkConfig.FAIL_ROLLBACK_DAYS.get();
+        dream(player).failAndRollback(rollback);
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.failed", rollback));
     }
 
-    // ===== РЕГИСТРАЦИЯ ПОЗИЦИЙ ФАКЕЛОВ (ВЫЗЫВАЕТСЯ ПРИ СОЗДАНИИ ДАНЖА) =====
-    public void setTorchPositions(BlockPos[] positions) {
-        this.torchPositions = positions;
+    /** Выход по команде администратора: вещи возвращаются, прогресс сна не меняется, можно войти снова. */
+    public void exitByAdmin(ServerPlayer player) {
+        if (!isInDungeon(player)) return;
+        restoreAndReturn(player);
+        dream(player).setDreamTriggered(false);
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.admin_exit"));
     }
 
-    public BlockPos[] getTorchPositions() {
-        return torchPositions;
+    private void restoreAndReturn(ServerPlayer player) {
+        DungeonSession session = session(player);
+        ChessArenaController.getInstance().exitArena(player);
+
+        ServerLevel target = session.getReturnDimension() != null
+                ? player.server.getLevel(session.getReturnDimension())
+                : null;
+        Vec3 pos = session.getReturnPos();
+        if (target == null) {
+            target = player.server.overworld();
+            BlockPos spawn = target.getSharedSpawnPos();
+            pos = new Vec3(spawn.getX() + 0.5, spawn.getY() + 1, spawn.getZ() + 0.5);
+        }
+        player.teleportTo(target, pos.x, pos.y, pos.z, session.getReturnYRot(), 0);
+        player.setGameMode(session.getReturnGameMode());
+        InventoryStash.restore(player, session.getStash());
+        session.clear();
     }
 
-    // ===== DREAM DATA (ATTACHMENT) =====
-    private DreamData dream(Player player) {
-        return player.getData(ModAttachments.DREAM_DATA);
+    // ==================== ПОМОЩНИКИ ====================
+
+    private ServerLevel dungeonLevel(ServerPlayer player) {
+        return player.server.getLevel(ModDimensions.DUNGEON_LEVEL);
     }
+
+    private void teleportToTrialStart(ServerPlayer player, DungeonSession session, ServerLevel dungeon) {
+        BlockPos spawn = session.getOrigin().offset(SPAWN_OFFSET);
+        player.teleportTo(dungeon, spawn.getX(), spawn.getY(), spawn.getZ(), SPAWN_YAW, 0);
+    }
+
+    private void updateTorches(ServerLevel level, DungeonSession session) {
+        int fuel = session.getFuel();
+        for (int i = 0; i < TORCH_OFFSETS.length; i++) {
+            BlockPos pos = session.getOrigin().offset(TORCH_OFFSETS[i]);
+            BlockState state = level.getBlockState(pos);
+            boolean lit = i < fuel;
+            if (state.getBlock() instanceof DungeonTorchBlock) {
+                level.setBlock(pos, state.setValue(DungeonTorchBlock.LIT, lit), Block.UPDATE_ALL);
+            } else {
+                level.setBlock(pos, ModBlocks.FLAME.get().defaultBlockState().setValue(DungeonTorchBlock.LIT, lit),
+                        Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    private void placeStructure(ServerLevel dungeon, BlockPos origin) {
+        Optional<StructureTemplate> template = dungeon.getStructureManager().get(STRUCTURE);
+        if (template.isEmpty()) {
+            MoonDark.LOGGER.error("Структура Чистилища {} не найдена", STRUCTURE);
+            return;
+        }
+        StructurePlaceSettings settings = new StructurePlaceSettings()
+                .setRotation(Rotation.NONE)
+                .setMirror(Mirror.NONE)
+                .setIgnoreEntities(false);
+        template.get().placeInWorld(dungeon, origin, origin, settings, dungeon.random, Block.UPDATE_ALL);
+    }
+
+    // ==================== ДНИ СНА (для DreamEvents и команд) ====================
 
     public int getDayCount(Player player) { return dream(player).getDayCount(); }
     public void setDayCount(Player player, int count) { dream(player).setDayCount(count); }
@@ -233,55 +397,5 @@ public class DungeonManager {
     public void setLastDayTime(Player player, long time) { dream(player).setLastDayTime(time); }
 
     public boolean isDreamTriggered(Player player) { return dream(player).isDreamTriggered(); }
-    public void setDreamTriggered(Player player, boolean triggered) { dream(player).setDreamTriggered(triggered); }
-
     public boolean isDreamCompleted(Player player) { return dream(player).isDreamCompleted(); }
-    public void setDreamCompleted(Player player, boolean completed) { dream(player).setDreamCompleted(completed); }
-
-    public boolean isDreamReady(Player player) { return dream(player).isDreamReady(); }
-
-    public void resetDream(Player player) { dream(player).reset(); }
-
-    // ===== СБРОС ПРОГРЕССА =====
-    public void resetProgress(Player player) {
-        dungeonData.remove(player.getUUID());
-    }
-
-    private void loadDungeonStructure(ServerLevel overworld, BlockPos portalPos) {
-        try {
-            ServerLevel dungeonLevel = overworld.getServer().getLevel(ModDimensions.DUNGEON_LEVEL);
-
-
-            // Менеджер структур
-            StructureTemplateManager manager = dungeonLevel.getStructureManager();
-            ResourceLocation templateId = ResourceLocation.fromNamespaceAndPath("moon_dark", "test_table");
-            Optional<StructureTemplate> template = manager.get(templateId);
-
-
-            // Позиция в измерении данжа
-            BlockPos spawnPos = new BlockPos(0, 99, 0);
-
-            // Настройки размещения
-            StructurePlaceSettings settings = new StructurePlaceSettings()
-                    .setRotation(Rotation.NONE)
-                    .setMirror(Mirror.NONE)
-                    .setIgnoreEntities(false);
-
-            // ⬇️ РАЗМЕЩАЕМ В ИЗМЕРЕНИИ ДАНЖА
-            template.get().placeInWorld(
-                    dungeonLevel,              // ⬅️ НЕ overworld, а dungeonLevel!
-                    spawnPos,
-                    spawnPos,
-                    settings,
-                    dungeonLevel.random,
-                    Block.UPDATE_ALL
-            );
-
-
-        } catch (Exception e) {
-            MoonDark.LOGGER.error("Не удалось загрузить структуру Чистилища", e);
-        }
-    }
 }
-
-

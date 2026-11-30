@@ -21,7 +21,7 @@ public class DungeonCommand {
                                 .executes(context -> {
                                     CommandSourceStack source = context.getSource();
                                     if (source.getEntity() instanceof ServerPlayer player) {
-                                        DungeonManager.getInstance().enterDungeon(player);
+                                        DungeonManager.getInstance().enter(player);
                                         return 1;
                                     }
                                     return 0;
@@ -31,7 +31,7 @@ public class DungeonCommand {
                                 .executes(context -> {
                                     CommandSourceStack source = context.getSource();
                                     if (source.getEntity() instanceof ServerPlayer player) {
-                                        DungeonManager.getInstance().exitDungeon(player);
+                                        DungeonManager.getInstance().exitByAdmin(player);
                                         source.sendSuccess(
                                                 () -> net.minecraft.network.chat.Component.literal("§aПрогресс данжа сброшен!"),
                                                 true
@@ -44,7 +44,11 @@ public class DungeonCommand {
                         .then(Commands.literal("start")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
-                                    BlockPos cornerPos = new BlockPos(7, 101, 1);
+                                    DungeonManager dungeon = DungeonManager.getInstance();
+                                    // В Чистилище — доска своего экземпляра, иначе прежняя отладочная позиция
+                                    BlockPos cornerPos = dungeon.isInDungeon(player)
+                                            ? dungeon.arenaCorner(player)
+                                            : new BlockPos(7, 101, 1);
                                     ChessArenaController.getInstance().startArena(player, cornerPos, ArenaMode.RAID);
                                     return 1;
                                 })

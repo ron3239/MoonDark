@@ -8,8 +8,8 @@ public class DreamData {
     private long lastDayTime = -1;
     private boolean dreamTriggered;
     private boolean dreamCompleted;
-
-    public static final int DREAM_DAY = 40;
+    /** Пыль Малхора использована: следующий сон откроет Чистилище. */
+    private boolean dustActive;
 
     public int getDayCount() { return dayCount; }
     public void setDayCount(int count) { this.dayCount = count; }
@@ -23,14 +23,34 @@ public class DreamData {
     public boolean isDreamCompleted() { return dreamCompleted; }
     public void setDreamCompleted(boolean completed) { this.dreamCompleted = completed; }
 
-    public boolean isDreamReady() {
-        return dayCount >= DREAM_DAY && !dreamTriggered && !dreamCompleted;
+    public boolean isDustActive() { return dustActive; }
+    public void setDustActive(boolean dustActive) { this.dustActive = dustActive; }
+
+    /** Наступил ли день сна (личный счётчик дней не меньше {@code dreamDay}). */
+    public boolean isDreamDayReached(int dreamDay) {
+        return dayCount >= dreamDay;
+    }
+
+    /** Можно ли войти в Чистилище этой ночью: день наступил, пыль использована, данж не пройден. */
+    public boolean isDreamReady(int dreamDay) {
+        return isDreamDayReached(dreamDay) && dustActive && !dreamTriggered && !dreamCompleted;
+    }
+
+    /**
+     * Провал испытания (погасли все факелы): дни откатываются назад, пыль сгорает,
+     * повторный вход снова открыт.
+     */
+    public void failAndRollback(int rollbackDays) {
+        this.dayCount = Math.max(0, dayCount - rollbackDays);
+        this.dreamTriggered = false;
+        this.dustActive = false;
     }
 
     public void reset() {
         this.dayCount = 0;
         this.lastDayTime = -1;
         this.dreamTriggered = false;
+        this.dustActive = false;
     }
 
     public CompoundTag serialize() {
@@ -39,6 +59,7 @@ public class DreamData {
         tag.putLong("LastDayTime", lastDayTime);
         tag.putBoolean("DreamTriggered", dreamTriggered);
         tag.putBoolean("DreamCompleted", dreamCompleted);
+        tag.putBoolean("DustActive", dustActive);
         return tag;
     }
 
@@ -48,6 +69,7 @@ public class DreamData {
         data.lastDayTime = tag.contains("LastDayTime") ? tag.getLong("LastDayTime") : -1;
         data.dreamTriggered = tag.getBoolean("DreamTriggered");
         data.dreamCompleted = tag.getBoolean("DreamCompleted");
+        data.dustActive = tag.getBoolean("DustActive");
         return data;
     }
 }

@@ -1,6 +1,8 @@
 package com.moonDark.dungeon.chess;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,6 +16,8 @@ public class ChessArenaData {
 
     private ArenaMode mode = ArenaMode.RAID;
     private BlockPos cornerPos;
+    /** Измерение, где стоит доска: барьеры и фигуры убираются именно там. */
+    private ResourceKey<Level> dimension = Level.OVERWORLD;
     private int currentWave = 0;
     private int selectionTicks = 0;
     private int farmTimer = 0;
@@ -29,6 +33,9 @@ public class ChessArenaData {
 
     public ArenaMode getMode() { return mode; }
     public void setMode(ArenaMode mode) { this.mode = mode; }
+
+    public ResourceKey<Level> getDimension() { return dimension; }
+    public void setDimension(ResourceKey<Level> dimension) { this.dimension = dimension; }
 
     public BlockPos getCornerPos() { return cornerPos; }
     public void setCornerPos(BlockPos cornerPos) { this.cornerPos = cornerPos; }

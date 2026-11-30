@@ -17,6 +17,12 @@ public final class MoonDarkConfig {
     // ===== Классы =====
     public static final ModConfigSpec.BooleanValue CLASSES_UNIQUE_PER_WORLD;
 
+    // ===== Данж 40-го дня =====
+    public static final ModConfigSpec.IntValue DREAM_DAY;
+    public static final ModConfigSpec.IntValue FAIL_ROLLBACK_DAYS;
+    public static final ModConfigSpec.IntValue TRIAL_START_DELAY_TICKS;
+    public static final ModConfigSpec.IntValue INSTANCE_SPACING;
+
     // ===== Рокировка =====
     public static final ModConfigSpec.IntValue CASTLING_COOLDOWN_TICKS;
     public static final ModConfigSpec.DoubleValue CASTLING_MAX_DISTANCE;
@@ -29,6 +35,21 @@ public final class MoonDarkConfig {
                 .comment("Каждый класс в мире может занимать только один игрок.",
                         "Геймкарта: «утверждено ранее, нужно подтвердить». TODO(author)")
                 .define("uniquePerWorld", true);
+        b.pop();
+
+        b.comment("Данж 40-го дня (Чистилище Малхора)").push("dungeon");
+        DREAM_DAY = b
+                .comment("С какого личного дня Пыль Малхора открывает Чистилище во сне")
+                .defineInRange("dreamDay", 40, 1, 1000);
+        FAIL_ROLLBACK_DAYS = b
+                .comment("На сколько дней откатывается счётчик, когда погасли все три факела. TODO(balance)")
+                .defineInRange("failRollbackDays", 10, 0, 1000);
+        TRIAL_START_DELAY_TICKS = b
+                .comment("Пауза перед стартом испытания после входа или возрождения, тики")
+                .defineInRange("trialStartDelayTicks", 100, 0, 20 * 60);
+        INSTANCE_SPACING = b
+                .comment("Расстояние по X между экземплярами Чистилища разных игроков, блоки")
+                .defineInRange("instanceSpacing", 1024, 256, 1 << 20);
         b.pop();
 
         b.comment("Рокировка: обмен местами с теневым воином через меч «Чёрная Луна»").push("castling");

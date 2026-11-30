@@ -1,6 +1,7 @@
 package com.moonDark.attachment;
 
 import com.moonDark.MoonDark;
+import com.moonDark.dungeon.DungeonSession;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.playerclass.PlayerClassData;
 import com.moonDark.stats.ShadowArmy;
@@ -88,6 +89,24 @@ public class ModAttachments {
                         @Override
                         public CompoundTag write(PlayerClassData data, HolderLookup.Provider provider) {
                             return data.serialize();
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+
+    /** Прохождение данжа 40-го дня: факелы, испытание, вещи игрока на время сна. */
+    public static final Supplier<AttachmentType<DungeonSession>> DUNGEON_SESSION = ATTACHMENTS.register(
+            "dungeon_session", () -> AttachmentType.builder(DungeonSession::new)
+                    .serialize(new IAttachmentSerializer<CompoundTag, DungeonSession>() {
+                        @Override
+                        public DungeonSession read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            return DungeonSession.deserialize(tag);
+                        }
+
+                        @Override
+                        public CompoundTag write(DungeonSession session, HolderLookup.Provider provider) {
+                            return session.serialize();
                         }
                     })
                     .copyOnDeath()

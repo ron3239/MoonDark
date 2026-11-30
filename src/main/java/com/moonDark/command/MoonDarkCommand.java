@@ -7,6 +7,10 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.moonDark.attachment.DreamData;
+import com.moonDark.attachment.ModAttachments;
+import com.moonDark.dungeon.DungeonManager;
+import com.moonDark.dungeon.DungeonSession;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.playerclass.PlayerClass;
@@ -28,6 +32,9 @@ import java.util.Arrays;
  * /md class reset &lt;игрок&gt;          (OP)
  * /md level get [игрок]
  * /md level set &lt;игрок&gt; &lt;уровень&gt;  (OP)
+ * /md dream get [игрок]
+ * /md dream day &lt;игрок&gt; &lt;день&gt;      (OP)
+ * /md dungeon enter|exit &lt;игрок&gt;     (OP)
  * </pre>
  */
 public final class MoonDarkCommand {
@@ -69,6 +76,31 @@ public final class MoonDarkCommand {
                                         .then(Commands.argument("player", EntityArgument.player())
                                                 .then(Commands.argument("level", IntegerArgumentType.integer(0, 100))
                                                         .executes(MoonDarkCommand::setLevel)))))
+                        .then(Commands.literal("dream")
+                                .then(Commands.literal("get")
+                                        .executes(ctx -> showDream(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .executes(ctx -> showDream(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                                .then(Commands.literal("day")
+                                        .requires(src -> src.hasPermission(2))
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .then(Commands.argument("day", IntegerArgumentType.integer(0, 10000))
+                                                        .executes(MoonDarkCommand::setDreamDay)))))
+                        .then(Commands.literal("dungeon")
+                                .requires(src -> src.hasPermission(2))
+                                .then(Commands.literal("enter")
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .executes(ctx -> {
+                                                    ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+                                                    return DungeonManager.getInstance().enter(player) ? 1 : 0;
+                                                })))
+                                .then(Commands.literal("exit")
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .executes(ctx -> {
+                                                    ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+                                                    DungeonManager.getInstance().exitByAdmin(player);
+                                                    return 1;
+                                                }))))
         );
         dispatcher.register(Commands.literal("md").redirect(root));
     }
@@ -111,6 +143,28 @@ public final class MoonDarkCommand {
         PlayerClasses.reset(player);
         source.sendSuccess(() -> Component.translatable("command.moon_dark.class.reset",
                 player.getDisplayName()), true);
+        return 1;
+    }
+
+    // ==================== СОН И ДАНЖ ====================
+
+    private static int showDream(CommandSourceStack source, ServerPlayer player) {
+        DreamData dream = player.getData(ModAttachments.DREAM_DATA);
+        DungeonSession session = DungeonManager.getInstance().session(player);
+        source.sendSuccess(() -> Component.translatable("command.moon_dark.dream.get",
+                player.getDisplayName(), dream.getDayCount(), dream.isDustActive(),
+                dream.isDreamCompleted(), session.isActive(), session.getFuel(),
+                session.getTrial().id()), false);
+        return 1;
+    }
+
+    private static int setDreamDay(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        CommandSourceStack source = ctx.getSource();
+        ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+        int day = IntegerArgumentType.getInteger(ctx, "day");
+        player.getData(ModAttachments.DREAM_DATA).setDayCount(day);
+        source.sendSuccess(() -> Component.translatable("command.moon_dark.dream.day_set",
+                player.getDisplayName(), day), true);
         return 1;
     }
 

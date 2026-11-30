@@ -1,7 +1,9 @@
 package com.moonDark.event;
 
 import com.moonDark.MoonDark;
+import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.dungeon.DungeonManager;
+import com.moonDark.playerclass.PlayerClasses;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,9 +53,10 @@ public class DreamEvents {
             int count = dm.getDayCount(player) + 1;
             dm.setDayCount(player, count);
 
-            if (count >= DungeonManager.DREAM_DAY) {
-                player.sendSystemMessage(Component.literal("§5§l✦ Ты чувствуешь чужое присутствие... ✦"));
-                player.sendSystemMessage(Component.literal("§7Что-то ждёт тебя во сне..."));
+            // Подсказка один раз — в день, когда Пыль Малхора начинает действовать
+            if (count == MoonDarkConfig.DREAM_DAY.get() && !PlayerClasses.hasClass(player)) {
+                player.sendSystemMessage(Component.translatable("message.moon_dark.dream.presence"));
+                player.sendSystemMessage(Component.translatable("message.moon_dark.dream.hint"));
             }
         }
     }
@@ -63,14 +66,12 @@ public class DreamEvents {
         ServerPlayer player = event.getEntity();
         DungeonManager dm = DungeonManager.getInstance();
 
+        // Нужна действующая пыль, наступивший день и ночь (ванильный сон возможен)
         if (!dm.isDreamReady(player)) return;
+        if (event.getVanillaProblem() != null) return;
 
         event.setProblem(Player.BedSleepingProblem.OTHER_PROBLEM);
-
-        dm.setDreamTriggered(player, true);
-        dm.enterDungeon(player);
-
-        player.displayClientMessage(Component.literal("§5§l✦ ИСКАЖЕНИЕ СНА! ✦"), false);
-        player.displayClientMessage(Component.literal("§7Малхор втягивает тебя в Чистилище..."), false);
+        player.displayClientMessage(Component.translatable("message.moon_dark.dream.distortion"), false);
+        dm.enter(player);
     }
 }
