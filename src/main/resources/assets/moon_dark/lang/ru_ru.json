@@ -34,8 +34,22 @@
   "rank.moon_dark.warrior": "Воин",
   "rank.moon_dark.elite": "Элитный",
   "rank.moon_dark.master": "Мастер",
-  "rank.moon_dark.legend": "Легенда"
+  "rank.moon_dark.legend": "Легенда",
 
-
-
+  "class.moon_dark.none": "Без класса",
+  "class.moon_dark.monarch": "Теневой Монарх",
+  "class.moon_dark.tinker": "Тинкер",
+  "class.moon_dark.dragon_keeper": "Драконовод",
+  "class.moon_dark.contractor": "Договорщик",
+  "class.moon_dark.painter": "Живописец",
+  "message.moon_dark.class.monarch_only": "Это умеет только Теневой Монарх",
+  "message.moon_dark.class.legacy_monarch": "Прогресс Монарха из старого сохранения найден: вы — Теневой Монарх.",
+  "command.moon_dark.class.get": "%s: класс — %s",
+  "command.moon_dark.class.set": "%s получает класс «%s»",
+  "command.moon_dark.class.already": "У %s уже класс «%s»",
+  "command.moon_dark.class.taken": "Класс «%s» уже занят игроком %s",
+  "command.moon_dark.class.reset": "Класс игрока %s снят, прогресс сброшен",
+  "command.moon_dark.class.unknown": "Неизвестный класс: %s",
+  "command.moon_dark.level.get": "%s: уровень %s, опыт %s",
+  "command.moon_dark.level.set": "Уровень игрока %s установлен на %s"
 }

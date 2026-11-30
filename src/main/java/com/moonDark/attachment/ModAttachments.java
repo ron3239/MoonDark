@@ -2,6 +2,7 @@ package com.moonDark.attachment;
 
 import com.moonDark.MoonDark;
 import com.moonDark.player.MonarchStats;
+import com.moonDark.playerclass.PlayerClassData;
 import com.moonDark.stats.ShadowArmy;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -68,6 +69,24 @@ public class ModAttachments {
 
                         @Override
                         public CompoundTag write(DreamData data, HolderLookup.Provider provider) {
+                            return data.serialize();
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+
+    /** Класс игрока (Монарх, Тинкер и т.д.). */
+    public static final Supplier<AttachmentType<PlayerClassData>> PLAYER_CLASS = ATTACHMENTS.register(
+            "player_class", () -> AttachmentType.builder(PlayerClassData::new)
+                    .serialize(new IAttachmentSerializer<CompoundTag, PlayerClassData>() {
+                        @Override
+                        public PlayerClassData read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider provider) {
+                            return PlayerClassData.deserialize(tag);
+                        }
+
+                        @Override
+                        public CompoundTag write(PlayerClassData data, HolderLookup.Provider provider) {
                             return data.serialize();
                         }
                     })

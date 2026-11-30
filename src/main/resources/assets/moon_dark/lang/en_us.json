@@ -34,5 +34,22 @@
   "rank.moon_dark.warrior": "Warrior",
   "rank.moon_dark.elite": "Elite",
   "rank.moon_dark.master": "Master",
-  "rank.moon_dark.legend": "Legend"
+  "rank.moon_dark.legend": "Legend",
+
+  "class.moon_dark.none": "No class",
+  "class.moon_dark.monarch": "Shadow Monarch",
+  "class.moon_dark.tinker": "Tinker",
+  "class.moon_dark.dragon_keeper": "Dragon Keeper",
+  "class.moon_dark.contractor": "Contractor",
+  "class.moon_dark.painter": "Painter",
+  "message.moon_dark.class.monarch_only": "Only the Shadow Monarch can do this",
+  "message.moon_dark.class.legacy_monarch": "Monarch progress from an old save was found: you are the Shadow Monarch.",
+  "command.moon_dark.class.get": "%s: class — %s",
+  "command.moon_dark.class.set": "%s is now %s",
+  "command.moon_dark.class.already": "%s already has class %s",
+  "command.moon_dark.class.taken": "Class %s is already taken by %s",
+  "command.moon_dark.class.reset": "%s no longer has a class; progress was reset",
+  "command.moon_dark.class.unknown": "Unknown class: %s",
+  "command.moon_dark.level.get": "%s: level %s, XP %s",
+  "command.moon_dark.level.set": "%s's level set to %s"
 }

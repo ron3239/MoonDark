@@ -139,6 +139,7 @@ public class MonarchStats {
         this.level = 0;
         this.xp = 0;
         this.totalXp = 0;
+        this.dirty = true;
     }
 
     // ============================================================

@@ -3,9 +3,12 @@ package com.moonDark.event;
 import com.moonDark.MoonDark;
 import com.moonDark.ability.EnergySphere.EnergySphereManager;
 import com.moonDark.command.DungeonCommand;
+import com.moonDark.command.MoonDarkCommand;
 import com.moonDark.command.ShadowStatsCommand;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
+import com.moonDark.playerclass.PlayerClasses;
+import net.minecraft.server.level.ServerPlayer;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import net.minecraft.world.entity.player.Player;
@@ -22,10 +25,16 @@ public class CommonEvents {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         ShadowStatsCommand.register(event.getDispatcher());
         DungeonCommand.register(event.getDispatcher());
+        MoonDarkCommand.register(event.getDispatcher());
     }
 
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer serverPlayer) {
+            // Старые сохранения: прокачанный Монарх получает класс автоматически
+            PlayerClasses.migrateLegacy(serverPlayer);
+            PlayerClasses.sync(serverPlayer);
+        }
         ArmyManager.refreshArmy(event.getEntity());
         ArmyManager.syncToClient(event.getEntity());
         MonarchManager.syncToClient(event.getEntity());

@@ -115,6 +115,13 @@ public class ModMessages {
                 OpenCollectionScreenPacket::handleClient
         );
 
+        // 8. Класс игрока
+        registrar.playToClient(
+                SyncPlayerClassPacket.TYPE,
+                SyncPlayerClassPacket.CODEC,
+                SyncPlayerClassPacket::handleClient
+        );
+
         // 6. Синхронизация монарха
         registrar.playBidirectional(
                 SyncMonarchStatsPacket.TYPE,

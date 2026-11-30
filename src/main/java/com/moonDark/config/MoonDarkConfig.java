@@ -14,12 +14,22 @@ public final class MoonDarkConfig {
 
     public static final ModConfigSpec SPEC;
 
+    // ===== Классы =====
+    public static final ModConfigSpec.BooleanValue CLASSES_UNIQUE_PER_WORLD;
+
     // ===== Рокировка =====
     public static final ModConfigSpec.IntValue CASTLING_COOLDOWN_TICKS;
     public static final ModConfigSpec.DoubleValue CASTLING_MAX_DISTANCE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+
+        b.comment("Классы игроков (Монарх, Тинкер, Драконовод, Договорщик, Живописец)").push("classes");
+        CLASSES_UNIQUE_PER_WORLD = b
+                .comment("Каждый класс в мире может занимать только один игрок.",
+                        "Геймкарта: «утверждено ранее, нужно подтвердить». TODO(author)")
+                .define("uniquePerWorld", true);
+        b.pop();
 
         b.comment("Рокировка: обмен местами с теневым воином через меч «Чёрная Луна»").push("castling");
         CASTLING_COOLDOWN_TICKS = b
