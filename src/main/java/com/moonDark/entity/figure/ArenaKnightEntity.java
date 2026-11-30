@@ -3,20 +3,16 @@ package com.moonDark.entity.figure;
 import com.moonDark.dungeon.chess.ChessArenaController;
 import com.moonDark.entity.ModEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
@@ -73,19 +69,20 @@ public class ArenaKnightEntity extends Entity implements GeoEntity {
     }
 
     private void killPlayerIfInRange(double radius) {
+        if (level().isClientSide) return;
         var entities = this.level().getEntitiesOfClass(
                 ServerPlayer.class,
                 this.getBoundingBox().inflate(radius)
         );
         for (ServerPlayer player : entities) {
+            if (!player.isAlive()) continue;
             double distance = this.distanceTo(player);
             if (distance <= radius) {
-                ChessArenaController.getInstance().killPlayer(player);
+                ChessArenaController.getInstance().handlePlayerDeath(player);
                 break;
             }
         }
     }
-
 
     private void calculateDirection() {
         int dx = targetPos.getX() - startPos.getX();
@@ -133,16 +130,12 @@ public class ArenaKnightEntity extends Entity implements GeoEntity {
                 moveTicks = 0;
 
                 if (currentPathIndex >= movePath.size()) {
-                    // Полностью завершили весь путь буквы "Г"
                     isMovingPath = false;
                     this.setNoGravity(false);
                     BlockPos last = movePath.get(movePath.size() - 1);
                     this.setPos(last.getX() + 0.5, last.getY(), last.getZ() + 0.5);
 
-                    // ===== УБИВАЕМ ИГРОКА В КОНЦЕ ПУТИ =====
-                    if (!level().isClientSide) {
-                        killPlayerIfInRange(2.0);
-                    }
+                    killPlayerIfInRange(2.0);
 
                     movePath.clear();
                     return;
@@ -176,11 +169,10 @@ public class ArenaKnightEntity extends Entity implements GeoEntity {
 
             this.setPos(x, y, z);
 
-            // ===== ПРОВЕРКА ИГРОКА НА КАЖДОЙ КЛЕТКЕ ПУТИ =====
-            // Проверяем каждые 5 тиков, чтобы не нагружать сервер
             if (!level().isClientSide && moveTicks % 5 == 0) {
                 killPlayerIfInRange(2.0);
             }
+
         }
     }
 

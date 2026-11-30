@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
 import java.util.*;
@@ -19,9 +18,8 @@ public class ChessArenaController {
     private final Map<UUID, ChessArenaData> arenaData = new HashMap<>();
     private final Random random = new Random();
 
-    public static final int SELECTION_TIME = 100; // 5 секунд
-    public static final int TOTAL_WAVES = 5;
-    public static final int ATTACK_DELAY = 80;    // ← 4 секунды (было 40)
+    public static final int SELECTION_TIME = 100;
+    public static final int ATTACK_DELAY = 80;
 
     private ChessArenaController() {
     }
@@ -30,26 +28,10 @@ public class ChessArenaController {
         return INSTANCE;
     }
 
-
-    //TODo идея вынести общий класс фигур. Пусть каждая фигура перемещается по списку который она получает
-
-
-    /*
-     *
-     *
-     * игрок умер после прохождения
-     * нужно сделать в классе фигур их передвижение
-     * Зону начала испытания
-     * В начале должны быть конь и ферзь а ближе к концу пешки
-     * Те фигуры которые стояли в прошлом раунде они не перемещаются
-     * После смерти кнопка возродится не активана
-     * */
-
-
-    // ===== НАЧАЛО =====
-    public void startArena(ServerPlayer player, BlockPos cornerPos) {
+    public void startArena(ServerPlayer player, BlockPos cornerPos, ArenaMode mode) {
         UUID uuid = player.getUUID();
         ChessArenaData data = new ChessArenaData();
+        data.setMode(mode);
         data.setCornerPos(cornerPos);
         data.setArenaActive(true);
         data.setSelectionPhase(true);
@@ -60,11 +42,15 @@ public class ChessArenaController {
         arenaData.put(uuid, data);
         spawnWave(player, data);
 
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ИСПЫТАНИЕ НАЧАЛОСЬ! ✦"));
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Волна §f1 §7из §f" + TOTAL_WAVES));
+        if (mode == ArenaMode.RAID) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ РЕЙД НАЧАЛСЯ! ✦"));
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Волна §f1 §7из §f" + ChessArenaData.RAID_TOTAL_WAVES));
+        } else {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ФАРМ НАЧАЛСЯ! ✦"));
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Выживай §f10 §7минут!"));
+        }
     }
 
-    // ===== ТИК =====
     public void tick(ServerPlayer player) {
         UUID uuid = player.getUUID();
         ChessArenaData data = arenaData.get(uuid);
@@ -76,20 +62,11 @@ public class ChessArenaController {
             int ticks = data.getSelectionTicks();
             int secondsLeft = Math.max(0, (SELECTION_TIME - ticks) / 20);
 
-            int totalBars = 10;
-            int filledBars = (int) ((float) ticks / SELECTION_TIME * totalBars);
-            StringBuilder bar = new StringBuilder("§7[");
-            for (int i = 0; i < totalBars; i++) {
-                bar.append(i < filledBars ? "§a█" : "§7░");
-            }
-            bar.append("§7]");
-
             String color = secondsLeft > 3 ? "§a" : secondsLeft > 1 ? "§e" : "§c";
+            String bar = buildProgressBar(ticks, SELECTION_TIME);
 
             player.displayClientMessage(
-                    net.minecraft.network.chat.Component.literal(
-                            "⏱ " + color + secondsLeft + "с " + bar.toString()
-                    ),
+                    net.minecraft.network.chat.Component.literal("⏱ " + color + secondsLeft + "с " + bar),
                     true
             );
 
@@ -104,14 +81,39 @@ public class ChessArenaController {
             }
         } else {
             data.tickSelection();
-            if (data.getSelectionTicks() >= ATTACK_DELAY) { // ← Используй ATTACK_DELAY
+
+            if (data.getMode() == ArenaMode.FARM) {
+                data.tickFarmTimer();
+                int remainingTicks = ChessArenaData.FARM_TOTAL_TICKS - data.getFarmTimer();
+                int minutes = remainingTicks / 1200;
+                int seconds = (remainingTicks % 1200) / 20;
+                player.displayClientMessage(
+                        net.minecraft.network.chat.Component.literal(
+                                "§e⏱ " + minutes + ":" + (seconds < 10 ? "0" : "") + seconds
+                        ),
+                        true
+                );
+            }
+
+            if (data.getSelectionTicks() >= ATTACK_DELAY) {
                 if (!isPlayerSafe(player, data)) {
-                    onPlayerDeath(player);
+                    handlePlayerDeath(player);
                     return;
                 }
                 nextWave(player, data);
             }
         }
+    }
+
+    private String buildProgressBar(int current, int max) {
+        int totalBars = 10;
+        int filledBars = (int) ((float) current / max * totalBars);
+        StringBuilder bar = new StringBuilder("§7[");
+        for (int i = 0; i < totalBars; i++) {
+            bar.append(i < filledBars ? "§a█" : "§7░");
+        }
+        bar.append("§7]");
+        return bar.toString();
     }
 
     // ===== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ =====
@@ -155,8 +157,8 @@ public class ChessArenaController {
         int minZ = centerPos.getZ() - 3;
         int maxZ = centerPos.getZ() + 3;
 
-        int startY = centerPos.getY() - 1; // ← Y-1 (пол)
-        int height = 4; // ← высота 4 блока (от пола до Y+3)
+        int startY = centerPos.getY() - 1;
+        int height = 4;
 
         for (int y = startY; y < startY + height; y++) {
             for (int x = minX; x <= maxX; x++) {
@@ -186,38 +188,50 @@ public class ChessArenaController {
     private void removeBarriers(ServerLevel level, ChessArenaData data) {
         if (data.getPlaceBarriers() != null) {
             for (BlockPos pos : data.getPlaceBarriers()) {
-                // Заменяем барьеры обратно на воздух
                 level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
             }
             data.getPlaceBarriers().clear();
         }
     }
 
-
     // ===== СПАВН ВОЛНЫ =====
     private void spawnWave(ServerPlayer player, ChessArenaData data) {
-        data.clearPieces();
         data.clearDangerCells();
 
         int wave = data.getCurrentWave();
-        int pieceCount = 1 + wave;
-        List<BlockPos> usedCells = new ArrayList<>();
-        usedCells.add(data.getPlayerCell());
+        List<BlockPos> occupied = new ArrayList<>();
+        occupied.add(data.getPlayerCell());
+        for (ChessPieceData existing : data.getPieces()) {
+            occupied.add(existing.getStartCell());
+        }
 
-        for (int i = 0; i < pieceCount; i++) {
+        int newPieces;
+        if (wave == 1) {
+            newPieces = 5;
+        } else if (wave == 2) {
+            newPieces = 3;
+        } else {
+            newPieces = 4;
+        }
+
+        for (int i = 0; i < newPieces; i++) {
             ChessPieceType type = getRandomPieceType(wave);
-            BlockPos cell = getFreeCell(data, usedCells);
-            usedCells.add(cell);
-            data.addPiece(new ChessPieceData(type, cell));
-            spawnPieceEntity(player, type, cell);
+            BlockPos cell = getFreeCell(data, occupied);
+            occupied.add(cell);
+            ChessPieceData pieceData = new ChessPieceData(type, cell);
+            data.addPiece(pieceData);
+            spawnPieceEntity(player, type, cell, data, pieceData);
         }
     }
 
     private ChessPieceType getRandomPieceType(int wave) {
-        if (wave <= 2) return ChessPieceType.PAWN;
-        if (wave <= 3) return random.nextBoolean() ? ChessPieceType.PAWN : ChessPieceType.KNIGHT;
-        ChessPieceType[] types = ChessPieceType.values();
-        return types[random.nextInt(types.length)];
+        List<ChessPieceType> available = new ArrayList<>();
+        available.add(ChessPieceType.KNIGHT);
+        available.add(ChessPieceType.ROOK);
+        if (wave >= 3) {
+            available.add(ChessPieceType.PAWN);
+        }
+        return available.get(random.nextInt(available.size()));
     }
 
     private BlockPos getFreeCell(ChessArenaData data, List<BlockPos> used) {
@@ -236,27 +250,32 @@ public class ChessArenaController {
         return cells;
     }
 
-    private void spawnPieceEntity(ServerPlayer player, ChessPieceType type, BlockPos cell) {
+    private void spawnPieceEntity(ServerPlayer player, ChessPieceType type, BlockPos cell, ChessArenaData data, ChessPieceData pieceData) {
         ServerLevel level = (ServerLevel) player.level();
 
         switch (type) {
             case PAWN -> {
-                // Пешка - спавн сверху (падает)
                 BlockPos spawnPos = new BlockPos(cell.getX(), cell.getY() + 15, cell.getZ());
                 ArenaPawnEntity pawn = new ArenaPawnEntity(level, spawnPos, cell, 10.0);
                 level.addFreshEntity(pawn);
+                data.addPieceEntityId(pawn.getId());
+                pieceData.setEntityId(pawn.getId());
             }
             case ROOK -> {
                 BlockPos spawnCell = new BlockPos(cell.getX(), cell.getY() - 1, cell.getZ());
                 ArenaRookEntity rook = new ArenaRookEntity(level, spawnCell, spawnCell, 15.0);
                 rook.setPos(spawnCell.getX() + 0.5, spawnCell.getY(), spawnCell.getZ() + 0.5);
                 level.addFreshEntity(rook);
+                data.addPieceEntityId(rook.getId());
+                pieceData.setEntityId(rook.getId());
             }
             case KNIGHT -> {
                 BlockPos spawnCell = new BlockPos(cell.getX(), cell.getY() - 1, cell.getZ());
                 ArenaKnightEntity knight = new ArenaKnightEntity(level, spawnCell, spawnCell, 12.0);
                 knight.setPos(spawnCell.getX() + 0.5, spawnCell.getY(), spawnCell.getZ() + 0.5);
                 level.addFreshEntity(knight);
+                data.addPieceEntityId(knight.getId());
+                pieceData.setEntityId(knight.getId());
             }
         }
     }
@@ -279,17 +298,15 @@ public class ChessArenaController {
                     List<BlockPos> line = getRookLine(corner, piece.getStartCell());
                     danger.addAll(line);
                     if (!line.isEmpty()) {
-                        piece.setTargetCell(line.get(line.size() - 1)); // ← ЦЕЛЬ ДЛЯ ДВИЖЕНИЯ
+                        piece.setTargetCell(line.get(line.size() - 1));
+                        piece.setTargetPath(line);
                     }
                 }
                 case KNIGHT -> {
-                    // Конь: вычисляет путь буквой "Г"
                     List<BlockPos> path = getKnightPath(corner, piece.getStartCell());
                     danger.addAll(path);
                     if (!path.isEmpty()) {
-                        // ⚠️ НЕЛЬЗЯ брать только path.get(0) - это только конечная клетка!
-                        // Нужно сохранить ВЕСЬ ПУТЬ для движения
-                        piece.setTargetPath(path);  // ← Новый метод - сохраняем весь путь
+                        piece.setTargetPath(path);
                     }
                 }
             }
@@ -299,100 +316,50 @@ public class ChessArenaController {
         }
     }
 
-    public void killPlayer(ServerPlayer player) {
-        ChessArenaData data = arenaData.get(player.getUUID());
-        DungeonManager.getInstance().onPlayerDeath(player);
-        if (data != null) {
-            // 1. Очищаем мир (барьеры, фигуры)
-            ServerLevel level = (ServerLevel) player.level();
-            removeBarriers(level, data);
-            removeAllPieces(level, data);
-
-            // 2. Обязательно удаляем данные ДО убийства
-            arenaData.remove(player.getUUID());
-        }
-
-        // 3. Отправляем сообщение
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c§l✦ ТЫ ПРОИГРАЛ ИСПЫТАНИЕ! ✦"));
-
-        // 4. Используем damage, который не «ломает» GUI (вместо player.kill())
-        // Это более мягкий способ вызвать стандартный экран смерти
-        player.hurt(player.damageSources().magic(), 1000.0F);
-
-        // 5. Убедись, что после смерти арена не пытается его снова "подхватить"
-
-    }
-    public void onPlayerCaughtByPiece(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
-
-        // Планируем выполнение задачи на следующий игровой цикл
-        level.getServer().execute(() -> {
-            // Проверяем, что игрок еще жив и находится на арене
-            if (player.isAlive() && arenaData.containsKey(player.getUUID())) {
-                killPlayer(player);
-            }
-        });
-    }
-
-
     // ===== ДВИЖЕНИЕ ФИГУР =====
     private void movePieces(ServerPlayer player, ChessArenaData data) {
         ServerLevel level = (ServerLevel) player.level();
 
         for (ChessPieceData piece : data.getPieces()) {
-            // ===== КОНЬ =====
-            if (piece.getType() == ChessPieceType.KNIGHT) {
+            Entity entity = level.getEntity(piece.getEntityId());
+            if (entity == null) continue;
+
+            if (piece.getType() == ChessPieceType.KNIGHT && entity instanceof ArenaKnightEntity knight) {
                 List<BlockPos> path = piece.getTargetPath();
                 if (path == null || path.isEmpty()) continue;
 
-                var entities = level.getEntitiesOfClass(
-                        Entity.class,
-                        new AABB(piece.getStartCell()).inflate(2.0)
+                BlockPos startFixed = new BlockPos(
+                        piece.getStartCell().getX(),
+                        piece.getStartCell().getY() - 1,
+                        piece.getStartCell().getZ()
                 );
 
-                for (Entity entity : entities) {
-                    if (entity instanceof ArenaKnightEntity knight) {
-                        BlockPos startFixed = new BlockPos(
-                                piece.getStartCell().getX(),
-                                piece.getStartCell().getY() - 1,
-                                piece.getStartCell().getZ()
-                        );
-
-                        List<BlockPos> fixedPath = new ArrayList<>();
-                        for (BlockPos p : path) {
-                            fixedPath.add(new BlockPos(p.getX(), p.getY() - 1, p.getZ()));
-                        }
-
-                        knight.startMovePath(startFixed, fixedPath);
-                        break;
-                    }
+                List<BlockPos> fixedPath = new ArrayList<>();
+                for (BlockPos p : path) {
+                    fixedPath.add(new BlockPos(p.getX(), p.getY() - 1, p.getZ()));
                 }
+
+                knight.startMovePath(startFixed, fixedPath);
                 continue;
             }
 
-            // ===== ЛАДЬЯ =====
-            if (piece.getType() == ChessPieceType.ROOK) {
-                BlockPos target = piece.getTargetCell();
-                if (target == null || target.equals(piece.getStartCell())) continue;
+            if (piece.getType() == ChessPieceType.ROOK && entity instanceof ArenaRookEntity rook) {
+                List<BlockPos> line = piece.getTargetPath();
+                if (line == null || line.isEmpty()) continue;
 
-                var entities = level.getEntitiesOfClass(
-                        Entity.class,
-                        new AABB(piece.getStartCell()).inflate(2.0)
+                BlockPos startFixed = new BlockPos(
+                        piece.getStartCell().getX(),
+                        piece.getStartCell().getY() - 1,
+                        piece.getStartCell().getZ()
                 );
 
-                for (Entity entity : entities) {
-                    if (entity instanceof ArenaRookEntity rook) {
-                        rook.setPos(target.getX() + 0.5, target.getY() - 1, target.getZ() + 0.5);
-                        break;
-                    }
+                List<BlockPos> fixedPath = new ArrayList<>();
+                for (BlockPos p : line) {
+                    fixedPath.add(new BlockPos(p.getX(), p.getY() - 1, p.getZ()));
                 }
-            }
-        }
 
-        // ===== ПРОВЕРКА ПОСЛЕ ДВИЖЕНИЯ ВСЕХ ФИГУР =====
-        // Если игрок на опасной клетке — убиваем
-        if (!isPlayerSafe(player, data)) {
-            onPlayerDeath(player);
+                rook.startMovePath(startFixed, fixedPath);
+            }
         }
     }
 
@@ -409,18 +376,10 @@ public class ChessArenaController {
         int dir = random.nextInt(4);
 
         switch (dir) {
-            case 0 -> {
-                for (int x = cellX + 1; x < 8; x++) line.add(getCenterCell(corner, x, cellZ));
-            }
-            case 1 -> {
-                for (int x = cellX - 1; x >= 0; x--) line.add(getCenterCell(corner, x, cellZ));
-            }
-            case 2 -> {
-                for (int z = cellZ + 1; z < 8; z++) line.add(getCenterCell(corner, cellX, z));
-            }
-            case 3 -> {
-                for (int z = cellZ - 1; z >= 0; z--) line.add(getCenterCell(corner, cellX, z));
-            }
+            case 0 -> { for (int x = cellX + 1; x < 8; x++) line.add(getCenterCell(corner, x, cellZ)); }
+            case 1 -> { for (int x = cellX - 1; x >= 0; x--) line.add(getCenterCell(corner, x, cellZ)); }
+            case 2 -> { for (int z = cellZ + 1; z < 8; z++) line.add(getCenterCell(corner, cellX, z)); }
+            case 3 -> { for (int z = cellZ - 1; z >= 0; z--) line.add(getCenterCell(corner, cellX, z)); }
         }
         return line;
     }
@@ -430,10 +389,7 @@ public class ChessArenaController {
         int[] idx = getCellIndex(corner, start);
         int cellX = idx[0], cellZ = idx[1];
 
-        // Все возможные ходы коня
         int[][] moves = {{2, 1}, {2, -1}, {-2, 1}, {-2, -1}, {1, 2}, {1, -2}, {-1, 2}, {-1, -2}};
-
-        // Перемешиваем, чтобы каждый раз направление было случайным
         List<int[]> movesList = Arrays.asList(moves);
         Collections.shuffle(movesList);
 
@@ -441,26 +397,19 @@ public class ChessArenaController {
             int newX = cellX + move[0];
             int newZ = cellZ + move[1];
 
-            // Проверяем, что конечная точка лежит в пределах доски
             if (newX >= 0 && newX < 8 && newZ >= 0 && newZ < 8) {
-
                 if (Math.abs(move[0]) == 2) {
-                    // --- ВАРИАНТ 1: 2 шага по X, затем 1 шаг по Z ---
                     int stepX = move[0] > 0 ? 1 : -1;
-
-                    path.add(getCenterCell(corner, cellX + stepX, cellZ));     // Прыжок 1 (на 1 клетку по X)
-                    path.add(getCenterCell(corner, cellX + move[0], cellZ));   // Прыжок 2 (на 2 клетку по X - поворот)
-                    path.add(getCenterCell(corner, newX, newZ));               // Прыжок 3 (финал, смещение по Z)
+                    path.add(getCenterCell(corner, cellX + stepX, cellZ));
+                    path.add(getCenterCell(corner, cellX + move[0], cellZ));
+                    path.add(getCenterCell(corner, newX, newZ));
                 } else {
-                    // --- ВАРИАНТ 2: 2 шага по Z, затем 1 шаг по X ---
                     int stepZ = move[1] > 0 ? 1 : -1;
-
-                    path.add(getCenterCell(corner, cellX, cellZ + stepZ));     // Прыжок 1 (на 1 клетку по Z)
-                    path.add(getCenterCell(corner, cellX, cellZ + move[1]));   // Прыжок 2 (на 2 клетку по Z - поворот)
-                    path.add(getCenterCell(corner, newX, newZ));               // Прыжок 3 (финал, смещение по X)
+                    path.add(getCenterCell(corner, cellX, cellZ + stepZ));
+                    path.add(getCenterCell(corner, cellX, cellZ + move[1]));
+                    path.add(getCenterCell(corner, newX, newZ));
                 }
-
-                return path; // Возвращаем массив, где строго 3 разные клетки
+                return path;
             }
         }
         path.add(start);
@@ -478,65 +427,78 @@ public class ChessArenaController {
     private boolean isPlayerSafe(ServerPlayer player, ChessArenaData data) {
         for (BlockPos danger : data.getDangerCells()) {
             if (data.getPlayerCell().equals(danger)) {
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c§l✦ ТЫ ПОПАЛ ПОД УДАР! ✦"));
                 return false;
             }
         }
         return true;
     }
 
-    private void onPlayerDeath(ServerPlayer player) {
+    // ===== ЕДИНЫЙ МЕТОД СМЕРТИ =====
+    public void handlePlayerDeath(ServerPlayer player) {
         UUID uuid = player.getUUID();
         ChessArenaData data = arenaData.get(uuid);
-        if (data != null) {
-            ServerLevel level = (ServerLevel) player.level();
-            removeBarriers(level, data); // ← Добавь
-            removeAllPieces(level, data);
-        }
+        if (data == null || data.hasPlayerDied()) return;
+        data.setPlayerDied(true);
+
+        ServerLevel level = (ServerLevel) player.level();
+        removeBarriers(level, data);
+        removeAllPieces(level, data);
         arenaData.remove(uuid);
 
-        player.kill();
         DungeonManager.getInstance().onPlayerDeath(player);
+
         player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§c§l✦ ТЫ ПРОИГРАЛ ИСПЫТАНИЕ! ✦"));
+
+        player.hurt(player.damageSources().magic(), 1000.0F);
     }
 
     private void nextWave(ServerPlayer player, ChessArenaData data) {
         ServerLevel level = (ServerLevel) player.level();
         removeBarriers(level, data);
 
+        for (ChessPieceData piece : data.getPieces()) {
+            if (piece.getTargetPath() != null && piece.getTargetPath().size() >= 2) {
+                piece.setStartCell(piece.getTargetPath().get(piece.getTargetPath().size() - 1));
+            } else if (piece.getTargetCell() != null) {
+                piece.setStartCell(piece.getTargetCell());
+            }
+        }
+
         data.nextWave();
 
         if (data.isDead()) {
+            removeAllPieces(level, data);
+            removeBarriers(level, data);
             data.setCompleted(true);
             data.setArenaActive(false);
             arenaData.remove(player.getUUID());
-            removeAllPieces(level, data); // ← Добавь
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ✦ ✦ ТЫ ПРОШЁЛ ВСЕ ВОЛНЫ! ✦ ✦ ✦"));
+            if (data.getMode() == ArenaMode.RAID) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ✦ ✦ ТЫ ПРОШЁЛ ВСЕ ВОЛНЫ! ✦ ✦ ✦"));
+            } else {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§5§l✦ ✦ ✦ ТЫ ВЫЖИЛ 10 МИНУТ! ✦ ✦ ✦"));
+            }
             return;
         }
 
         data.setSelectionPhase(true);
         data.resetSelectionTicks();
-        spawnWave(player, data);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a✦ Волна §f" + data.getCurrentWave() + " §aиз §f" + TOTAL_WAVES));
+
+        if (data.getMode() == ArenaMode.RAID) {
+            spawnWave(player, data);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a✦ Волна §f" + data.getCurrentWave() + " §aиз §f" + ChessArenaData.RAID_TOTAL_WAVES));
+        }
     }
 
     private void removeAllPieces(ServerLevel level, ChessArenaData data) {
         if (data == null) return;
 
-        // Удаляем все фигуры на уровне
-        var entities = level.getEntitiesOfClass(
-                Entity.class,
-                new AABB(BlockPos.ZERO).inflate(1000)
-        );
-
-        for (Entity entity : entities) {
-            if (entity instanceof ArenaPawnEntity ||
-                    entity instanceof ArenaRookEntity ||
-                    entity instanceof ArenaKnightEntity) {
+        for (int entityId : data.getPieceEntityIds()) {
+            Entity entity = level.getEntity(entityId);
+            if (entity != null) {
                 entity.discard();
             }
         }
+        data.clearPieceEntityIds();
         data.clearPieces();
     }
 
@@ -545,6 +507,7 @@ public class ChessArenaController {
         if (data != null) {
             ServerLevel level = (ServerLevel) player.level();
             removeBarriers(level, data);
+            removeAllPieces(level, data);
         }
         arenaData.remove(player.getUUID());
     }

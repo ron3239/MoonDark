@@ -13,8 +13,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -87,12 +85,8 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
             return;
         }
 
-        // ===== 2. ПОСЛЕ ПРИЗЕМЛЕНИЯ (СТОИМ 2 СЕКУНДЫ) =====
+        // ===== 2. ПОСЛЕ ПРИЗЕМЛЕНИЯ (СТОИМ ДО КОНЦА ВОЛНЫ) =====
         if (hasLanded) {
-            fallTicks++;
-            if (fallTicks > 40) {
-                startDisappear();
-            }
             return;
         }
 
@@ -181,16 +175,15 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
     private void dealAoeDamage() {
         double radius = 2.5;
         var entities = this.level().getEntitiesOfClass(
-                Player.class, // ← Только игроки
+                ServerPlayer.class,
                 this.getBoundingBox().inflate(radius)
         );
-        for (Player player : entities) {
+        for (ServerPlayer player : entities) {
+            if (!player.isAlive()) continue;
             double distance = this.distanceTo(player);
             if (distance <= radius) {
-                //player.kill(); // Мгновенная смерть
-                //ChessArenaController.getInstance().killPlayer((ServerPlayer) player);
-                //
-                ChessArenaController.getInstance().onPlayerCaughtByPiece((ServerPlayer) player);
+                ChessArenaController.getInstance().handlePlayerDeath(player);
+                break;
             }
         }
     }
