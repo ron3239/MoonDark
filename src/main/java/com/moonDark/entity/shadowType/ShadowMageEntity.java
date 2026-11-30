@@ -10,6 +10,11 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,6 +30,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
@@ -56,6 +62,9 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     private static final EntityDataAccessor<Boolean> IS_ATTACKING =
             SynchedEntityData.defineId(ShadowMageEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Boolean> IS_AUE_ATTACKING =
+            SynchedEntityData.defineId(ShadowMageEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final EntityDataAccessor<Boolean> IS_CHARGING =
             SynchedEntityData.defineId(ShadowMageEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -69,6 +78,9 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     private final AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
 
     private int attackTimer = 0;
+    private int aueTicks = 0;
+    private int auePhase = 0;
+    private Vec3 aueCenter = null;
     private Vec3 locatorPosition = null;
 
     // ============================================================
@@ -77,8 +89,10 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     private static final RawAnimation IDLE_ANIM = RawAnimation.begin().then("idle", Animation.LoopType.LOOP);
     private static final RawAnimation WALK_ANIM = RawAnimation.begin().then("walk", Animation.LoopType.LOOP);
-    private static final RawAnimation ATTACK_ANIM = RawAnimation.begin().then("attack_fire", Animation.LoopType.HOLD_ON_LAST_FRAME);
-    private static final RawAnimation BIG_ATTACK_ANIM = RawAnimation.begin().then("big_attack", Animation.LoopType.HOLD_ON_LAST_FRAME);
+    private static final RawAnimation ATTACK_ANIM = RawAnimation.begin().then("attack_fire", Animation.LoopType.PLAY_ONCE);
+    private static final RawAnimation ATTACK_AUE_ANIM = RawAnimation.begin().then("atack_aue", Animation.LoopType.HOLD_ON_LAST_FRAME);
+    private static final RawAnimation ATTACK_AUE_SPIN_ANIM = RawAnimation.begin().then("atack_aue_spin", Animation.LoopType.LOOP);
+    private static final RawAnimation BIG_ATTACK_ANIM = RawAnimation.begin().then("big_attack", Animation.LoopType.PLAY_ONCE);
 
     // ============================================================
     //  КОНСТРУКТОРЫ
@@ -105,6 +119,7 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(IS_ATTACKING, false);
+        builder.define(IS_AUE_ATTACKING, false);
         builder.define(IS_CHARGING, false);
         builder.define(CURRENT_ANIMATION, "idle");
     }
@@ -119,6 +134,14 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     public void setAttacking(boolean attacking) {
         this.entityData.set(IS_ATTACKING, attacking);
+    }
+
+    public boolean isAueAttacking() {
+        return this.entityData.get(IS_AUE_ATTACKING);
+    }
+
+    public void setAueAttacking(boolean attacking) {
+        this.entityData.set(IS_AUE_ATTACKING, attacking);
     }
 
     public void setLocatorPosition(Vec3 pos) {
@@ -169,9 +192,12 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
         mage.setRecordId(record.getId());
         mage.setPos(owner.getX(), owner.getY() + 1, owner.getZ());
         mage.setOwner(owner);
-        mage.getAttribute(Attributes.MAX_HEALTH).setBaseValue(record.getMaxHealth());
-        mage.setHealth((float) record.getMaxHealth());
-        mage.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(record.getAttackDamage());
+        mage.baseDamage = record.getAttackDamage();
+        mage.baseHealth = record.getMaxHealth();
+
+        mage.getAttribute(Attributes.MAX_HEALTH).setBaseValue(mage.baseHealth);
+        mage.setHealth((float) mage.baseHealth);
+        mage.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(mage.baseDamage);
         mage.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(record.getMovementSpeed());
 
         StatsCalculator.applyStats(mage);
@@ -198,6 +224,9 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
         double maxHealth = original.getMaxHealth();
         double attackDamage = original.getAttributeValue(Attributes.ATTACK_DAMAGE);
         double speed = original.getAttributeValue(Attributes.MOVEMENT_SPEED);
+
+        mage.baseDamage = attackDamage;
+        mage.baseHealth = maxHealth;
 
         mage.getAttribute(Attributes.MAX_HEALTH).setBaseValue(maxHealth);
         mage.setHealth((float) maxHealth);
@@ -240,36 +269,11 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     public void performRangedAttack(LivingEntity target, float velocity) {
         if (this.level().isClientSide) return;
 
+        this.setAueAttacking(true);
+        this.aueTicks = 0;
+        this.auePhase = 1;
+        this.aueCenter = target.position().add(0, 1.5, 0);
 
-        //todo когда создается маг его attack atribute не высчитывается от уровня монарха. Если монарх 100 то маг появляется с 2 а должен с 8
-        double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE)*4;
-
-        this.setAttacking(true);
-        this.attackTimer = 0;
-
-        // Создаем череп вместо огненного шара
-        ShadowSkullProjectile skull = new ShadowSkullProjectile(
-                this.level(),
-                this,
-                target,
-                damage
-        );
-
-        // Позиция запуска
-        Vec3 spawnPos = this.locatorPosition;
-        if (spawnPos == null) {
-            Vec3 lookVec = this.getLookAngle();
-            spawnPos = this.getEyePosition().add(
-                    lookVec.x * 1.2,
-                    lookVec.y * 0.2,
-                    lookVec.z * 1.2
-            );
-        }
-
-        skull.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
-        this.level().addFreshEntity(skull);
-
-        // Звук атаки
         this.playSound(SoundEvents.WITHER_SHOOT, 1.0f, 0.8f);
     }
 
@@ -283,15 +287,60 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     // ============================================================
 
     @Override
+    public void travel(Vec3 travelVector) {
+        if (isAueAttacking()) {
+            return;
+        }
+        super.travel(travelVector);
+    }
+
+    @Override
     public void tick() {
         super.tick();
 
-        // Сбрасываем флаг атаки через 25 тиков
         if (isAttacking()) {
             attackTimer++;
             if (attackTimer >= 25) {
                 this.setAttacking(false);
                 attackTimer = 0;
+            }
+        }
+
+        if (isAueAttacking()) {
+            aueTicks++;
+
+            if (auePhase == 1 && aueTicks >= 25) {
+                auePhase = 2;
+                aueTicks = 0;
+
+                if (!this.level().isClientSide) {
+                    AreaEffectCloud cloud = new AreaEffectCloud(this.level(),
+                            aueCenter.x, aueCenter.y, aueCenter.z);
+                    cloud.setRadius(5.0f);
+                    cloud.setRadiusPerTick(0);
+                    cloud.setDuration(100);
+                    cloud.setWaitTime(0);
+                    cloud.setParticle(ParticleTypes.DRAGON_BREATH);
+                    cloud.addEffect(new MobEffectInstance(MobEffects.GLOWING, 1, 0));
+                    cloud.setOwner(this);
+                    this.level().addFreshEntity(cloud);
+                }
+            }
+
+            if (auePhase == 2 && aueTicks % 10 == 0 && aueCenter != null) {
+                double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+
+                this.level().getEntitiesOfClass(LivingEntity.class,
+                                AABB.ofSize(aueCenter, 10.0, 15.0, 10.0),
+                                e -> e != this && !(e instanceof ShadowEntity) && e.isAlive())
+                        .forEach(e -> e.hurt(this.damageSources().magic(), (float) damage));
+            }
+
+            if (aueTicks >= 100 && auePhase == 2) {
+                this.setAueAttacking(false);
+                auePhase = 0;
+                aueTicks = 0;
+                aueCenter = null;
             }
         }
     }
@@ -302,14 +351,11 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        // Основной контроллер (движение)
         AnimationController<ShadowMageEntity> movementController = new AnimationController<>(this, "movement", 0, event -> {
-            // Если атакует — приоритет атаки
-            if (isAttacking()) {
+            if (isAttacking() || isAueAttacking()) {
                 return PlayState.CONTINUE;
             }
 
-            // Если заряжается для сферы — играем big_attack
             if (isCharging()) {
                 String anim = getCurrentAnimation();
                 if (anim.equals("big_attack")) {
@@ -318,7 +364,6 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
                 }
             }
 
-            // Движение или idle
             if (event.isMoving()) {
                 event.getController().setAnimation(WALK_ANIM);
                 return PlayState.CONTINUE;
@@ -328,8 +373,15 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
             return PlayState.CONTINUE;
         });
 
-        // Контроллер атаки
-        AnimationController<ShadowMageEntity> attackController = new AnimationController<>(this, "attack", 0, event -> {
+        AnimationController<ShadowMageEntity> attackController = new AnimationController<>(this, "attack", 2, event -> {
+            if (isAueAttacking()) {
+                if (auePhase == 1) {
+                    event.getController().setAnimation(ATTACK_AUE_ANIM);
+                } else {
+                    event.getController().setAnimation(ATTACK_AUE_SPIN_ANIM);
+                }
+                return PlayState.CONTINUE;
+            }
             if (isAttacking()) {
                 event.getController().setAnimation(ATTACK_ANIM);
                 return PlayState.CONTINUE;
