@@ -193,7 +193,7 @@ public class RaidMobFactory {
 
     public int getMobsForWave(int wave) {
         int mobs = BASE_MOBS + wave * MOBS_PER_WAVE;
-        if (wave == 5) { // Босс-волна
+        if (wave == RaidManager.TOTAL_WAVES) { // Босс-волна
             mobs += BOSS_WAVE_BONUS;
         }
         System.out.println("getMobsForWave: wave=" + wave + ", result=" + mobs);

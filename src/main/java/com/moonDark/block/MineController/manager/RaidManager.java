@@ -21,7 +21,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class RaidManager {
 
     // ===== НАСТРОЙКИ =====
-    public static final int TOTAL_WAVES = 2;
+    public static final int TOTAL_WAVES = 10;
     private static final int COOLDOWN_TICKS = 30;
 
     private final MineControllerBlockEntity blockEntity;

@@ -24,7 +24,7 @@ import java.util.Set;
 public class FarmingManager {
 
     // ===== НАСТРОЙКИ =====
-    public static final int FARM_DURATION = 400; // 20 секунд (для тестов)
+    public static final int FARM_DURATION = 12000; // 10 минут
     private static final int MAX_WORKERS = 5;
     private static final int BASE_MINING_RATE = 10;
 
