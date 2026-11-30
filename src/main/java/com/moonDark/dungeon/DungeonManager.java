@@ -20,6 +20,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
+import com.moonDark.attachment.DreamData;
+import com.moonDark.attachment.ModAttachments;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -30,10 +33,10 @@ public class DungeonManager {
     private static final DungeonManager INSTANCE = new DungeonManager();
 
     private final Map<UUID, DungeonData> dungeonData = new HashMap<>();
-    private final Map<UUID, Integer> dayCounter = new HashMap<>();
 
-    // Позиции факелов (задаются при создании данжа)
     private BlockPos[] torchPositions = new BlockPos[3];
+
+    public static final int DREAM_DAY = DreamData.DREAM_DAY;
 
     public static DungeonManager getInstance() {
         return INSTANCE;
@@ -142,17 +145,8 @@ public class DungeonManager {
                     net.minecraft.network.chat.Component.literal("§7Малхор отвернулся от тебя...")
             );
 
-            // Телепортируем в обычный мир через 3 секунды
-            player.getServer().execute(() -> {
-                try {
-                    Thread.sleep(3000);
-                    player.getServer().execute(() -> {
-                        exitDungeon(player);
-                    });
-                } catch (InterruptedException e) {
-                    e.printStackTrace();
-                }
-            });
+            // Телепортируем в обычный мир (без блокировки сервера)
+            exitDungeon(player);
         } else {
             // Возрождаем игрока в данже
             player.sendSystemMessage(
@@ -227,10 +221,30 @@ public class DungeonManager {
         return torchPositions;
     }
 
+    // ===== DREAM DATA (ATTACHMENT) =====
+    private DreamData dream(Player player) {
+        return player.getData(ModAttachments.DREAM_DATA);
+    }
+
+    public int getDayCount(Player player) { return dream(player).getDayCount(); }
+    public void setDayCount(Player player, int count) { dream(player).setDayCount(count); }
+
+    public long getLastDayTime(Player player) { return dream(player).getLastDayTime(); }
+    public void setLastDayTime(Player player, long time) { dream(player).setLastDayTime(time); }
+
+    public boolean isDreamTriggered(Player player) { return dream(player).isDreamTriggered(); }
+    public void setDreamTriggered(Player player, boolean triggered) { dream(player).setDreamTriggered(triggered); }
+
+    public boolean isDreamCompleted(Player player) { return dream(player).isDreamCompleted(); }
+    public void setDreamCompleted(Player player, boolean completed) { dream(player).setDreamCompleted(completed); }
+
+    public boolean isDreamReady(Player player) { return dream(player).isDreamReady(); }
+
+    public void resetDream(Player player) { dream(player).reset(); }
+
     // ===== СБРОС ПРОГРЕССА =====
     public void resetProgress(Player player) {
         dungeonData.remove(player.getUUID());
-        dayCounter.remove(player.getUUID());
     }
 
     private void loadDungeonStructure(ServerLevel overworld, BlockPos portalPos) {

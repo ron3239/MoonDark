@@ -12,13 +12,9 @@ public class DungeonEvents {
 
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        // Проверяем, что игрок — ServerPlayer
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
-        // Проверяем, был ли игрок в данже до смерти
         if (DungeonManager.getInstance().isInDungeon(player)) {
-            // Возрождаем в данже
-            DungeonManager.getInstance().onPlayerDeath(player);
             DungeonManager.getInstance().respawnInDungeon(player);
         }
     }
