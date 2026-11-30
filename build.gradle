@@ -75,6 +75,8 @@ neoForge {
 
         server {
             server()
+            // Отдельная папка, чтобы мир сервера не смешивался с сохранениями клиента
+            gameDirectory = project.file('run-server')
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
