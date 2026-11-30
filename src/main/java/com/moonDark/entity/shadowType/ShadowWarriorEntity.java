@@ -57,9 +57,12 @@ public class ShadowWarriorEntity extends ShadowEntity {
         warrior.setOwner(owner);
         warrior.setPos(owner.getX(), owner.getY() + 1, owner.getZ());
 
-        warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(record.getMaxHealth());
-        warrior.setHealth((float) record.getMaxHealth());
-        warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(record.getAttackDamage());
+        warrior.baseDamage = record.getAttackDamage();
+        warrior.baseHealth = record.getMaxHealth();
+
+        warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(warrior.baseHealth);
+        warrior.setHealth((float) warrior.baseHealth);
+        warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(warrior.baseDamage);
         warrior.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(record.getMovementSpeed());
 
         StatsCalculator.applyStats(warrior);
@@ -87,6 +90,9 @@ public class ShadowWarriorEntity extends ShadowEntity {
         float maxHealth = original.getMaxHealth();
         double attackDamage = original.getAttributeValue(Attributes.ATTACK_DAMAGE);
         double speed = original.getAttributeValue(Attributes.MOVEMENT_SPEED);
+
+        warrior.baseDamage = attackDamage;
+        warrior.baseHealth = maxHealth;
 
         warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(maxHealth);
         warrior.setHealth(maxHealth);

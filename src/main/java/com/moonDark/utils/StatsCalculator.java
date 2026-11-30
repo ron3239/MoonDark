@@ -34,23 +34,15 @@ public class StatsCalculator {
         ShadowRecord record = getRecord(warrior, owner);
 
         if (record != null) {
-            // Элитный воин — есть запись
             double baseDamage = record.getAttackDamage();
             double warriorBonus = record.getBonusDamage();
             return baseDamage * (1 + warriorBonus) * (1 + monarchBonus);
         } else {
-            // Временный воин — нет записи, используем текущие значения
-            double currentDamage = warrior.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            return currentDamage * (1 + monarchBonus);
+            double base = warrior.getBaseDamage() > 0 ? warrior.getBaseDamage() : warrior.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            return base * (1 + monarchBonus);
         }
     }
 
-    /**
-     * Рассчитать итоговое здоровье воина.
-     *
-     * @param warrior воин
-     * @return итоговое здоровье с учётом всех бонусов
-     */
     public static double calculateHealth(ShadowEntity warrior) {
         Player owner = getOwner(warrior);
         if (owner == null) return 0;
@@ -59,14 +51,12 @@ public class StatsCalculator {
         ShadowRecord record = getRecord(warrior, owner);
 
         if (record != null) {
-            // Элитный воин — есть запись
             double baseHealth = record.getMaxHealth();
             double warriorBonus = record.getBonusHealth();
             return baseHealth * (1 + warriorBonus) * (1 + monarchBonus);
         } else {
-            // Временный воин — нет записи, используем текущие значения
-            double currentHealth = warrior.getMaxHealth();
-            return currentHealth * (1 + monarchBonus);
+            double base = warrior.getBaseHealth() > 0 ? warrior.getBaseHealth() : warrior.getMaxHealth();
+            return base * (1 + monarchBonus);
         }
     }
 

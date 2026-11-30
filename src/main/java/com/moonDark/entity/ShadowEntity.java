@@ -39,6 +39,9 @@ public class ShadowEntity extends Monster implements GeoEntity {
     protected AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
     protected double lastDamageDealt = 0;
 
+    protected double baseDamage = 0;
+    protected double baseHealth = 0;
+
     protected boolean isRangedAttacking = false;
 
     protected static final RawAnimation IDLE_ANIM = RawAnimation.begin().then("idle", Animation.LoopType.LOOP);
@@ -83,7 +86,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
         return ownerUUID;
     }
 
-    public  void addXPToRecord(int damage, boolean isKill, boolean isBoss) {
+    public void addXPToRecord(int damage, boolean isKill, boolean isBoss) {
         if (recordId == null || level().isClientSide) return;
         Player owner = getOwner();
         if (owner == null) return;
@@ -106,7 +109,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
         }
     }
 
-    public  void updateStatsFromRecord(ShadowRecord record) {
+    public void updateStatsFromRecord(ShadowRecord record) {
         StatsCalculator.applyStats(this);
         String rankPrefix = "§7[" + record.getRankName() + "§7] ";
         this.setCustomName(Component.literal(rankPrefix + record.getName()));
@@ -156,7 +159,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
         super.die(source);
     }
 
-    // ========== NBT С СОХРАНЕНИЕМ АТРИБУТОВ ==========
+    // ========== NBT ==========
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
@@ -167,12 +170,13 @@ public class ShadowEntity extends Monster implements GeoEntity {
         if (recordId != null) {
             tag.putString("RecordId", recordId);
         }
+        tag.putDouble("BaseDamage", baseDamage);
+        tag.putDouble("BaseHealth", baseHealth);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-
 
         if (tag.hasUUID("OwnerUUID")) {
             this.ownerUUID = tag.getUUID("OwnerUUID");
@@ -180,7 +184,8 @@ public class ShadowEntity extends Monster implements GeoEntity {
         if (tag.contains("RecordId")) {
             this.recordId = tag.getString("RecordId");
         }
-
+        this.baseDamage = tag.getDouble("BaseDamage");
+        this.baseHealth = tag.getDouble("BaseHealth");
     }
 
     public void setRecordId(String id) {
@@ -189,5 +194,13 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     public String getRecordId() {
         return recordId;
+    }
+
+    public double getBaseDamage() {
+        return baseDamage;
+    }
+
+    public double getBaseHealth() {
+        return baseHealth;
     }
 }

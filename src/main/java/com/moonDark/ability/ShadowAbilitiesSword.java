@@ -1,15 +1,14 @@
 package com.moonDark.ability;
 
 import com.moonDark.effects.AbillitiesEffects;
-import com.moonDark.entity.ModEntities;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.ShadowEntityFactory;
-import com.moonDark.entity.shadowType.ShadowWarriorEntity;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import com.moonDark.stats.ShadowStats;
+import com.moonDark.utils.StatsCalculator;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -50,18 +49,17 @@ public class ShadowAbilitiesSword {
 
     private static void transformToShadow(LivingEntity target, Player player) {
         ShadowEntity shadow = ShadowEntityFactory.createTemporaryFromMob(target, player);
-        target.level().addFreshEntity(shadow);
         shadow.setOwner(player);
+        StatsCalculator.applyStats(shadow);
+
+        target.level().addFreshEntity(shadow);
 
         ShadowArmy army = ArmyManager.getArmy(player);
         army.addTemporaryWarrior(shadow);
 
-        // Удаляем оригинального моба
         target.discard();
 
-        // Эффекты
         AbillitiesEffects.spawnTransformEffects(target);
-
     }
 
     // ===== ОБМЕН МЕСТАМИ =====
