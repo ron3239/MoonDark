@@ -1,5 +1,6 @@
 package com.moonDark.block.MineController.entity;
 
+import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.manager.*;
 import com.moonDark.block.ModBlockEntities;
 import com.moonDark.network.SyncBlockStatePacket;
@@ -191,7 +192,7 @@ public class MineControllerBlockEntity extends BlockEntity implements GeoBlockEn
     }
 
     public MineData getMineData() {
-        System.out.println("🔥 getMineData() вызван! isFarming=" + farmingManager.isFarming() +
+        MoonDark.LOGGER.debug("🔥 getMineData() вызван! isFarming=" + farmingManager.isFarming() +
                 ", state.isFarming=" + state.isFarming());
 
         MineData data = new MineData();

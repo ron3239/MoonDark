@@ -1,5 +1,6 @@
 package com.moonDark.ability.EnergySphere;
 
+import com.moonDark.MoonDark;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
@@ -47,8 +48,8 @@ public class EnergySphereManager {
             }
         }
 
-        System.out.println("=== START SPHERE ===");
-        System.out.println("Магов на поле: " + magesOnField.size());
+        MoonDark.LOGGER.debug("=== START SPHERE ===");
+        MoonDark.LOGGER.debug("Магов на поле: " + magesOnField.size());
 
         if (magesOnField.size() < 3) {
             player.sendSystemMessage(
@@ -75,7 +76,7 @@ public class EnergySphereManager {
                     pz + radius * Math.sin(angle)
             );
 
-            System.out.println("  [" + i + "] Телепорт: " + mage.getName().getString() + " → " + pos);
+            MoonDark.LOGGER.debug("  [" + i + "] Телепорт: " + mage.getName().getString() + " → " + pos);
 
             mage.setNoAi(true);
             mage.teleportTo(pos.x, pos.y, pos.z);

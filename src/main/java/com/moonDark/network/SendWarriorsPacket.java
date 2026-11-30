@@ -67,9 +67,9 @@ public record SendWarriorsPacket(
             Player player = context.player();
             if (player == null) return;
 
-            System.out.println("===== SEND WARRIORS PACKET =====");
-            System.out.println("Player: " + player.getName().getString());
-            System.out.println("Received warrior IDs: " + packet.warriorIds());
+            MoonDark.LOGGER.debug("===== SEND WARRIORS PACKET =====");
+            MoonDark.LOGGER.debug("Player: " + player.getName().getString());
+            MoonDark.LOGGER.debug("Received warrior IDs: " + packet.warriorIds());
 
             var level = player.level();
             var be = level.getBlockEntity(packet.pos());
@@ -79,23 +79,23 @@ public record SendWarriorsPacket(
                 return;
             }
 
-            System.out.println("✅ Контроллер найден!");
+            MoonDark.LOGGER.debug("✅ Контроллер найден!");
 
             // ===== ПРОВЕРКИ =====
             if (!controller.isActive()) {
-                System.out.println("❌ Шахта не активирована!");
+                MoonDark.LOGGER.debug("❌ Шахта не активирована!");
                 player.sendSystemMessage(Component.literal("§cШахта не активирована! Пройдите рейд!"));
                 return;
             }
 
             if (controller.isRaidActive()) {
-                System.out.println("❌ Рейд идет!");
+                MoonDark.LOGGER.debug("❌ Рейд идет!");
                 player.sendSystemMessage(Component.literal("§cРейд уже идет! Подождите!"));
                 return;
             }
 
             if (controller.getFarmingManager().isFarming()) {
-                System.out.println("❌ Фарм уже идет!");
+                MoonDark.LOGGER.debug("❌ Фарм уже идет!");
                 player.sendSystemMessage(Component.literal("§cФарм уже идет! Подождите завершения!"));
                 return;
             }
@@ -103,15 +103,15 @@ public record SendWarriorsPacket(
             // ===== ПОЛУЧАЕМ АРМИЮ =====
             ShadowArmy army = ArmyManager.getArmy(player);
             if (army == null) {
-                System.out.println("❌ Армия не найдена!");
+                MoonDark.LOGGER.debug("❌ Армия не найдена!");
                 player.sendSystemMessage(Component.literal("§cОшибка: армия не найдена!"));
                 return;
             }
 
-            System.out.println("✅ Армия найдена! Размер коллекции: " + army.getCollectionSize());
-            System.out.println("Все ID в коллекции:");
+            MoonDark.LOGGER.debug("✅ Армия найдена! Размер коллекции: " + army.getCollectionSize());
+            MoonDark.LOGGER.debug("Все ID в коллекции:");
             for (ShadowRecord r : army.getAllRecords()) {
-                System.out.println("  - ID: " + r.getId() + ", Name: " + r.getName() + ", isWorking: " + r.isWorking() + ", isReady: " + r.isReady());
+                MoonDark.LOGGER.debug("  - ID: " + r.getId() + ", Name: " + r.getName() + ", isWorking: " + r.isWorking() + ", isReady: " + r.isReady());
             }
 
             // ===== ПРОВЕРЯЕМ ВОИНОВ =====
@@ -121,12 +121,12 @@ public record SendWarriorsPacket(
             List<String> onCooldownIds = new ArrayList<>();
 
             for (String id : packet.warriorIds()) {
-                System.out.println("Проверяем ID: " + id);
+                MoonDark.LOGGER.debug("Проверяем ID: " + id);
 
                 ShadowRecord record = army.getFromCollection(id);
 
                 if (record == null) {
-                    System.out.println("  ❌ ID не найден в коллекции!");
+                    MoonDark.LOGGER.debug("  ❌ ID не найден в коллекции!");
                     invalidIds.add(id);
                     continue;
                 }
@@ -137,18 +137,18 @@ public record SendWarriorsPacket(
 //                System.out.println("     isOnCooldown: " + record.isOnCooldown());
 
                 if (record.isWorking()) {
-                    System.out.println("  ❌ Воин уже работает!");
+                    MoonDark.LOGGER.debug("  ❌ Воин уже работает!");
                     workingIds.add(id);
                     continue;
                 }
 
                 if (!record.isReady()) {
-                    System.out.println("  ❌ Воин на перезарядке!");
+                    MoonDark.LOGGER.debug("  ❌ Воин на перезарядке!");
                     onCooldownIds.add(id);
                     continue;
                 }
 
-                System.out.println("  ✅ Воин прошел все проверки!");
+                MoonDark.LOGGER.debug("  ✅ Воин прошел все проверки!");
                 validWarriors.add(record);
             }
 
@@ -175,7 +175,7 @@ public record SendWarriorsPacket(
             }
 
             if (validWarriors.isEmpty()) {
-                System.out.println("❌ Нет валидных воинов!");
+                MoonDark.LOGGER.debug("❌ Нет валидных воинов!");
                 player.sendSystemMessage(Component.literal("§cНет доступных воинов для отправки!"));
                 return;
             }
@@ -217,7 +217,7 @@ public record SendWarriorsPacket(
                 if (player instanceof ServerPlayer serverPlayer) {
                     PacketDistributor.sendToPlayer(serverPlayer, syncPacket);
                 }
-                System.out.println("📤 Отправлен SyncArmyStatusPacket игроку " + player.getName().getString());
+                MoonDark.LOGGER.debug("📤 Отправлен SyncArmyStatusPacket игроку " + player.getName().getString());
 
                 // Запускаем фарм
                 controller.getFarmingManager().startFarming();
@@ -234,7 +234,7 @@ public record SendWarriorsPacket(
                 player.sendSystemMessage(Component.literal("§6⛏ Фарм начался! Длительность: §f10 минут"));
             }
 
-            System.out.println("===== SEND WARRIORS PACKET ЗАВЕРШЕН =====");
+            MoonDark.LOGGER.debug("===== SEND WARRIORS PACKET ЗАВЕРШЕН =====");
         });
     }
 }

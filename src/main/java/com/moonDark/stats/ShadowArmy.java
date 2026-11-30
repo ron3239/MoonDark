@@ -1,5 +1,6 @@
 package com.moonDark.stats;
 
+import com.moonDark.MoonDark;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.ShadowEntityFactory;
 import com.moonDark.entity.WarriorType;
@@ -222,7 +223,7 @@ public class ShadowArmy {
         eliteWarriors.add(warrior);
         record.onSummon();
 
-        System.out.println("DEBUG: УСПЕХ! Воин " + id + " призван");
+        MoonDark.LOGGER.debug("DEBUG: УСПЕХ! Воин " + id + " призван");
         return true;
     }
 
@@ -273,7 +274,7 @@ public class ShadowArmy {
                 summoned++;
             }
             index++;
-            System.out.println("DEBUG: Пытаюсь призвать " + id + ", индекс " + index);
+            MoonDark.LOGGER.debug("DEBUG: Пытаюсь призвать " + id + ", индекс " + index);
         }
 
         player.sendSystemMessage(
@@ -293,7 +294,7 @@ public class ShadowArmy {
     public boolean summonEliteAtPosition(String recordId, Player owner, Vec3 position) {
         ShadowRecord record = collection.get(recordId);
         if (record == null) {
-            System.out.println("summonEliteAtPosition: Record not found: " + recordId);
+            MoonDark.LOGGER.debug("summonEliteAtPosition: Record not found: " + recordId);
             return false;
         }
 
@@ -306,7 +307,7 @@ public class ShadowArmy {
         // Проверка: уже призван?
         for (ShadowEntity existing : eliteWarriors) {
             if (recordId.equals(existing.getRecordId())) {
-                System.out.println("summonEliteAtPosition: Already summoned: " + recordId);
+                MoonDark.LOGGER.debug("summonEliteAtPosition: Already summoned: " + recordId);
                 return false;
             }
         }
@@ -314,23 +315,23 @@ public class ShadowArmy {
         // ===== ПРОВЕРКА МИРА =====
         Level level = owner.level();
         if (level == null) {
-            System.out.println("summonEliteAtPosition: Level is null!");
+            MoonDark.LOGGER.debug("summonEliteAtPosition: Level is null!");
             return false;
         }
 
         // ===== ПРОВЕРКА ПОЗИЦИИ =====
         if (position == null) {
-            System.out.println("summonEliteAtPosition: Position is null!");
+            MoonDark.LOGGER.debug("summonEliteAtPosition: Position is null!");
             return false;
         }
 
-        System.out.println("summonEliteAtPosition: Creating warrior at " + position);
+        MoonDark.LOGGER.debug("summonEliteAtPosition: Creating warrior at " + position);
 
         // Создаём воина
         ShadowEntity warrior = ShadowEntityFactory.createEliteFromRecord(record, level, owner);
 
         if (warrior == null) {
-            System.out.println("summonEliteAtPosition: Failed to create warrior");
+            MoonDark.LOGGER.debug("summonEliteAtPosition: Failed to create warrior");
             return false;
         }
 
@@ -346,17 +347,17 @@ public class ShadowArmy {
         boolean spawned = level.addFreshEntity(warrior);
 
         if (!spawned) {
-            System.out.println("summonEliteAtPosition: addFreshEntity failed, trying force spawn...");
+            MoonDark.LOGGER.debug("summonEliteAtPosition: addFreshEntity failed, trying force spawn...");
         }
 
         if (spawned) {
             eliteWarriors.add(warrior);
             record.onSummon();
-            System.out.println("summonEliteAtPosition: ✅ Successfully spawned " + record.getName() + " at " + position);
+            MoonDark.LOGGER.debug("summonEliteAtPosition: ✅ Successfully spawned " + record.getName() + " at " + position);
             return true;
         }
 
-        System.out.println("summonEliteAtPosition: ❌ Failed to spawn entity");
+        MoonDark.LOGGER.debug("summonEliteAtPosition: ❌ Failed to spawn entity");
         return false;
     }
 

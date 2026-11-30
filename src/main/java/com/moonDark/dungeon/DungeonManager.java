@@ -279,8 +279,7 @@ public class DungeonManager {
 
 
         } catch (Exception e) {
-            System.err.println("❌ Ошибка загрузки структуры:");
-            e.printStackTrace();
+            MoonDark.LOGGER.error("Не удалось загрузить структуру Чистилища", e);
         }
     }
 }

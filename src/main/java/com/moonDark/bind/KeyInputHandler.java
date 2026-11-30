@@ -59,7 +59,7 @@ public class KeyInputHandler {
         // J - открыть коллекцию
         if (KeyBindings.OPEN_COLLECTION.isDown() && !guiPressed) {
             guiPressed = true;
-            System.out.println("Открываем GUI");
+            MoonDark.LOGGER.debug("Открываем GUI");
             Minecraft.getInstance().setScreen(new CollectionScreen());
         } else if (!KeyBindings.OPEN_COLLECTION.isDown()) {
             guiPressed = false;

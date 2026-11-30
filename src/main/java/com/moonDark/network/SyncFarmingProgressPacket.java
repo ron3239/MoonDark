@@ -52,9 +52,9 @@ public record SyncFarmingProgressPacket(
     // ===== ОБРАБОТЧИК НА КЛИЕНТЕ =====
     public static void handleClient(final SyncFarmingProgressPacket packet, final IPayloadContext context) {
         context.enqueueWork(() -> {
-            System.out.println("===== SyncFarmingProgressPacket RECEIVED =====");
-            System.out.println("isFarming: " + packet.isFarming());
-            System.out.println("progress: " + packet.farmProgress());
+            MoonDark.LOGGER.debug("===== SyncFarmingProgressPacket RECEIVED =====");
+            MoonDark.LOGGER.debug("isFarming: " + packet.isFarming());
+            MoonDark.LOGGER.debug("progress: " + packet.farmProgress());
 
             Level level = context.player().level();
             var be = level.getBlockEntity(packet.pos());

@@ -184,16 +184,16 @@ public class MineScreen extends Screen {
     private List<ShadowRecord> getAvailableWarriors() {
         var player = Minecraft.getInstance().player;
         if (player == null) {
-            System.out.println("getAvailableWarriors: player = null");
+            MoonDark.LOGGER.debug("getAvailableWarriors: player = null");
             return new ArrayList<>();
         }
 
         ShadowArmy army = ArmyManager.getClientArmy(player);
 
         List<ShadowRecord> list = army.getRecordsAsList();
-        System.out.println("getAvailableWarriors: найдено " + list.size() + " воинов");
+        MoonDark.LOGGER.debug("getAvailableWarriors: найдено " + list.size() + " воинов");
         for (ShadowRecord r : list) {
-            System.out.println("  - " + r.getId() + " | " + r.getName() + " | working: " + r.isWorking());
+            MoonDark.LOGGER.debug("  - " + r.getId() + " | " + r.getName() + " | working: " + r.isWorking());
         }
 
         return list;
@@ -449,9 +449,9 @@ public class MineScreen extends Screen {
     // ==================== ОТПРАВКА ВОИНОВ ====================
 
     private void sendSelectedWarriors() {
-        System.out.println("===== sendSelectedWarriors =====");
-        System.out.println("selectedWarriorIds: " + selectedWarriorIds);
-        System.out.println("Размер: " + selectedWarriorIds.size());
+        MoonDark.LOGGER.debug("===== sendSelectedWarriors =====");
+        MoonDark.LOGGER.debug("selectedWarriorIds: " + selectedWarriorIds);
+        MoonDark.LOGGER.debug("Размер: " + selectedWarriorIds.size());
 
         if (selectedWarriorIds.isEmpty()) {
             Minecraft.getInstance().player.sendSystemMessage(
@@ -461,7 +461,7 @@ public class MineScreen extends Screen {
         }
 
         if (blockEntity == null || mineData == null) {
-            System.out.println("blockEntity или mineData = null!");
+            MoonDark.LOGGER.debug("blockEntity или mineData = null!");
             return;
         }
 
@@ -481,7 +481,7 @@ public class MineScreen extends Screen {
         // ===== ОТПРАВЛЯЕМ ПАКЕТ =====
         var packet = new SendWarriorsPacket(controllerPos, new ArrayList<>(selectedWarriorIds));
         PacketDistributor.sendToServer(packet);
-        System.out.println("Пакет отправлен! ID: " + selectedWarriorIds);
+        MoonDark.LOGGER.debug("Пакет отправлен! ID: " + selectedWarriorIds);
 
         // ===== ПОКАЗЫВАЕМ ПРОГРЕСС-БАР СРАЗУ =====
         showProgressBar = true;
@@ -560,8 +560,8 @@ public class MineScreen extends Screen {
         int startX = listBackgroundX + 20;
         int startY = listBackgroundY + 50;
 
-        System.out.println("===== MOUSE CLICKED =====");
-        System.out.println("pageRecords size: " + pageRecords.size());
+        MoonDark.LOGGER.debug("===== MOUSE CLICKED =====");
+        MoonDark.LOGGER.debug("pageRecords size: " + pageRecords.size());
 
         for (int i = 0; i < pageRecords.size(); i++) {
             int y = startY + i * ROW_HEIGHT;
@@ -572,10 +572,10 @@ public class MineScreen extends Screen {
                 ShadowRecord record = pageRecords.get(i);
                 String id = record.getId();
 
-                System.out.println("Клик по воину: " + record.getName());
-                System.out.println("ID: " + id);
-                System.out.println("isWorking: " + record.isWorking());
-                System.out.println("selectedWarriorIds ДО: " + selectedWarriorIds);
+                MoonDark.LOGGER.debug("Клик по воину: " + record.getName());
+                MoonDark.LOGGER.debug("ID: " + id);
+                MoonDark.LOGGER.debug("isWorking: " + record.isWorking());
+                MoonDark.LOGGER.debug("selectedWarriorIds ДО: " + selectedWarriorIds);
 
                 if (record.isWorking()) {
                     Minecraft.getInstance().player.sendSystemMessage(
@@ -586,7 +586,7 @@ public class MineScreen extends Screen {
 
                 if (selectedWarriorIds.contains(id)) {
                     selectedWarriorIds.remove(id);
-                    System.out.println("Воин УБРАН из выбранных");
+                    MoonDark.LOGGER.debug("Воин УБРАН из выбранных");
                     Minecraft.getInstance().player.sendSystemMessage(
                             Component.literal("§7" + record.getName() + " §cубран из выбранных")
                     );
@@ -598,15 +598,15 @@ public class MineScreen extends Screen {
                         return true;
                     }
                     selectedWarriorIds.add(id);
-                    System.out.println("Воин ДОБАВЛЕН в выбранные");
+                    MoonDark.LOGGER.debug("Воин ДОБАВЛЕН в выбранные");
                     Minecraft.getInstance().player.sendSystemMessage(
                             Component.literal("§7" + record.getName() + " §aдобавлен в выбранные (§f" +
                                     selectedWarriorIds.size() + "§7/§f" + MAX_WORKERS + "§a)")
                     );
                 }
 
-                System.out.println("selectedWarriorIds ПОСЛЕ: " + selectedWarriorIds);
-                System.out.println("Размер: " + selectedWarriorIds.size());
+                MoonDark.LOGGER.debug("selectedWarriorIds ПОСЛЕ: " + selectedWarriorIds);
+                MoonDark.LOGGER.debug("Размер: " + selectedWarriorIds.size());
                 updateButtons();
                 return true;
             }
@@ -645,7 +645,7 @@ public class MineScreen extends Screen {
                 mineData.setWave(controller.getState().getCurrentWave());
                 mineData.setCleared(controller.getState().isWavesComplete());
 
-                System.out.println("📊 tick: isFarming=" + mineData.isFarming() +
+                MoonDark.LOGGER.debug("📊 tick: isFarming=" + mineData.isFarming() +
                         ", progress=" + mineData.getFarmProgress() +
                         ", showProgressBar=" + showProgressBar);
             }
@@ -664,10 +664,10 @@ public class MineScreen extends Screen {
                 showProgressBar = true;
                 startFarmingButton.visible = false;
                 startFarmingButton.active = false;
-                System.out.println("📊 tick: показываем прогресс-бар (isFarming=true)");
+                MoonDark.LOGGER.debug("📊 tick: показываем прогресс-бар (isFarming=true)");
             } else if (!mineData.isFarming() && showProgressBar) {
                 // Фарм завершился - скрываем прогресс-бар и показываем кнопку
-                System.out.println("📊 tick: фарм завершился, скрываем прогресс-бар");
+                MoonDark.LOGGER.debug("📊 tick: фарм завершился, скрываем прогресс-бар");
                 showProgressBar = false;
                 startFarmingButton.visible = true;
                 startFarmingButton.active = true;
@@ -680,7 +680,7 @@ public class MineScreen extends Screen {
     }
 
     public void refreshWarriorList() {
-        System.out.println("🔄 Обновление списка воинов");
+        MoonDark.LOGGER.debug("🔄 Обновление списка воинов");
         this.records = getAvailableWarriors();
         clearEntityCache();
         updateButtons();

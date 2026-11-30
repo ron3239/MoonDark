@@ -1,5 +1,6 @@
 package com.moonDark.block.MineController;
 
+import com.moonDark.MoonDark;
 import com.mojang.serialization.MapCodec;
 import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import com.moonDark.block.ModBlockEntities;
@@ -116,7 +117,7 @@ public class MineControllerBlock extends BaseEntityBlock {
 
             // ===== ЗАПУСКАЕМ РЕЙД =====
             if (!level.isClientSide) {
-                System.out.println("useWithoutItem: запускаем рейд");
+                MoonDark.LOGGER.debug("useWithoutItem: запускаем рейд");
                 be.activate();  // ← Теперь здесь state.isActive = true
 
 
@@ -149,14 +150,14 @@ public class MineControllerBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        System.out.println("!!! getTicker() ВЫЗВАН !!! level.isClientSide=" + level.isClientSide());
+        MoonDark.LOGGER.debug("!!! getTicker() ВЫЗВАН !!! level.isClientSide=" + level.isClientSide());
 
         if (!level.isClientSide) {
-            System.out.println("getTicker: возвращаем серверный тикер");
+            MoonDark.LOGGER.debug("getTicker: возвращаем серверный тикер");
             return createTickerHelper(type, ModBlockEntities.MINE_CONTROLLER.get(),
                     (lvl, pos, st, be) -> ((MineControllerBlockEntity) be).tick(lvl, pos, st));
         } else {
-            System.out.println("getTicker: возвращаем клиентский тикер");
+            MoonDark.LOGGER.debug("getTicker: возвращаем клиентский тикер");
             return createTickerHelper(type, ModBlockEntities.MINE_CONTROLLER.get(),
                     (lvl, pos, st, be) -> ((MineControllerBlockEntity) be).clientTick());
         }

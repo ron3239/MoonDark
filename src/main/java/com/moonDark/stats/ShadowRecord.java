@@ -1,5 +1,6 @@
 package com.moonDark.stats;
 
+import com.moonDark.MoonDark;
 import com.moonDark.entity.WarriorType;
 import com.moonDark.utils.XPCalculator;
 import net.minecraft.nbt.CompoundTag;
@@ -134,7 +135,7 @@ public class ShadowRecord {
         }
         this.glowColor = tag.getInt("GlowColor");
 
-        System.out.println("DEBUG: Создан ShadowRecord для " + name + ", тип = " + warriorType);
+        MoonDark.LOGGER.debug("DEBUG: Создан ShadowRecord для " + name + ", тип = " + warriorType);
     }
 
 
@@ -275,7 +276,7 @@ public class ShadowRecord {
         if (newRank > oldRank) {
             currentRank = newRank;
             // Уведомление о повышении ранга
-            System.out.println("Воин " + name + " повышен до " + XPCalculator.getRankName(newRank));
+            MoonDark.LOGGER.debug("Воин " + name + " повышен до " + XPCalculator.getRankName(newRank));
         }
     }
     // --- ГЕТТЕРЫ ---

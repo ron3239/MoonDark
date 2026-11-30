@@ -1,5 +1,6 @@
 package com.moonDark.utils;
 
+import com.moonDark.MoonDark;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.WarriorType;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
@@ -11,13 +12,13 @@ import net.minecraft.world.entity.monster.*;
 public class WarriorTypeDetector {
 
     public static WarriorType determineWarriorType(LivingEntity entity) {
-        System.out.println("DEBUG: Определяем тип для " + entity.getType());
+        MoonDark.LOGGER.debug("DEBUG: Определяем тип для " + entity.getType());
 
         if (hasRangedAttack(entity)) {
-            System.out.println("DEBUG: Это MAGE!");
+            MoonDark.LOGGER.debug("DEBUG: Это MAGE!");
             return WarriorType.MAGE;
         }
-        System.out.println("DEBUG: Это WARRIOR!");
+        MoonDark.LOGGER.debug("DEBUG: Это WARRIOR!");
         return WarriorType.WARRIOR;
     }
 

@@ -1,5 +1,6 @@
 package com.moonDark.block.MineController.manager;
 
+import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import com.moonDark.block.MineController.entity.MineControllerState;
 import com.moonDark.item.Items;
@@ -65,10 +66,10 @@ public class FarmingManager {
     private void sendProgressUpdate(Level level) {
         if (level == null || level.isClientSide) return;
 
-        System.out.println("===== sendProgressUpdate =====");
-        System.out.println("isFarming: " + isFarming);
-        System.out.println("progress: " + farmProgress);
-        System.out.println("time: " + farmTime);
+        MoonDark.LOGGER.debug("===== sendProgressUpdate =====");
+        MoonDark.LOGGER.debug("isFarming: " + isFarming);
+        MoonDark.LOGGER.debug("progress: " + farmProgress);
+        MoonDark.LOGGER.debug("time: " + farmTime);
 
         SyncFarmingProgressPacket packet = new SyncFarmingProgressPacket(
                 blockEntity.getBlockPos(),
@@ -88,10 +89,10 @@ public class FarmingManager {
             if (dist <= 30 * 30 && player instanceof ServerPlayer serverPlayer) {
                 PacketDistributor.sendToPlayer(serverPlayer, packet);
                 playersSent++;
-                System.out.println("📤 Отправлено игроку: " + player.getName().getString());
+                MoonDark.LOGGER.debug("📤 Отправлено игроку: " + player.getName().getString());
             }
         }
-        System.out.println("Всего отправлено игрокам: " + playersSent);
+        MoonDark.LOGGER.debug("Всего отправлено игрокам: " + playersSent);
     }
 
     // ==================== ЗАПУСК ====================
@@ -116,7 +117,7 @@ public class FarmingManager {
     private void completeFarming(Level level) {
         if (!isFarming) return;
 
-        System.out.println("===== COMPLETE FARMING =====");
+        MoonDark.LOGGER.debug("===== COMPLETE FARMING =====");
 
         int totalOre = calculateOre();
         distributeRewards(level, totalOre);
@@ -124,7 +125,7 @@ public class FarmingManager {
         // ===== 1. ОТПРАВЛЯЕМ ПАКЕТ С ПОСЛЕДНИМ ПРОГРЕССОМ =====
         // Отправляем с isFarming = true, чтобы клиент видел 100%
         sendProgressUpdate(level);
-        System.out.println("📤 Отправлен пакет с прогрессом 100%");
+        MoonDark.LOGGER.debug("📤 Отправлен пакет с прогрессом 100%");
 
         // ===== 2. СБРАСЫВАЕМ СОСТОЯНИЕ =====
         this.isFarming = false;
@@ -142,7 +143,7 @@ public class FarmingManager {
         // ===== 4. СБРАСЫВАЕМ СТАТУС ВОИНОВ =====
         resetWorkers(level);
 
-        System.out.println("===== FARMING COMPLETE =====");
+        MoonDark.LOGGER.debug("===== FARMING COMPLETE =====");
     }
 
     private void resetWorkers(Level level) {
@@ -171,7 +172,7 @@ public class FarmingManager {
                     if (player instanceof ServerPlayer serverPlayer) {
                         PacketDistributor.sendToPlayer(serverPlayer, syncPacket);
                     }
-                    System.out.println("📤 Отправлен SyncArmyStatusPacket (сброс working) игроку " + player.getName().getString());
+                    MoonDark.LOGGER.debug("📤 Отправлен SyncArmyStatusPacket (сброс working) игроку " + player.getName().getString());
                 }
             }
         }

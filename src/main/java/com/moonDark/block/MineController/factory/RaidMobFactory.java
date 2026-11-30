@@ -1,5 +1,6 @@
 package com.moonDark.block.MineController.factory;
 
+import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.manager.RaidManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
@@ -122,50 +123,50 @@ public class RaidMobFactory {
     // ==================== ВЫБОР МОБА ====================
 
     private EntityType<? extends Monster> getMobForWave(Level level, int wave) {
-        System.out.println("===== GET MOB FOR WAVE =====");
-        System.out.println("wave: " + wave);
-        System.out.println("TOTAL_WAVES: " + RaidManager.TOTAL_WAVES);
-        System.out.println("mobTypes size: " + mobTypes.size());
+        MoonDark.LOGGER.debug("===== GET MOB FOR WAVE =====");
+        MoonDark.LOGGER.debug("wave: " + wave);
+        MoonDark.LOGGER.debug("TOTAL_WAVES: " + RaidManager.TOTAL_WAVES);
+        MoonDark.LOGGER.debug("mobTypes size: " + mobTypes.size());
 
         // ===== БОСС-ВОЛНА (последняя) =====
         if (wave == RaidManager.TOTAL_WAVES) {
-            System.out.println("BOSS WAVE!");
+            MoonDark.LOGGER.debug("BOSS WAVE!");
             List<EntityType<? extends Monster>> eliteMobs = new ArrayList<>();
             eliteMobs.add(EntityType.EVOKER);
             eliteMobs.add(EntityType.VINDICATOR);
             eliteMobs.add(EntityType.WITHER_SKELETON);
             EntityType<? extends Monster> result = eliteMobs.get(level.random.nextInt(eliteMobs.size()));
-            System.out.println("Selected boss: " + result.getDescriptionId());
+            MoonDark.LOGGER.debug("Selected boss: " + result.getDescriptionId());
             return result;
         }
 
         // ===== ПОЗДНИЕ ВОЛНЫ (>70%) =====
         if (wave > RaidManager.TOTAL_WAVES * 0.7) {
-            System.out.println("LATE WAVE (>70%)");
+            MoonDark.LOGGER.debug("LATE WAVE (>70%)");
             EntityType<? extends Monster> result = mobTypes.get(level.random.nextInt(mobTypes.size()));
-            System.out.println("Selected: " + result.getDescriptionId());
+            MoonDark.LOGGER.debug("Selected: " + result.getDescriptionId());
             return result;
         }
 
         // ===== СРЕДНИЕ ВОЛНЫ (40-70%) =====
         if (wave > RaidManager.TOTAL_WAVES * 0.4) {
-            System.out.println("MID WAVE (40-70%)");
+            MoonDark.LOGGER.debug("MID WAVE (40-70%)");
             List<EntityType<? extends Monster>> normalMobs = new ArrayList<>(mobTypes);
             normalMobs.remove(EntityType.EVOKER);
             normalMobs.remove(EntityType.VINDICATOR);
             EntityType<? extends Monster> result = normalMobs.get(level.random.nextInt(normalMobs.size()));
-            System.out.println("Selected: " + result.getDescriptionId());
+            MoonDark.LOGGER.debug("Selected: " + result.getDescriptionId());
             return result;
         }
 
         // ===== РАННИЕ ВОЛНЫ (0-40%) =====
-        System.out.println("EARLY WAVE (0-40%)");
+        MoonDark.LOGGER.debug("EARLY WAVE (0-40%)");
         List<EntityType<? extends Monster>> weakMobs = new ArrayList<>();
         weakMobs.add(EntityType.ZOMBIE);
         weakMobs.add(EntityType.SKELETON);
         weakMobs.add(EntityType.SPIDER);
         EntityType<? extends Monster> result = weakMobs.get(level.random.nextInt(weakMobs.size()));
-        System.out.println("Selected: " + result.getDescriptionId());
+        MoonDark.LOGGER.debug("Selected: " + result.getDescriptionId());
         return result;
     }
 
@@ -196,7 +197,7 @@ public class RaidMobFactory {
         if (wave == RaidManager.TOTAL_WAVES) { // Босс-волна
             mobs += BOSS_WAVE_BONUS;
         }
-        System.out.println("getMobsForWave: wave=" + wave + ", result=" + mobs);
+        MoonDark.LOGGER.debug("getMobsForWave: wave=" + wave + ", result=" + mobs);
         return mobs;
     }
 }

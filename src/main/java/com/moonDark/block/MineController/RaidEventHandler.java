@@ -21,32 +21,32 @@ public class RaidEventHandler {
 
         CompoundTag data = mob.getPersistentData();
         if (!data.contains("RaidId")) {
-            System.out.println("!!! onMobDeath: моб без RaidId !!!");
+            MoonDark.LOGGER.debug("!!! onMobDeath: моб без RaidId !!!");
             return;
         }
 
         int raidId = data.getInt("RaidId");
         BlockPos raidPos = BlockPos.of(data.getLong("RaidPos"));
 
-        System.out.println("===== MOB DEATH EVENT =====");
-        System.out.println("Моб: " + mob.getName().getString());
-        System.out.println("RaidId: " + raidId);
-        System.out.println("RaidPos: " + raidPos);
+        MoonDark.LOGGER.debug("===== MOB DEATH EVENT =====");
+        MoonDark.LOGGER.debug("Моб: " + mob.getName().getString());
+        MoonDark.LOGGER.debug("RaidId: " + raidId);
+        MoonDark.LOGGER.debug("RaidPos: " + raidPos);
 
         Level level = mob.level();
         BlockEntity be = level.getBlockEntity(raidPos);
 
         if (be instanceof MineControllerBlockEntity controller) {
-            System.out.println("Контроллер найден! controller.getRaidId()=" + controller.getRaidId());
+            MoonDark.LOGGER.debug("Контроллер найден! controller.getRaidId()=" + controller.getRaidId());
             if (controller.getRaidId() == raidId) {
-                System.out.println("RaidId совпадает! Вызываем onMobKilled()");
+                MoonDark.LOGGER.debug("RaidId совпадает! Вызываем onMobKilled()");
                 controller.onMobKilled(mob);
             } else {
-                System.out.println("!!! RaidId НЕ СОВПАДАЕТ: controller=" + controller.getRaidId() + ", mob=" + raidId);
+                MoonDark.LOGGER.debug("!!! RaidId НЕ СОВПАДАЕТ: controller=" + controller.getRaidId() + ", mob=" + raidId);
             }
         } else {
-            System.out.println("!!! Контроллер НЕ найден на позиции " + raidPos);
+            MoonDark.LOGGER.debug("!!! Контроллер НЕ найден на позиции " + raidPos);
         }
-        System.out.println("==========================");
+        MoonDark.LOGGER.debug("==========================");
     }
 }

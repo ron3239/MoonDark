@@ -1,5 +1,6 @@
 package com.moonDark.block.MineController.manager;
 
+import com.moonDark.MoonDark;
 import com.moonDark.block.MineController.entity.MineControllerBlockEntity;
 import com.moonDark.block.MineController.entity.MineControllerState;
 import com.moonDark.block.MineController.factory.RaidMobFactory;
@@ -64,20 +65,20 @@ public class RaidManager {
 //        System.out.println("isActive: " + isActive);
 
         if (mobsAlive > 0) {
-            System.out.println("Есть живые мобы: " + mobsAlive);
+            MoonDark.LOGGER.debug("Есть живые мобы: " + mobsAlive);
         } else if (waveCooldown > 0) {
-            System.out.println("Кулдаун: " + waveCooldown + " -> " + (waveCooldown - 1));
+            MoonDark.LOGGER.debug("Кулдаун: " + waveCooldown + " -> " + (waveCooldown - 1));
             waveCooldown--;
         } else if (currentWave >= TOTAL_WAVES) {
-            System.out.println("ВСЕ ВОЛНЫ ЗАВЕРШЕНЫ! Завершаем рейд.");
+            MoonDark.LOGGER.debug("ВСЕ ВОЛНЫ ЗАВЕРШЕНЫ! Завершаем рейд.");
             finishRaid(true, level);
         } else if (!isWaveSpawning) {
-            System.out.println("ВЫЗЫВАЕМ СЛЕДУЮЩУЮ ВОЛНУ! (currentWave: " + currentWave + ")");
+            MoonDark.LOGGER.debug("ВЫЗЫВАЕМ СЛЕДУЮЩУЮ ВОЛНУ! (currentWave: " + currentWave + ")");
             spawnWave(level);
         } else {
-            System.out.println("❌ НИ ОДНО УСЛОВИЕ НЕ СРАБОТАЛО!");
+            MoonDark.LOGGER.debug("❌ НИ ОДНО УСЛОВИЕ НЕ СРАБОТАЛО!");
         }
-        System.out.println("=====================");
+        MoonDark.LOGGER.debug("=====================");
     }
 
     // ==================== ЗАПУСК ====================
@@ -87,7 +88,7 @@ public class RaidManager {
             return;
         }
 
-        System.out.println("===== START RAID =====");
+        MoonDark.LOGGER.debug("===== START RAID =====");
         this.raidId++;
         this.isActive = true;
         this.currentWave = 0;
@@ -119,16 +120,16 @@ public class RaidManager {
         this.isWaveSpawning = true;
         currentWave++;
 
-        System.out.println("Новая волна: " + currentWave);
+        MoonDark.LOGGER.debug("Новая волна: " + currentWave);
 
         int mobsToSpawn = mobFactory.getMobsForWave(currentWave);
-        System.out.println("Мобов для спавна: " + mobsToSpawn);
+        MoonDark.LOGGER.debug("Мобов для спавна: " + mobsToSpawn);
 
         int spawned = 0;
         for (int i = 0; i < mobsToSpawn; i++) {
-            System.out.println("Попытка " + (i+1) + "/" + mobsToSpawn);
+            MoonDark.LOGGER.debug("Попытка " + (i+1) + "/" + mobsToSpawn);
             boolean result = mobFactory.spawnMob(level, blockEntity.getBlockPos(), currentWave, raidId);
-            System.out.println("Результат: " + result);
+            MoonDark.LOGGER.debug("Результат: " + result);
             if (result) {
                 spawned++;
             }
@@ -138,36 +139,36 @@ public class RaidManager {
         isWaveSpawning = false;
         blockEntity.setChanged();
 
-        System.out.println("Заспавнено мобов: " + spawned);
-        System.out.println("=====================");
+        MoonDark.LOGGER.debug("Заспавнено мобов: " + spawned);
+        MoonDark.LOGGER.debug("=====================");
 
         blockEntity.getBossBarManager().update(currentWave, mobsAlive);
 
         if (mobsAlive == 0) {
             waveCooldown = 10;
-            System.out.println("Мобов 0, ставим кулдаун 10 тиков");
+            MoonDark.LOGGER.debug("Мобов 0, ставим кулдаун 10 тиков");
         }
     }
 
     // ==================== ОБРАБОТКА УБИЙСТВА ====================
 
     public void onMobKilled(Monster mob) {
-        System.out.println("!!! onMobKilled() ВЫЗВАН !!!");
+        MoonDark.LOGGER.debug("!!! onMobKilled() ВЫЗВАН !!!");
 
         CompoundTag data = mob.getPersistentData();
         int mobRaidId = data.contains("RaidId") ? data.getInt("RaidId") : -1;
 
-        System.out.println("mobRaidId: " + mobRaidId);
-        System.out.println("this.raidId: " + this.raidId);
-        System.out.println("currentWave: " + currentWave);
+        MoonDark.LOGGER.debug("mobRaidId: " + mobRaidId);
+        MoonDark.LOGGER.debug("this.raidId: " + this.raidId);
+        MoonDark.LOGGER.debug("currentWave: " + currentWave);
 
         if (mobRaidId != this.raidId) {
-            System.out.println("onMobKilled: RaidId НЕ СОВПАДАЕТ! Пропускаем.");
+            MoonDark.LOGGER.debug("onMobKilled: RaidId НЕ СОВПАДАЕТ! Пропускаем.");
             return;
         }
 
         mobsAlive = Math.max(0, mobsAlive - 1);
-        System.out.println("mobsAlive стало: " + mobsAlive);
+        MoonDark.LOGGER.debug("mobsAlive стало: " + mobsAlive);
 
         blockEntity.getBossBarManager().update(currentWave, mobsAlive);
         blockEntity.setChanged();
@@ -187,7 +188,7 @@ public class RaidManager {
         blockEntity.setChanged();
 
         if (victory) {
-            System.out.println("ПОБЕДА! Активируем блок");
+            MoonDark.LOGGER.debug("ПОБЕДА! Активируем блок");
 
             // ===== СИНХРОНИЗИРУЕМ СТАТУС ВОИНОВ =====
             // Находим всех игроков рядом и синхронизируем их армию
@@ -206,7 +207,7 @@ public class RaidManager {
                             PacketDistributor.sendToPlayer(serverPlayer, syncPacket);
 
                         }
-                        System.out.println("📤 Отправлен SyncArmyStatusPacket игроку " + player.getName().getString());
+                        MoonDark.LOGGER.debug("📤 Отправлен SyncArmyStatusPacket игроку " + player.getName().getString());
                     }
 
                     player.sendSystemMessage(
@@ -217,7 +218,7 @@ public class RaidManager {
 
             blockEntity.syncToClient();
         } else {
-            System.out.println("ПОРАЖЕНИЕ!");
+            MoonDark.LOGGER.debug("ПОРАЖЕНИЕ!");
             blockEntity.getState().setActive(false);
             blockEntity.syncToClient();
         }

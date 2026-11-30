@@ -130,7 +130,7 @@ public record SyncArmyStatusPacket(
                 ShadowRecord record = army.getFromCollection(entry.getKey());
                 if (record != null) {
                     record.setWorking(entry.getValue());
-                    System.out.println("  " + entry.getKey() + " -> working: " + entry.getValue());
+                    MoonDark.LOGGER.debug("  " + entry.getKey() + " -> working: " + entry.getValue());
                 }
             }
 
