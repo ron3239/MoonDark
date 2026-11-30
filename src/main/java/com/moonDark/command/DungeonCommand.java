@@ -15,6 +15,8 @@ public class DungeonCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("dungeon")
+                        // Отладочная команда: вход/сброс/арена только для операторов
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("enter")
                                 .executes(context -> {
                                     CommandSourceStack source = context.getSource();
