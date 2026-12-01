@@ -50,6 +50,12 @@ public final class RenderTypeInfo {
         return name.contains("translucent") || name.equals("eyes");
     }
 
+    /** Сдвинут ли тип к камере (броня, {@code *_z_offset}) — слои поверх должны повторять сдвиг. */
+    public static boolean isLayered(RenderType type) {
+        String name = name(type);
+        return name.startsWith("armor_") || name.endsWith("_z_offset");
+    }
+
     /** Свечение (глаза паука, эндермена): рисуется поверх без освещения. */
     public static boolean isEmissive(RenderType type) {
         String name = name(type);
