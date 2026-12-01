@@ -51,6 +51,56 @@ public final class VertexRecorder implements VertexConsumer {
 
     public void clear() {
         count = -1;
+        checked = 0;
+        filter = null;
+    }
+
+    // ==================== ФИЛЬТР ГРАНЕЙ ====================
+
+    /** Оставить ли грань с такими границами UV (например, есть ли на этом участке свечение). */
+    @FunctionalInterface
+    public interface QuadFilter {
+        boolean keep(float minU, float minV, float maxU, float maxV);
+    }
+
+    private QuadFilter filter;
+    /** Сколько вершин уже проверено фильтром. */
+    private int checked;
+
+    /** Отбрасывать грани, которые фильтр не пропускает (проверка при записи, до копирования). */
+    public VertexRecorder filter(QuadFilter filter) {
+        this.filter = filter;
+        return this;
+    }
+
+    /** Проверить законченные, но ещё не проверенные грани (модели отдают вершины четвёрками). */
+    private void checkQuads() {
+        if (filter == null) return;
+        int n = count + 1;
+        while (checked + 4 <= n) {
+            int first = checked;
+            float minU = Float.MAX_VALUE, minV = Float.MAX_VALUE, maxU = -Float.MAX_VALUE, maxV = -Float.MAX_VALUE;
+            for (int k = first; k < first + 4; k++) {
+                float u = floats[k * F + 6];
+                float v = floats[k * F + 7];
+                minU = Math.min(minU, u);
+                maxU = Math.max(maxU, u);
+                minV = Math.min(minV, v);
+                maxV = Math.max(maxV, v);
+            }
+            if (filter.keep(minU, minV, maxU, maxV)) {
+                checked += 4;
+            } else {
+                // Грань не нужна: сдвигаем хвост (обычно его нет — проверяем сразу)
+                int tail = n - (first + 4);
+                if (tail > 0) {
+                    System.arraycopy(floats, (first + 4) * F, floats, first * F, tail * F);
+                    System.arraycopy(ints, (first + 4) * I, ints, first * I, tail * I);
+                }
+                count -= 4;
+                n -= 4;
+            }
+        }
     }
 
     /** Быстрый путь: вся вершина одним вызовом. */
@@ -72,6 +122,7 @@ public final class VertexRecorder implements VertexConsumer {
 
     @Override
     public VertexConsumer addVertex(float x, float y, float z) {
+        if (filter != null && (count + 1) % 4 == 0 && count >= 0) checkQuads();
         count++;
         if ((count + 1) * F > floats.length) {
             floats = Arrays.copyOf(floats, floats.length * 2);
@@ -138,6 +189,7 @@ public final class VertexRecorder implements VertexConsumer {
      * @param light свет: -1 — исходный, иначе фиксированный (например, полный для свечения)
      */
     public void replay(VertexConsumer target, ColorMap color, int light) {
+        checkQuads();
         for (int v = 0; v <= count; v++) {
             int f = v * F;
             int i = v * I;
