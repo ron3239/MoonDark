@@ -22,6 +22,8 @@ public final class ShadowRenderTypes extends RenderType {
 
     private static final Map<ResourceLocation, RenderType> GLOW = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> VEIL = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> GLOW_LAYERED = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> VEIL_LAYERED = new HashMap<>();
 
     private ShadowRenderTypes() {
         super("moon_dark_dummy", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 0, false, false,
@@ -32,20 +34,33 @@ public final class ShadowRenderTypes extends RenderType {
 
     /** Свечение: как {@code eyes} (без освещения, сложение цвета), без сортировки граней. */
     public static RenderType glow(ResourceLocation texture) {
-        return GLOW.computeIfAbsent(texture, t -> create("moon_dark_shadow_glow", DefaultVertexFormat.NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 1536, false, false,
+        return glow(texture, false);
+    }
+
+    /**
+     * @param layered исходный слой сдвинут к камере (броня, {@code *_z_offset}): слой поверх
+     *                должен иметь тот же сдвиг, иначе он окажется «за» бронёй и не пройдёт тест глубины
+     */
+    public static RenderType glow(ResourceLocation texture, boolean layered) {
+        return (layered ? GLOW_LAYERED : GLOW).computeIfAbsent(texture, t -> create("moon_dark_shadow_glow",
+                DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false,
                 CompositeState.builder()
                         .setShaderState(RENDERTYPE_EYES_SHADER)
                         .setTextureState(new TextureStateShard(t, false, false))
                         .setTransparencyState(ADDITIVE_TRANSPARENCY)
                         .setWriteMaskState(COLOR_WRITE)
+                        .setLayeringState(layered ? VIEW_OFFSET_Z_LAYERING : NO_LAYERING)
                         .createCompositeState(false)));
     }
 
     /** Вуаль: как {@code entity_translucent}, без сортировки граней и без записи глубины. */
     public static RenderType veil(ResourceLocation texture) {
-        return VEIL.computeIfAbsent(texture, t -> create("moon_dark_shadow_veil", DefaultVertexFormat.NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 1536, false, false,
+        return veil(texture, false);
+    }
+
+    public static RenderType veil(ResourceLocation texture, boolean layered) {
+        return (layered ? VEIL_LAYERED : VEIL).computeIfAbsent(texture, t -> create("moon_dark_shadow_veil",
+                DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false,
                 CompositeState.builder()
                         .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
                         .setTextureState(new TextureStateShard(t, false, false))
@@ -54,6 +69,7 @@ public final class ShadowRenderTypes extends RenderType {
                         .setLightmapState(LIGHTMAP)
                         .setOverlayState(OVERLAY)
                         .setWriteMaskState(COLOR_WRITE)
+                        .setLayeringState(layered ? VIEW_OFFSET_Z_LAYERING : NO_LAYERING)
                         .createCompositeState(false)));
     }
 
@@ -61,5 +77,7 @@ public final class ShadowRenderTypes extends RenderType {
     public static void clear() {
         GLOW.clear();
         VEIL.clear();
+        GLOW_LAYERED.clear();
+        VEIL_LAYERED.clear();
     }
 }
