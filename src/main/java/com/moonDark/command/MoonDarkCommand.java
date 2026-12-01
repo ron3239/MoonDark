@@ -1,7 +1,10 @@
 package com.moonDark.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.moonDark.hackvisual.ShadowMark;
+import net.minecraft.world.entity.Entity;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -100,6 +103,23 @@ public final class MoonDarkCommand {
                                                     ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
                                                     DungeonManager.getInstance().exitByAdmin(player);
                                                     return 1;
+                                                }))))
+                        // ЭКСПЕРИМЕНТ (этап 3а): пометить мобов взломанными, чтобы сравнить вид
+                        .then(Commands.literal("shadowmark")
+                                .requires(src -> src.hasPermission(2))
+                                .then(Commands.argument("targets", EntityArgument.entities())
+                                        .then(Commands.argument("marked", BoolArgumentType.bool())
+                                                .executes(ctx -> {
+                                                    boolean marked = BoolArgumentType.getBool(ctx, "marked");
+                                                    int n = 0;
+                                                    for (Entity e : EntityArgument.getEntities(ctx, "targets")) {
+                                                        ShadowMark.set(e, marked);
+                                                        n++;
+                                                    }
+                                                    int count = n;
+                                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                                            "shadow_mark=" + marked + ": " + count), true);
+                                                    return count;
                                                 }))))
         );
         dispatcher.register(Commands.literal("md").redirect(root));
