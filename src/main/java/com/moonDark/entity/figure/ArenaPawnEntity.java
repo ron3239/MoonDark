@@ -34,7 +34,7 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
 
     private BlockPos targetPos = BlockPos.ZERO;
     private int waitTicks = 0;
-    private final int maxWaitTicks = 100; // 5 секунд
+    private int maxWaitTicks = 100; // время выбора клетки, задаёт арена
     private boolean hasLanded = false;
     private double damage = 10.0;
     private boolean damageDealt = false;
@@ -56,6 +56,11 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
         this.setPos(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5);
         this.setNoGravity(true);
         this.isInitialized = true;
+    }
+
+    /** Сколько тиков пешка висит над клеткой перед падением (время выбора клетки). */
+    public void setWaitTicks(int ticks) {
+        this.maxWaitTicks = ticks;
     }
 
     @Override

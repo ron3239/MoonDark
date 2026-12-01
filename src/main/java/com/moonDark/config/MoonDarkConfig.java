@@ -22,6 +22,8 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue FAIL_ROLLBACK_DAYS;
     public static final ModConfigSpec.IntValue TRIAL_START_DELAY_TICKS;
     public static final ModConfigSpec.IntValue INSTANCE_SPACING;
+    public static final ModConfigSpec.IntValue CALCULATION_SELECT_TICKS;
+    public static final ModConfigSpec.IntValue CALCULATION_MOVE_TICKS;
 
     // ===== Рокировка =====
     public static final ModConfigSpec.IntValue CASTLING_COOLDOWN_TICKS;
@@ -50,6 +52,15 @@ public final class MoonDarkConfig {
         INSTANCE_SPACING = b
                 .comment("Расстояние по X между экземплярами Чистилища разных игроков, блоки")
                 .defineInRange("instanceSpacing", 1024, 256, 1 << 20);
+
+        b.comment("Испытание «Расчёт» (шахматная доска)").push("calculation");
+        CALCULATION_SELECT_TICKS = b
+                .comment("Время на выбор клетки после показа ходов, тики. TODO(balance)")
+                .defineInRange("selectTicks", 120, 20, 20 * 60);
+        CALCULATION_MOVE_TICKS = b
+                .comment("Время хода фигур, тики. Ферзь через всю доску идёт ~70 тиков. TODO(balance)")
+                .defineInRange("moveTicks", 90, 40, 20 * 30);
+        b.pop();
         b.pop();
 
         b.comment("Рокировка: обмен местами с теневым воином через меч «Чёрная Луна»").push("castling");

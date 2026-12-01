@@ -80,5 +80,15 @@
   "trial.moon_dark.echo": "Echo",
   "trial.moon_dark.altar": "Altar",
   "command.moon_dark.dream.get": "%s: day %s, dust %s, dungeon done %s, in dungeon %s, torches %s, trial %s",
-  "command.moon_dark.dream.day_set": "%s's dream day set to %s"
+  "command.moon_dark.dream.day_set": "%s's dream day set to %s",
+
+  "entity.moon_dark.arena_queen": "Queen",
+  "message.moon_dark.calculation.start": "✦ Trial \"Calculation\": %s rounds. Read the pieces' moves and pick a safe square. ✦",
+  "message.moon_dark.calculation.farm_start": "✦ Survive on the board! ✦",
+  "message.moon_dark.calculation.round": "Round %s of %s",
+  "message.moon_dark.calculation.hint": "Red marks each piece's move: the starting square, the path and the final square (brighter) are deadly. A pawn falls onto the square below it. Stand on an unmarked square before the countdown ends.",
+  "message.moon_dark.calculation.locked": "✦ The move is made — your square is sealed ✦",
+  "message.moon_dark.calculation.lost": "✦ A piece caught you ✦",
+  "message.moon_dark.calculation.complete": "✦ \"Calculation\" passed ✦",
+  "message.moon_dark.calculation.farm_complete": "✦ You survived on the board ✦"
 }

@@ -11,7 +11,8 @@ import java.util.Set;
 
 public class ChessArenaData {
 
-    public static final int RAID_TOTAL_WAVES = 10;
+    /** Число раундов «Расчёта», см. {@link CalculationRounds}. */
+    public static final int RAID_TOTAL_WAVES = CalculationRounds.count();
     public static final int FARM_TOTAL_TICKS = 12000;
 
     private ArenaMode mode = ArenaMode.RAID;

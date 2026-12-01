@@ -80,5 +80,15 @@
   "trial.moon_dark.echo": "Эхо",
   "trial.moon_dark.altar": "Алтарь",
   "command.moon_dark.dream.get": "%s: день %s, пыль %s, данж пройден %s, в данже %s, факелов %s, испытание %s",
-  "command.moon_dark.dream.day_set": "День сна игрока %s установлен на %s"
+  "command.moon_dark.dream.day_set": "День сна игрока %s установлен на %s",
+
+  "entity.moon_dark.arena_queen": "Ферзь",
+  "message.moon_dark.calculation.start": "✦ Испытание «Расчёт»: %s раундов. Читай ходы фигур и выбирай безопасную клетку. ✦",
+  "message.moon_dark.calculation.farm_start": "✦ Выживай на доске! ✦",
+  "message.moon_dark.calculation.round": "Раунд %s из %s",
+  "message.moon_dark.calculation.hint": "Красным показан ход каждой фигуры: стартовая клетка, путь и конечная клетка (ярче) опасны. Пешка падает на клетку под собой. Встань на клетку без метки до конца отсчёта.",
+  "message.moon_dark.calculation.locked": "✦ Ход сделан — клетка закрыта ✦",
+  "message.moon_dark.calculation.lost": "✦ Фигура настигла тебя ✦",
+  "message.moon_dark.calculation.complete": "✦ «Расчёт» пройден ✦",
+  "message.moon_dark.calculation.farm_complete": "✦ Ты выжил на доске ✦"
 }
