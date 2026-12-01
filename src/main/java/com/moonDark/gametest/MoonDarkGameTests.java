@@ -6,6 +6,8 @@ import com.moonDark.attachment.DreamData;
 import com.moonDark.dungeon.DungeonSession;
 import com.moonDark.dungeon.DungeonTrial;
 import com.moonDark.dungeon.InventoryStash;
+import com.moonDark.dungeon.chess.CalculationRounds;
+import com.moonDark.dungeon.chess.ChessPieceType;
 import com.moonDark.entity.ModEntities;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -198,6 +200,32 @@ public class MoonDarkGameTests {
         helper.assertTrue(copy.getOrigin().equals(new BlockPos(2048, 99, 0)), "Экземпляр сохранился");
         helper.assertTrue(copy.getReturnPos().equals(new Vec3(10.5, 64, -3.5)), "Точка возврата сохранилась");
         helper.assertTrue(copy.getStash().getInt("XpLevel") == 7, "Вещи сохранились");
+        helper.succeed();
+    }
+
+    // ==================== «РАСЧЁТ» ====================
+
+    @GameTest(template = PLATFORM)
+    public static void arenaQueenSpawns(GameTestHelper helper) {
+        helper.spawn(ModEntities.ARENA_QUEEN.get(), CENTER);
+        helper.succeedWhenEntityPresent(ModEntities.ARENA_QUEEN.get(), CENTER);
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void calculationRoundsFollowGameMap(GameTestHelper helper) {
+        helper.assertTrue(CalculationRounds.count() == 6, "Около шести раундов");
+        helper.assertTrue(CalculationRounds.isTraining(1), "Первый раунд учебный");
+        for (ChessPieceType type : CalculationRounds.pieces(1)) {
+            helper.assertTrue(type == ChessPieceType.PAWN, "Учебный раунд — только пешки");
+        }
+        boolean queenSeen = false;
+        for (int round = 1; round <= CalculationRounds.count(); round++) {
+            for (ChessPieceType type : CalculationRounds.pieces(round)) {
+                if (type == ChessPieceType.QUEEN) queenSeen = true;
+            }
+        }
+        helper.assertTrue(queenSeen, "Ферзь участвует в испытании");
+        helper.assertTrue(CalculationRounds.pieces(7).length > 0, "После последнего раунда состав повторяется");
         helper.succeed();
     }
 }
