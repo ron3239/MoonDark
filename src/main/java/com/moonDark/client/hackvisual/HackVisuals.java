@@ -23,18 +23,8 @@ import java.util.Map;
 @EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public final class HackVisuals {
 
-    /** Вариант этой ветки. В базовой ветке взломанный моб рисуется как есть. */
-    private static HackVisual active = new HackVisual() {
-        @Override
-        public String id() {
-            return "original";
-        }
-
-        @Override
-        public MultiBufferSource wrap(Entity entity, MultiBufferSource buffers) {
-            return buffers;
-        }
-    };
+    /** Вариант этой ветки: Б — наложение вуали, свечения и трещин поверх оригинала. */
+    private static HackVisual active = new com.moonDark.client.hackvisual.overlay.OverlayShadowVisual();
 
     private HackVisuals() {
     }
