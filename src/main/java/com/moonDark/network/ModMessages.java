@@ -59,6 +59,13 @@ public class ModMessages {
         );
 
         // 8. Класс игрока
+        // ЭКСПЕРИМЕНТ (этап 3а): метка «взломан» на настоящем мобе
+        registrar.playToClient(
+                com.moonDark.hackvisual.ShadowMarkPacket.TYPE,
+                com.moonDark.hackvisual.ShadowMarkPacket.CODEC,
+                com.moonDark.hackvisual.ShadowMarkPacket::handleClient
+        );
+
         registrar.playToClient(
                 TrialPressurePacket.TYPE,
                 TrialPressurePacket.CODEC,
