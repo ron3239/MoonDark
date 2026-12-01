@@ -24,6 +24,20 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue INSTANCE_SPACING;
     public static final ModConfigSpec.IntValue CALCULATION_SELECT_TICKS;
     public static final ModConfigSpec.IntValue CALCULATION_MOVE_TICKS;
+    public static final ModConfigSpec.DoubleValue SHADOW_SPEED;
+    public static final ModConfigSpec.DoubleValue SHADOW_TRAINING_SPEED;
+    public static final ModConfigSpec.IntValue SHADOW_DELAY_TICKS;
+    public static final ModConfigSpec.IntValue SHADOW_RUNE_TICKS;
+    public static final ModConfigSpec.DoubleValue SHADOW_RUNE_RADIUS;
+    public static final ModConfigSpec.DoubleValue SHADOW_PUSHBACK;
+    public static final ModConfigSpec.DoubleValue SHADOW_SPEEDUP;
+    public static final ModConfigSpec.IntValue ECHO_RECORD_TICKS;
+    public static final ModConfigSpec.IntValue ECHO_HOLD_TICKS;
+    public static final ModConfigSpec.IntValue ECHO_MAX;
+    public static final ModConfigSpec.IntValue ECHO_SACRIFICE_TICKS;
+    public static final ModConfigSpec.IntValue ECHO_TORCH_GATE_TICKS;
+    public static final ModConfigSpec.IntValue ECHO_TRAP_ARMED_TICKS;
+    public static final ModConfigSpec.IntValue ECHO_TRAP_SAFE_TICKS;
 
     // ===== Рокировка =====
     public static final ModConfigSpec.IntValue CASTLING_COOLDOWN_TICKS;
@@ -60,6 +74,54 @@ public final class MoonDarkConfig {
         CALCULATION_MOVE_TICKS = b
                 .comment("Время хода фигур, тики. Ферзь через всю доску идёт ~70 тиков. TODO(balance)")
                 .defineInRange("moveTicks", 90, 40, 20 * 30);
+        b.pop();
+
+        b.comment("Испытание «Тень»: погоня по следу игрока").push("shadow");
+        SHADOW_SPEED = b
+                .comment("Скорость тени относительно максимальной скорости игрока (бег ≈ 5,6 блока/с). TODO(balance)")
+                .defineInRange("speedFactor", 1.05, 0.1, 3.0);
+        SHADOW_TRAINING_SPEED = b
+                .comment("Скорость тени на обучающем участке. TODO(balance)")
+                .defineInRange("trainingSpeedFactor", 0.6, 0.1, 3.0);
+        SHADOW_DELAY_TICKS = b
+                .comment("Задержка: через сколько тиков после старта тень выходит на след. TODO(balance)")
+                .defineInRange("delayTicks", 60, 0, 20 * 60);
+        SHADOW_RUNE_TICKS = b
+                .comment("Сколько стоять у руны для активации, тики")
+                .defineInRange("runeHoldTicks", 40, 1, 20 * 30);
+        SHADOW_RUNE_RADIUS = b
+                .comment("Радиус активации руны, блоки")
+                .defineInRange("runeRadius", 2.5, 1.0, 8.0);
+        SHADOW_PUSHBACK = b
+                .comment("На сколько блоков следа руна отбрасывает тень назад. TODO(balance)")
+                .defineInRange("pushbackBlocks", 14.0, 0.0, 200.0);
+        SHADOW_SPEEDUP = b
+                .comment("Насколько ускоряется тень после каждой руны (доля скорости игрока). TODO(balance)")
+                .defineInRange("speedupPerRune", 0.05, 0.0, 1.0);
+        b.pop();
+
+        b.comment("Испытание «Эхо»: запись и воспроизведение прохода").push("echo");
+        ECHO_RECORD_TICKS = b
+                .comment("Максимальная длина записи эха, тики (Shift — закончить раньше). TODO(balance)")
+                .defineInRange("recordTicks", 300, 20, 20 * 120);
+        ECHO_HOLD_TICKS = b
+                .comment("Сколько эхо стоит в конце записи, прежде чем раствориться, тики. TODO(balance)")
+                .defineInRange("holdTicks", 400, 0, 20 * 600);
+        ECHO_MAX = b
+                .comment("Сколько эхо может существовать одновременно; жертва уменьшает число навсегда")
+                .defineInRange("maxEchoes", 2, 1, 8);
+        ECHO_SACRIFICE_TICKS = b
+                .comment("Сколько держать Shift рядом с эхо на плите, чтобы пожертвовать им, тики")
+                .defineInRange("sacrificeTicks", 30, 1, 20 * 10);
+        ECHO_TORCH_GATE_TICKS = b
+                .comment("Сколько держать Shift на алтаре факела, чтобы погасить факел, тики")
+                .defineInRange("torchGateTicks", 40, 1, 20 * 10);
+        ECHO_TRAP_ARMED_TICKS = b
+                .comment("Ловушка: сколько тиков клетки смертельны. TODO(balance)")
+                .defineInRange("trapArmedTicks", 40, 1, 20 * 30);
+        ECHO_TRAP_SAFE_TICKS = b
+                .comment("Ловушка: сколько тиков можно пройти. TODO(balance)")
+                .defineInRange("trapSafeTicks", 24, 1, 20 * 30);
         b.pop();
         b.pop();
 

@@ -8,6 +8,7 @@ import com.moonDark.entity.figure.ArenaKnightRenderer;
 import com.moonDark.entity.figure.ArenaPawnRenderer;
 import com.moonDark.entity.figure.ArenaRookRenderer;
 import com.moonDark.entity.null_shadowRift.ShadowRiftRenderer;
+import com.moonDark.entity.phantom.TrialPhantomRenderer;
 import com.moonDark.entity.projectile.ShadowSkullRenderer;
 import com.moonDark.entity.reaperKnight.ReaperKnightRenderer;
 import com.moonDark.entity.shadowType.ShadowMageRender;
@@ -33,6 +34,8 @@ public class ClientEvents {
         event.registerEntityRenderer(ModEntities.ARENA_KNIGHT.get(), ArenaKnightRenderer::new);
         event.registerEntityRenderer(ModEntities.ARENA_ROOK.get(), ArenaRookRenderer::new);
         event.registerEntityRenderer(ModEntities.ARENA_QUEEN.get(), ArenaRookRenderer::new);
+        event.registerEntityRenderer(ModEntities.TRIAL_SHADOW.get(), TrialPhantomRenderer::shadow);
+        event.registerEntityRenderer(ModEntities.TRIAL_ECHO.get(), TrialPhantomRenderer::echo);
 
 
 

@@ -2,40 +2,32 @@
   "item.moon_dark.moondark_sword": "Лунная Тьма",
   "item.moon_dark.moondark_sword.desc": "Легендарный меч, выкованный в лунном свете",
   "item.moon_dark.shackles_of_humility": "Оковы Смирения",
-
   "item.moon_dark.void_shard_black": "Чёрный осколок Пустоты",
   "item.moon_dark.void_block_black": "Чёрные доски Пустоты",
   "item.moon_dark.void_shard_white": "Белый осколок Пустоты",
   "item.moon_dark.void_block_white": "Белые доски Пустоты",
-
   "entity.moon_dark.shadow_entity": "Теневой воин",
   "entity.moon_dark.shadow_elite": "Элитный теневой воин",
   "entity.moon_dark.reaper_knight": "Рыцарь-жнец",
-
   "item.moon_dark.reaper_knight_spawn_egg": "Яйцо призыва рыцаря-жнеца",
-
   "key.moon_dark.open_collection": "Открыть коллекцию",
   "key.moon_dark.collectArmy": "Призвать всех воинов",
   "key.moon_dark.summon_all": "Призвать всех воинов",
   "key.moon_dark.capture": "Захватить воина",
   "key.moon_dark.summon_elite_all": "Призвать всех элитных воинов",
   "key.moon_dark.return_elite": "Вернуть элитных воинов в коллекцию",
-
   "key.categories.moon_dark": "Moon Dark",
-
   "message.moon_dark.army_summoned": "Все воины призваны к тебе",
   "message.moon_dark.capture_success": "Воин захвачен",
   "message.moon_dark.capture_failed": "Нет воина для захвата",
   "message.moon_dark.elite_summoned": "Все элитные воины призваны",
   "message.moon_dark.elite_returned": "Элитные воины возвращены в коллекцию",
-
   "rank.moon_dark.novice": "Новичок",
   "rank.moon_dark.apprentice": "Ученик",
   "rank.moon_dark.warrior": "Воин",
   "rank.moon_dark.elite": "Элитный",
   "rank.moon_dark.master": "Мастер",
   "rank.moon_dark.legend": "Легенда",
-
   "class.moon_dark.none": "Без класса",
   "class.moon_dark.monarch": "Теневой Монарх",
   "class.moon_dark.tinker": "Тинкер",
@@ -52,7 +44,6 @@
   "command.moon_dark.class.unknown": "Неизвестный класс: %s",
   "command.moon_dark.level.get": "%s: уровень %s, опыт %s",
   "command.moon_dark.level.set": "Уровень игрока %s установлен на %s",
-
   "item.moon_dark.malhor_dust": "Пыль Малхора",
   "item.moon_dark.malhor_dust.desc": "Используй с 40-го дня и ляг спать ночью",
   "message.moon_dark.dust.used": "Пыль оседает на коже. Этой ночью сон будет другим…",
@@ -81,7 +72,6 @@
   "trial.moon_dark.altar": "Алтарь",
   "command.moon_dark.dream.get": "%s: день %s, пыль %s, данж пройден %s, в данже %s, факелов %s, испытание %s",
   "command.moon_dark.dream.day_set": "День сна игрока %s установлен на %s",
-
   "entity.moon_dark.arena_queen": "Ферзь",
   "message.moon_dark.calculation.start": "✦ Испытание «Расчёт»: %s раундов. Читай ходы фигур и выбирай безопасную клетку. ✦",
   "message.moon_dark.calculation.farm_start": "✦ Выживай на доске! ✦",
@@ -90,5 +80,26 @@
   "message.moon_dark.calculation.locked": "✦ Ход сделан — клетка закрыта ✦",
   "message.moon_dark.calculation.lost": "✦ Фигура настигла тебя ✦",
   "message.moon_dark.calculation.complete": "✦ «Расчёт» пройден ✦",
-  "message.moon_dark.calculation.farm_complete": "✦ Ты выжил на доске ✦"
+  "message.moon_dark.calculation.farm_complete": "✦ Ты выжил на доске ✦",
+  "entity.moon_dark.trial_shadow": "Тень",
+  "entity.moon_dark.trial_echo": "Эхо",
+  "message.moon_dark.dungeon.torch_given": "Ты сам погасил факел. Осталось: %s",
+  "message.moon_dark.shadow.start": "✦ Испытание «Тень». Тень идёт по твоему следу и чуть быстрее тебя — не останавливайся. Зажги %s рунных маяка, чтобы открыть выход. ✦",
+  "message.moon_dark.shadow.training_over": "Обучение окончено: тень идёт в полную силу.",
+  "message.moon_dark.shadow.rune_progress": "Руна: %s",
+  "message.moon_dark.shadow.rune_activated": "Руна активирована (%s/%s): тень отброшена, но стала быстрее.",
+  "message.moon_dark.shadow.exit_open": "✦ Все руны горят — выход открыт ✦",
+  "message.moon_dark.shadow.caught": "Тень настигла тебя.",
+  "message.moon_dark.echo.start": "✦ Испытание «Эхо». Встань на круг записи и пройди маршрут (до %s с, Shift — закончить). Эхо повторит его, пока ты занят другим. ✦",
+  "message.moon_dark.echo.recording": "Запись эха: %s с (Shift — закончить)",
+  "message.moon_dark.echo.no_echoes": "Эхо больше нет: все отданы в жертву.",
+  "message.moon_dark.echo.record_start": "Запись началась.",
+  "message.moon_dark.echo.record_done": "Эхо записано (%s с). Эхо: %s из %s.",
+  "message.moon_dark.echo.trap": "Ловушка сработала.",
+  "message.moon_dark.echo.sacrifice_progress": "Жертва: %s",
+  "message.moon_dark.echo.sacrificed": "Эхо осталось на плите навсегда. Одновременно эхо теперь не больше %s.",
+  "message.moon_dark.echo.torch_gate_hint": "Алтарь факела: Shift — погасить факел и открыть короткий путь",
+  "message.moon_dark.echo.torch_gate_progress": "Факел гаснет: %s",
+  "message.moon_dark.echo.torch_gate_last": "Последний факел гасить нельзя — остаётся длинный путь.",
+  "message.moon_dark.echo.torch_gate_open": "Короткий путь открыт."
 }

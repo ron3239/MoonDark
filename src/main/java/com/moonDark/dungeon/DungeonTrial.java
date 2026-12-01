@@ -2,14 +2,13 @@ package com.moonDark.dungeon;
 
 /**
  * Испытания данжа 40-го дня по порядку (геймкарта, раздел 5).
- * «Тень» и «Эхо» ещё не реализованы: после «Расчёта» игрок сразу идёт к Алтарю.
  */
 public enum DungeonTrial {
     /** Испытание 1: шахматная доска, стратегия. */
     CALCULATION("calculation"),
-    /** Испытание 2: «Тень», быстрые решения. TODO(stage 2.3) */
+    /** Испытание 2: «Тень», быстрые решения. */
     SHADOW("shadow"),
-    /** Испытание 3: «Эхо», командование и жертва. TODO(stage 2.4) */
+    /** Испытание 3: «Эхо», командование и жертва. */
     ECHO("echo"),
     /** Алтарь с мечом — конец данжа. */
     ALTAR("altar");
@@ -24,14 +23,18 @@ public enum DungeonTrial {
         return id;
     }
 
-    /**
-     * Следующее реализованное испытание. Пока «Тень» и «Эхо» не готовы,
-     * после «Расчёта» сразу следует Алтарь.
-     */
+    /** Следующее испытание; после Алтаря данж окончен. */
     public DungeonTrial next() {
         return switch (this) {
-            case CALCULATION, SHADOW, ECHO, ALTAR -> ALTAR;
+            case CALCULATION -> SHADOW;
+            case SHADOW -> ECHO;
+            case ECHO, ALTAR -> ALTAR;
         };
+    }
+
+    /** Есть ли у испытания свой зал ({@link com.moonDark.dungeon.hall.TrialHalls}). */
+    public boolean hasHall() {
+        return this == SHADOW || this == ECHO;
     }
 
     public static DungeonTrial byId(String id) {

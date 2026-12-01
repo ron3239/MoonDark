@@ -54,6 +54,17 @@ public final class ClientHooks {
         return stats.getLevel();
     }
 
+    /** Близость тени в испытании «Тень», 0…1; читает {@link TrialPressureOverlay}. */
+    private static float trialPressure;
+
+    public static void setTrialPressure(float pressure) {
+        trialPressure = Math.max(0, Math.min(1, pressure));
+    }
+
+    public static float trialPressure() {
+        return trialPressure;
+    }
+
     @Nullable
     public static Player getLocalPlayer() {
         return Minecraft.getInstance().player;

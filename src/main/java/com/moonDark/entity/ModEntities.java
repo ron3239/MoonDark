@@ -5,6 +5,7 @@ import com.moonDark.entity.figure.ArenaKnightEntity;
 import com.moonDark.entity.figure.ArenaPawnEntity;
 import com.moonDark.entity.figure.ArenaQueenEntity;
 import com.moonDark.entity.figure.ArenaRookEntity;
+import com.moonDark.entity.phantom.TrialPhantomEntity;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
 import com.moonDark.entity.null_shadowRift.ShadowRiftEntity;
 import com.moonDark.entity.projectile.ShadowSkullProjectile;
@@ -109,5 +110,24 @@ public class ModEntities {
                             .sized(5.0f, 7.0f)
                             .build("arena_rook")
             );
+
+    // Фантомы испытаний Чистилища
+    public static final Supplier<EntityType<TrialPhantomEntity>> TRIAL_SHADOW =
+            ENTITIES.register("trial_shadow",
+                    () -> EntityType.Builder.<TrialPhantomEntity>of(TrialPhantomEntity::new, MobCategory.MISC)
+                            .sized(0.6f, 1.8f)
+                            .clientTrackingRange(10)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("trial_shadow"));
+
+    public static final Supplier<EntityType<TrialPhantomEntity>> TRIAL_ECHO =
+            ENTITIES.register("trial_echo",
+                    () -> EntityType.Builder.<TrialPhantomEntity>of(TrialPhantomEntity::new, MobCategory.MISC)
+                            .sized(0.6f, 1.8f)
+                            .clientTrackingRange(10)
+                            .updateInterval(1)
+                            .noSummon()
+                            .build("trial_echo"));
 
 }

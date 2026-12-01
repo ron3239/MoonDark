@@ -117,6 +117,12 @@ public class ModMessages {
 
         // 8. Класс игрока
         registrar.playToClient(
+                TrialPressurePacket.TYPE,
+                TrialPressurePacket.CODEC,
+                TrialPressurePacket::handleClient
+        );
+
+        registrar.playToClient(
                 SyncPlayerClassPacket.TYPE,
                 SyncPlayerClassPacket.CODEC,
                 SyncPlayerClassPacket::handleClient

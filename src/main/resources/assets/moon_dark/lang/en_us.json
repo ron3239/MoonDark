@@ -2,40 +2,32 @@
   "item.moon_dark.moondark_sword": "MoonDark Sword",
   "item.moon_dark.moondark_sword.desc": "A legendary sword forged in moonlight",
   "item.moon_dark.shackles_of_humility": "Shackles of Humility",
-
   "item.moon_dark.void_shard_black": "Black Void Shard",
   "item.moon_dark.void_block_black": "Black Void Planks",
   "item.moon_dark.void_shard_white": "White Void Shard",
   "item.moon_dark.void_block_white": "White Void Planks",
-
   "entity.moon_dark.shadow_warrior": "Shadow Warrior",
   "entity.moon_dark.shadow_elite": "Elite Shadow Warrior",
   "entity.moon_dark.reaper_knight": "Reaper Knight",
-
   "item.moon_dark.reaper_knight_spawn_egg": "Reaper Knight Spawn Egg",
-
   "key.moon_dark.open_collection": "Open Collection",
   "key.moon_dark.collectArmy": "Summon All Warriors",
   "key.moon_dark.summon_all": "Summon All Warriors",
   "key.moon_dark.capture": "Capture Warrior",
   "key.moon_dark.summon_elite_all": "Summon All Elite Warriors",
   "key.moon_dark.return_elite": "Return Elite Warriors to Collection",
-
   "key.categories.moon_dark": "Moon Dark",
-
   "message.moon_dark.army_summoned": "All warriors summoned to your side",
   "message.moon_dark.capture_success": "Warrior captured",
   "message.moon_dark.capture_failed": "No warrior to capture",
   "message.moon_dark.elite_summoned": "All elite warriors summoned",
   "message.moon_dark.elite_returned": "Elite warriors returned to collection",
-
   "rank.moon_dark.novice": "Novice",
   "rank.moon_dark.apprentice": "Apprentice",
   "rank.moon_dark.warrior": "Warrior",
   "rank.moon_dark.elite": "Elite",
   "rank.moon_dark.master": "Master",
   "rank.moon_dark.legend": "Legend",
-
   "class.moon_dark.none": "No class",
   "class.moon_dark.monarch": "Shadow Monarch",
   "class.moon_dark.tinker": "Tinker",
@@ -52,7 +44,6 @@
   "command.moon_dark.class.unknown": "Unknown class: %s",
   "command.moon_dark.level.get": "%s: level %s, XP %s",
   "command.moon_dark.level.set": "%s's level set to %s",
-
   "item.moon_dark.malhor_dust": "Malhor's Dust",
   "item.moon_dark.malhor_dust.desc": "Use from day 40 and sleep at night",
   "message.moon_dark.dust.used": "The dust settles on your skin. Tonight's sleep will be different…",
@@ -81,7 +72,6 @@
   "trial.moon_dark.altar": "Altar",
   "command.moon_dark.dream.get": "%s: day %s, dust %s, dungeon done %s, in dungeon %s, torches %s, trial %s",
   "command.moon_dark.dream.day_set": "%s's dream day set to %s",
-
   "entity.moon_dark.arena_queen": "Queen",
   "message.moon_dark.calculation.start": "✦ Trial \"Calculation\": %s rounds. Read the pieces' moves and pick a safe square. ✦",
   "message.moon_dark.calculation.farm_start": "✦ Survive on the board! ✦",
@@ -90,5 +80,26 @@
   "message.moon_dark.calculation.locked": "✦ The move is made — your square is sealed ✦",
   "message.moon_dark.calculation.lost": "✦ A piece caught you ✦",
   "message.moon_dark.calculation.complete": "✦ \"Calculation\" passed ✦",
-  "message.moon_dark.calculation.farm_complete": "✦ You survived on the board ✦"
+  "message.moon_dark.calculation.farm_complete": "✦ You survived on the board ✦",
+  "entity.moon_dark.trial_shadow": "Shadow",
+  "entity.moon_dark.trial_echo": "Echo",
+  "message.moon_dark.dungeon.torch_given": "You put out a torch yourself. Left: %s",
+  "message.moon_dark.shadow.start": "✦ Trial \"Shadow\". The shadow follows your trail and is slightly faster than you — keep moving. Light %s rune beacons to open the exit. ✦",
+  "message.moon_dark.shadow.training_over": "Training is over: the shadow moves at full speed.",
+  "message.moon_dark.shadow.rune_progress": "Rune: %s",
+  "message.moon_dark.shadow.rune_activated": "Rune activated (%s/%s): the shadow is pushed back but grows faster.",
+  "message.moon_dark.shadow.exit_open": "✦ All runes are lit — the exit is open ✦",
+  "message.moon_dark.shadow.caught": "The shadow caught you.",
+  "message.moon_dark.echo.start": "✦ Trial \"Echo\". Step on a recording circle and walk a route (up to %s s, Sneak to finish). Your echo repeats it while you do something else. ✦",
+  "message.moon_dark.echo.recording": "Recording echo: %s s (Sneak to finish)",
+  "message.moon_dark.echo.no_echoes": "No echoes left: all were sacrificed.",
+  "message.moon_dark.echo.record_start": "Recording started.",
+  "message.moon_dark.echo.record_done": "Echo recorded (%s s). Echoes: %s of %s.",
+  "message.moon_dark.echo.trap": "The trap went off.",
+  "message.moon_dark.echo.sacrifice_progress": "Sacrifice: %s",
+  "message.moon_dark.echo.sacrificed": "The echo stays on the plate forever. You can now have at most %s echoes.",
+  "message.moon_dark.echo.torch_gate_hint": "Torch altar: Sneak to put out a torch and open the short path",
+  "message.moon_dark.echo.torch_gate_progress": "Torch fading: %s",
+  "message.moon_dark.echo.torch_gate_last": "You cannot put out the last torch — take the long path.",
+  "message.moon_dark.echo.torch_gate_open": "The short path is open."
 }

@@ -2,6 +2,7 @@ package com.moonDark.entity;
 
 import com.moonDark.MoonDark;
 import com.moonDark.entity.figure.ArenaPawnEntity;
+import com.moonDark.entity.phantom.TrialPhantomEntity;
 import com.moonDark.entity.reaperKnight.ReaperKnightEntity;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
 import com.moonDark.entity.shadowType.ShadowWarriorEntity;
@@ -19,6 +20,8 @@ public class ModEntityAttributes {
         event.put(ModEntities.SHADOW_WARRIOR.get(), ShadowWarriorEntity.createAttributes().build());
         event.put(ModEntities.SHADOW_MAGE.get(), ShadowMageEntity.createAttributes().build());
         event.put(ModEntities.REAPER_KNIGHT.get(), ReaperKnightEntity.createAttributes().build());
+        event.put(ModEntities.TRIAL_SHADOW.get(), TrialPhantomEntity.createAttributes().build());
+        event.put(ModEntities.TRIAL_ECHO.get(), TrialPhantomEntity.createAttributes().build());
         //event.put(ARENA_PAWN.get(), ArenaPawnEntity.createAttributes().build());
 
     }

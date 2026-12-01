@@ -8,6 +8,10 @@ import com.moonDark.block.ModBlocks;
 import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.dungeon.chess.ArenaMode;
 import com.moonDark.dungeon.chess.ChessArenaController;
+import com.moonDark.dungeon.hall.HallLayout;
+import com.moonDark.dungeon.hall.TrialHalls;
+import com.moonDark.dungeon.trial.EchoTrial;
+import com.moonDark.dungeon.trial.ShadowTrial;
 import com.moonDark.item.Items;
 import com.moonDark.playerclass.PlayerClass;
 import com.moonDark.playerclass.PlayerClasses;
@@ -30,6 +34,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,7 +43,7 @@ import java.util.UUID;
  * Данж 40-го дня — Чистилище Малхора (геймкарта, раздел 5).
  * <p>
  * Путь: Пыль Малхора → сон на 40-й день и позже → Чистилище без вещей → испытания
- * («Расчёт», затем «Тень» и «Эхо», когда они появятся) → Алтарь → меч и класс Монарха.
+ * «Расчёт», «Тень», «Эхо» → Алтарь → меч и класс Монарха.
  * Каждая смерть гасит факел; погасли все три — игрок возвращается в мир, вещи
  * возвращаются, счётчик дней откатывается.
  * <p>
@@ -64,6 +70,12 @@ public class DungeonManager {
     private static final BlockPos ARENA_CORNER_OFFSET = new BlockPos(7, 2, 1);
     /** Пауза перед Алтарём после последнего испытания, тики. */
     private static final int ALTAR_DELAY_TICKS = 40;
+
+    /** Построенный зал текущего испытания игрока (не сохраняется: при входе строится заново). */
+    private record PreparedHall(DungeonTrial trial, HallLayout layout) {
+    }
+
+    private final Map<UUID, PreparedHall> halls = new HashMap<>();
 
     public static DungeonManager getInstance() {
         return INSTANCE;
@@ -197,6 +209,8 @@ public class DungeonManager {
                 startCurrentTrial(player, session);
             }
         }
+        ShadowTrial.getInstance().tick(player);
+        EchoTrial.getInstance().tick(player);
     }
 
     private void scheduleTrialStart(DungeonSession session, int ticks) {
@@ -211,8 +225,14 @@ public class DungeonManager {
                     chess.startArena(player, session.getOrigin().offset(ARENA_CORNER_OFFSET), ArenaMode.RAID);
                 }
             }
-            // «Тень» и «Эхо» появятся на этапах 2.3 и 2.4
-            case SHADOW, ECHO -> onTrialCompleted(player, session.getTrial());
+            case SHADOW -> {
+                HallLayout hall = hall(player, session, DungeonTrial.SHADOW);
+                if (hall != null) ShadowTrial.getInstance().start(player, hall);
+            }
+            case ECHO -> {
+                HallLayout hall = hall(player, session, DungeonTrial.ECHO);
+                if (hall != null) EchoTrial.getInstance().start(player, hall);
+            }
             case ALTAR -> complete(player);
         }
     }
@@ -226,6 +246,10 @@ public class DungeonManager {
         session.setTrial(next);
         player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.trial_passed",
                 Component.translatable("trial.moon_dark." + trial.id())));
+        if (next.hasHall()) {
+            ServerLevel dungeon = dungeonLevel(player);
+            if (dungeon != null) teleportToTrialStart(player, session, dungeon);
+        }
         scheduleTrialStart(session, next == DungeonTrial.ALTAR
                 ? ALTAR_DELAY_TICKS
                 : MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
@@ -238,12 +262,12 @@ public class DungeonManager {
         DungeonSession session = session(player);
         if (!session.isActive() || session.isFailPending()) return;
 
-        ChessArenaController.getInstance().exitArena(player);
+        stopTrials(player);
         int left = session.extinguishOne();
 
         ServerLevel dungeon = dungeonLevel(player);
         if (dungeon != null) {
-            updateTorches(dungeon, session);
+            updateTorches(dungeon, session, player);
         }
 
         if (left <= 0) {
@@ -330,9 +354,37 @@ public class DungeonManager {
         player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.admin_exit"));
     }
 
+    /** Игрок вышел из игры: испытание прерывается, при входе начнётся заново. */
+    public void onLogout(ServerPlayer player) {
+        stopTrials(player);
+        halls.remove(player.getUUID());
+    }
+
+    /**
+     * Добровольно погасить факел (алтарь в «Эхе»). Последний факел гасить нельзя.
+     *
+     * @return false, если остался последний факел
+     */
+    public boolean extinguishVoluntarily(ServerPlayer player) {
+        DungeonSession session = session(player);
+        if (!session.isActive() || session.getFuel() <= 1) return false;
+        int left = session.extinguishOne();
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon != null) updateTorches(dungeon, session, player);
+        player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.torch_given", left));
+        return true;
+    }
+
+    private void stopTrials(ServerPlayer player) {
+        ChessArenaController.getInstance().exitArena(player);
+        ShadowTrial.getInstance().stop(player);
+        EchoTrial.getInstance().stop(player);
+    }
+
     private void restoreAndReturn(ServerPlayer player) {
         DungeonSession session = session(player);
-        ChessArenaController.getInstance().exitArena(player);
+        stopTrials(player);
+        halls.remove(player.getUUID());
 
         ServerLevel target = session.getReturnDimension() != null
                 ? player.server.getLevel(session.getReturnDimension())
@@ -355,9 +407,40 @@ public class DungeonManager {
         return player.server.getLevel(ModDimensions.DUNGEON_LEVEL);
     }
 
+    /**
+     * Перенести игрока к началу текущего испытания. Зал «Тени» или «Эха» при этом
+     * строится заново, поэтому после смерти все двери, плиты и руны сброшены.
+     */
     private void teleportToTrialStart(ServerPlayer player, DungeonSession session, ServerLevel dungeon) {
+        DungeonTrial trial = session.getTrial();
+        if (trial.hasHall()) {
+            HallLayout hall = TrialHalls.build(dungeon, trial, session.getOrigin());
+            halls.put(player.getUUID(), new PreparedHall(trial, hall));
+            hall.setTorches(dungeon, session.getFuel());
+            BlockPos spawn = hall.spawn();
+            player.teleportTo(dungeon, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, hall.spawnYaw(), 0);
+            return;
+        }
         BlockPos spawn = session.getOrigin().offset(SPAWN_OFFSET);
         player.teleportTo(dungeon, spawn.getX(), spawn.getY(), spawn.getZ(), SPAWN_YAW, 0);
+    }
+
+    /** Зал испытания: уже построенный при телепорте или новый. */
+    private HallLayout hall(ServerPlayer player, DungeonSession session, DungeonTrial trial) {
+        PreparedHall prepared = halls.get(player.getUUID());
+        if (prepared != null && prepared.trial() == trial) return prepared.layout();
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon == null) return null;
+        HallLayout hall = TrialHalls.build(dungeon, trial, session.getOrigin());
+        halls.put(player.getUUID(), new PreparedHall(trial, hall));
+        return hall;
+    }
+
+    /** Факелы у входа в Чистилище и в зале текущего испытания. */
+    private void updateTorches(ServerLevel level, DungeonSession session, ServerPlayer player) {
+        updateTorches(level, session);
+        PreparedHall prepared = halls.get(player.getUUID());
+        if (prepared != null) prepared.layout().setTorches(level, session.getFuel());
     }
 
     private void updateTorches(ServerLevel level, DungeonSession session) {
