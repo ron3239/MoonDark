@@ -197,10 +197,10 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
 
     private final class Pass implements ShadowPass {
         private final MultiBufferSource buffers;
-        /** Маска свечения → вершины, на которые её наложить. */
-        private final Map<ResourceLocation, VertexRecorder> glow = new LinkedHashMap<>(4);
-        /** Не обработанная текстура → вершины для запасного слоя. */
-        private final Map<ResourceLocation, VertexRecorder> fallback = new LinkedHashMap<>(2);
+        /** Слой свечения (маска, сдвиг брони) → вершины, на которые его наложить. */
+        private final Map<RenderType, VertexRecorder> glow = new LinkedHashMap<>(4);
+        /** Запасной слой для необработанной текстуры → вершины. */
+        private final Map<RenderType, VertexRecorder> fallback = new LinkedHashMap<>(2);
 
         Pass(MultiBufferSource buffers) {
             this.buffers = buffers;
@@ -227,25 +227,27 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
             }
             Entry e = entry(texture.get(), RenderTypeInfo.isEmissive(type));
             if (!e.ok()) {
-                VertexRecorder rec = fallback.computeIfAbsent(texture.get(), k -> VertexRecorder.obtain());
+                VertexRecorder rec = fallback.computeIfAbsent(
+                        ShadowRenderTypes.veil(texture.get(), RenderTypeInfo.isLayered(type)), k -> VertexRecorder.obtain());
                 return new TeeConsumer(buffers.getBuffer(type), rec);
             }
             VertexConsumer base = buffers.getBuffer(remap(type, e.shadow()));
             if (e.mask() == null) return base;
-            VertexRecorder rec = glow.computeIfAbsent(e.mask(), k -> VertexRecorder.obtain().filter(e::glowsIn));
+            VertexRecorder rec = glow.computeIfAbsent(ShadowRenderTypes.glow(e.mask(), RenderTypeInfo.isLayered(type)),
+                    k -> VertexRecorder.obtain().filter(e::glowsIn));
             return new TeeConsumer(base, rec);
         }
 
         @Override
         public void finish() {
-            glow.forEach((mask, rec) -> {
-                HackVisuals.emit(buffers, ShadowRenderTypes.glow(mask), rec, VertexRecorder.ColorMap.KEEP, FULL_BRIGHT);
+            glow.forEach((layer, rec) -> {
+                HackVisuals.emit(buffers, layer, rec, VertexRecorder.ColorMap.KEEP, FULL_BRIGHT);
                 VertexRecorder.recycle(rec);
             });
             // Запасной слой сразу, а не в общем пакете: предметы рисуются полупрозрачными типами,
             // которые ванилла сбрасывает после общего пакета, и предмет лёг бы поверх слоя
-            fallback.forEach((texture, rec) -> {
-                rec.replay(buffers.getBuffer(ShadowRenderTypes.veil(texture)), argb -> FALLBACK_TINT, -1);
+            fallback.forEach((layer, rec) -> {
+                rec.replay(buffers.getBuffer(layer), argb -> FALLBACK_TINT, -1);
                 VertexRecorder.recycle(rec);
             });
         }
