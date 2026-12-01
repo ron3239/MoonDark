@@ -35,6 +35,19 @@ repositories {
         }
     }
 
+    // ЭКСПЕРИМЕНТ (этап 3а): моды с мобами для проверки совместимости, только в dev-запуске
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+
     maven {
         name = 'GeckoLib'
         url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
@@ -90,6 +103,14 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // ЭКСПЕРИМЕНТ (этап 3а): автоматическая съёмка взломанных мобов, см. VisualTestHarness
+        visualTest {
+            client()
+            gameDirectory = project.file('run-visualtest')
+            systemProperty 'moondark.visualTest', 'true'
+            programArguments.addAll '--width', '1280', '--height', '720'
+        }
+
         data {
             data()
 
@@ -142,6 +163,25 @@ dependencies {
 
     // ===== CURIOS =====
     implementation "curse.maven:curios-309927:6529130"
+
+    // ===== ЭКСПЕРИМЕНТ (этап 3а): чужие мобы для проверки совместимости, только в dev-запуске =====
+    localRuntime "maven.modrinth:guard-villagers:2.4.12"   // ванильная модель человека, броня и оружие
+    localRuntime "maven.modrinth:mowzies-mobs:1.8.2"       // GeckoLib-модели
+}
+
+// Съёмке не нужно окно доступности и пауза при потере фокуса
+def visualTestDir = file('run-visualtest')
+tasks.matching { it.name == 'runVisualTest' }.configureEach {
+    doFirst {
+        def dir = visualTestDir
+        dir.mkdirs()
+        def options = new File(dir, 'options.txt')
+        if (!options.exists()) {
+            options.text = ['onboardAccessibility:false', 'pauseOnLostFocus:false', 'tutorialStep:none',
+                            'joinedFirstServer:true', 'renderDistance:6', 'simulationDistance:5',
+                            'soundCategory_master:0.0'].join('\n') + '\n'
+        }
+    }
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
