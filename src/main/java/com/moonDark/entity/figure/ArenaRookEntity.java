@@ -47,7 +47,12 @@ public class ArenaRookEntity extends Entity implements GeoEntity {
     }
 
     public ArenaRookEntity(Level level, BlockPos spawnPos, BlockPos target, double damage) {
-        super(ModEntities.ARENA_ROOK.get(), level);
+        this(ModEntities.ARENA_ROOK.get(), level, spawnPos, damage);
+    }
+
+    /** Для фигур, которые двигаются как ладья по путям клеток (ферзь). */
+    protected ArenaRookEntity(EntityType<?> type, Level level, BlockPos spawnPos, double damage) {
+        super(type, level);
         this.damage = damage;
         this.setPos(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5);
         this.isInitialized = true;

@@ -8,23 +8,23 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
-public class ArenaRookRenderer extends GeoEntityRenderer<ArenaRookEntity> {
+public class ArenaRookRenderer<T extends ArenaRookEntity> extends GeoEntityRenderer<T> {
 
     private static final float SCALE = 5.0f;
 
     public ArenaRookRenderer(EntityRendererProvider.Context renderManager) {
-        super(renderManager, new ArenaRookModel());
+        super(renderManager, new ArenaRookModel<>());
         this.shadowRadius = 0f;
     }
 
     @Override
-    public RenderType getRenderType(ArenaRookEntity animatable, ResourceLocation texture,
+    public RenderType getRenderType(T animatable, ResourceLocation texture,
                                     MultiBufferSource bufferSource, float partialTick) {
         return RenderType.entityTranslucent(texture);
     }
 
     @Override
-    public void render(ArenaRookEntity entity, float entityYaw, float partialTick,
+    public void render(T entity, float entityYaw, float partialTick,
                        PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         poseStack.pushPose();
 

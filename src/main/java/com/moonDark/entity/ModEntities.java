@@ -3,6 +3,7 @@ package com.moonDark.entity;
 import com.moonDark.MoonDark;
 import com.moonDark.entity.figure.ArenaKnightEntity;
 import com.moonDark.entity.figure.ArenaPawnEntity;
+import com.moonDark.entity.figure.ArenaQueenEntity;
 import com.moonDark.entity.figure.ArenaRookEntity;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
 import com.moonDark.entity.null_shadowRift.ShadowRiftEntity;
@@ -87,6 +88,16 @@ public class ModEntities {
                             )
                             .sized(5.0f, 7.0f)
                             .build("arena_knight")
+            );
+
+    public static final Supplier<EntityType<ArenaQueenEntity>> ARENA_QUEEN =
+            ENTITIES.register("arena_queen",
+                    () -> EntityType.Builder.<ArenaQueenEntity>of(
+                                    ArenaQueenEntity::new,
+                                    MobCategory.MISC
+                            )
+                            .sized(5.0f, 7.0f)
+                            .build("arena_queen")
             );
 
     public static final Supplier<EntityType<ArenaRookEntity>> ARENA_ROOK =
