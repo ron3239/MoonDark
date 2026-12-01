@@ -53,6 +53,23 @@ public final class VertexRecorder implements VertexConsumer {
         count = -1;
     }
 
+    /** Быстрый путь: вся вершина одним вызовом. */
+    @Override
+    public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light,
+                          float nx, float ny, float nz) {
+        addVertex(x, y, z);
+        int f = count * F;
+        floats[f + 3] = nx;
+        floats[f + 4] = ny;
+        floats[f + 5] = nz;
+        floats[f + 6] = u;
+        floats[f + 7] = v;
+        int i = count * I;
+        ints[i] = color;
+        ints[i + 1] = overlay;
+        ints[i + 2] = light;
+    }
+
     @Override
     public VertexConsumer addVertex(float x, float y, float z) {
         count++;
