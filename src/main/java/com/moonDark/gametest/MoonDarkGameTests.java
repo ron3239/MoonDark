@@ -8,6 +8,19 @@ import com.moonDark.dungeon.DungeonTrial;
 import com.moonDark.dungeon.InventoryStash;
 import com.moonDark.dungeon.chess.CalculationRounds;
 import com.moonDark.dungeon.chess.ChessPieceType;
+import com.moonDark.dungeon.hall.AsciiHall;
+import com.moonDark.dungeon.hall.GeneratedHalls;
+import com.moonDark.dungeon.hall.HallLayout;
+import com.moonDark.dungeon.hall.HallMarkers;
+import com.moonDark.dungeon.hall.HallStyle;
+import com.moonDark.dungeon.hall.TrialHalls;
+import com.moonDark.dungeon.trial.MovementRecording;
+import net.minecraft.world.level.block.Blocks;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import com.moonDark.entity.ModEntities;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -227,5 +240,124 @@ public class MoonDarkGameTests {
         helper.assertTrue(queenSeen, "Ферзь участвует в испытании");
         helper.assertTrue(CalculationRounds.pieces(7).length > 0, "После последнего раунда состав повторяется");
         helper.succeed();
+    }
+
+    // ==================== «ТЕНЬ» И «ЭХО» ====================
+
+    @GameTest(template = PLATFORM)
+    public static void trialsGoInGameMapOrder(GameTestHelper helper) {
+        helper.assertTrue(DungeonTrial.CALCULATION.next() == DungeonTrial.SHADOW, "После «Расчёта» — «Тень»");
+        helper.assertTrue(DungeonTrial.SHADOW.next() == DungeonTrial.ECHO, "После «Тени» — «Эхо»");
+        helper.assertTrue(DungeonTrial.ECHO.next() == DungeonTrial.ALTAR, "После «Эха» — Алтарь");
+        helper.assertTrue(DungeonTrial.SHADOW.hasHall() && DungeonTrial.ECHO.hasHall(), "У «Тени» и «Эха» свои залы");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void movementRecordingFollowsTrail(GameTestHelper helper) {
+        MovementRecording rec = new MovementRecording();
+        rec.add(0, 0, 0, 0);
+        rec.add(3, 0, 0, 90);
+        rec.add(3, 0, 4, 180);
+        helper.assertTrue(Math.abs(rec.length() - 7) < 1e-9, "Длина следа 3 + 4");
+        Vec3 mid = rec.positionAtDistance(5);
+        helper.assertTrue(mid.distanceTo(new Vec3(3, 0, 2)) < 1e-9, "Через 5 блоков тень на втором отрезке: " + mid);
+        helper.assertTrue(rec.positionAtDistance(100).equals(new Vec3(3, 0, 4)), "Тень не обгоняет конец следа");
+        helper.assertTrue(rec.position(1).equals(new Vec3(3, 0, 0)), "Эхо по времени: тик 1");
+        helper.assertTrue(rec.position(99).equals(new Vec3(3, 0, 4)), "После записи эхо стоит в последней точке");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void hallPlansAreSolvable(GameTestHelper helper) {
+        // «Тень»: три руны и выход достижимы, закрытая по таймеру дверь путь не отрезает,
+        // а дверь выхода действительно его закрывает
+        AsciiHall shadow = GeneratedHalls.SHADOW;
+        HallLayout sl = shadow.parse();
+        helper.assertTrue(sl.markers(HallMarkers.RUNE).size() == 3, "В «Тени» три руны");
+        helper.assertTrue(!sl.markers(HallMarkers.TRAINING_END).isEmpty(), "Есть обучающий участок");
+        helper.assertTrue(!sl.markers(HallMarkers.EXIT_DOOR).isEmpty(), "Есть дверь выхода");
+        Set<BlockPos> open = reach(shadow, sl.spawn(), kind -> true);
+        for (BlockPos rune : sl.markers(HallMarkers.RUNE)) {
+            helper.assertTrue(touches(open, rune), "Руна достижима: " + rune);
+        }
+        helper.assertTrue(open.contains(exit(sl)), "Выход достижим");
+        Set<BlockPos> timedClosed = reach(shadow, sl.spawn(), kind -> !kind.startsWith(HallMarkers.TIMED_DOOR));
+        for (BlockPos rune : sl.markers(HallMarkers.RUNE)) {
+            helper.assertTrue(touches(timedClosed, rune), "Руна достижима и после закрытия двери: " + rune);
+        }
+        helper.assertTrue(!reach(shadow, sl.spawn(), kind -> !kind.equals(HallMarkers.EXIT_DOOR)).contains(exit(sl)),
+                "Без рун к выходу не пройти");
+
+        // «Эхо»: выход есть, но без открытых дверей недостижим; у каждой двери есть чем её открыть
+        AsciiHall echo = GeneratedHalls.ECHO;
+        HallLayout el = echo.parse();
+        helper.assertTrue(reach(echo, el.spawn(), kind -> true).contains(exit(el)), "Выход «Эха» достижим");
+        helper.assertTrue(!reach(echo, el.spawn(), kind -> !kind.startsWith(HallMarkers.DOOR)).contains(exit(el)),
+                "Без открытых дверей выход «Эха» закрыт");
+        for (String id : el.linkIds(HallMarkers.DOOR)) {
+            boolean opener = !el.markers(HallMarkers.PLATE + id).isEmpty()
+                    || !el.markers(HallMarkers.SACRIFICE + id).isEmpty()
+                    || !el.markers(HallMarkers.TORCH_GATE + id).isEmpty();
+            helper.assertTrue(opener, "У двери " + id + " есть плита, жертва или алтарь");
+        }
+        helper.assertTrue(!el.linkIds(HallMarkers.SACRIFICE).isEmpty(), "В «Эхе» есть плита жертвы");
+        helper.assertTrue(!el.linkIds(HallMarkers.TORCH_GATE).isEmpty(), "В «Эхе» есть финальный выбор");
+        helper.assertTrue(el.markers(HallMarkers.RECORD).size() >= 3, "Круги записи у каждой задачи");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void hallStyleTogglesDoorsAndPlates(GameTestHelper helper) {
+        AsciiHall tiny = new AsciiHall("test/tiny", 0, Map.of('a', HallMarkers.PLATE + "a", 'A', HallMarkers.DOOR + "a"),
+                HallStyle.PURGATORY, "SaA");
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 2));
+        HallLayout hall = tiny.place(helper.getLevel(), origin);
+        BlockPos door = hall.markers(HallMarkers.DOOR + "a").get(0);
+        BlockPos plate = hall.markers(HallMarkers.PLATE + "a").get(0);
+        helper.assertTrue(helper.getLevel().getBlockState(door).is(Blocks.PURPLE_STAINED_GLASS), "Дверь после постройки закрыта");
+        helper.assertTrue(helper.getLevel().getBlockState(plate.below()).is(Blocks.CHISELED_POLISHED_BLACKSTONE), "Плита на месте");
+        hall.setDoor(helper.getLevel(), HallMarkers.DOOR + "a", true);
+        helper.assertTrue(helper.getLevel().getBlockState(door).isAir(), "Открытая дверь пропускает");
+        helper.assertTrue(TrialHalls.hallFor(helper.getLevel(), DungeonTrial.SHADOW) == GeneratedHalls.SHADOW,
+                "Без структуры автора ставится временный зал");
+        helper.succeed();
+    }
+
+    /** Клетки плана, достижимые от точки появления; дверь проходима, если {@code doorOpen} её пропускает. */
+    private static Set<BlockPos> reach(AsciiHall hall, BlockPos spawn, Predicate<String> doorOpen) {
+        Set<BlockPos> seen = new HashSet<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        BlockPos start = new BlockPos(spawn.getX(), 0, spawn.getZ());
+        seen.add(start);
+        queue.add(start);
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!queue.isEmpty()) {
+            BlockPos p = queue.poll();
+            for (int[] d : dirs) {
+                int x = p.getX() + d[0];
+                int z = p.getZ() + d[1];
+                if (!hall.walkable(x, z)) continue;
+                String kind = hall.markerOf(hall.at(x, z));
+                boolean isDoor = kind != null
+                        && (kind.startsWith(HallMarkers.DOOR) || kind.startsWith(HallMarkers.TIMED_DOOR));
+                if (isDoor && !doorOpen.test(kind)) continue;
+                BlockPos n = new BlockPos(x, 0, z);
+                if (seen.add(n)) queue.add(n);
+            }
+        }
+        return seen;
+    }
+
+    private static boolean touches(Set<BlockPos> cells, BlockPos target) {
+        for (BlockPos c : cells) {
+            if (Math.abs(c.getX() - target.getX()) + Math.abs(c.getZ() - target.getZ()) <= 1) return true;
+        }
+        return false;
+    }
+
+    private static BlockPos exit(HallLayout layout) {
+        BlockPos e = layout.markers(HallMarkers.EXIT).get(0);
+        return new BlockPos(e.getX(), 0, e.getZ());
     }
 }
