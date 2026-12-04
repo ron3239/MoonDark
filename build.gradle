@@ -35,6 +35,31 @@ repositories {
         }
     }
 
+    // ЭКСПЕРИМЕНТ (этап 3а): моды с мобами для проверки совместимости, только в dev-запуске
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Twilight Forest'
+                url = 'https://maven.tamaized.com/releases'
+            }
+        }
+        filter {
+            includeGroup 'team-twilight'
+        }
+    }
+
     maven {
         name = 'GeckoLib'
         url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
@@ -97,6 +122,15 @@ neoForge {
             systemProperty 'moondark.scenario', (project.findProperty('scenario') ?: 'dungeon').toString()
         }
 
+        // ЭКСПЕРИМЕНТ (этап 3а): автоматическая съёмка взломанных мобов, см. VisualTestHarness
+        visualTest {
+            client()
+            gameDirectory = project.file('run-visualtest')
+            // -Pvisual=compat — обойти всех мобов тестовых модов
+            systemProperty 'moondark.visualTest', (project.findProperty('visual') ?: 'showcase').toString()
+            programArguments.addAll '--width', '1280', '--height', '720'
+        }
+
         data {
             data()
 
@@ -149,6 +183,26 @@ dependencies {
 
     // ===== CURIOS =====
     implementation "curse.maven:curios-309927:6529130"
+
+    // ===== ЭКСПЕРИМЕНТ (этап 3а): чужие мобы для проверки совместимости, только в dev-запуске =====
+    localRuntime "maven.modrinth:guard-villagers:2.4.12"   // ванильная модель человека, броня и оружие
+    localRuntime "maven.modrinth:mowzies-mobs:1.8.2"       // GeckoLib-модели
+    localRuntime "team-twilight:twilightforest:4.6.3028:universal" // составные мобы: нага, гидра
+}
+
+// Съёмке не нужно окно доступности и пауза при потере фокуса
+def visualTestDir = file('run-visualtest')
+tasks.matching { it.name == 'runVisualTest' }.configureEach {
+    doFirst {
+        def dir = visualTestDir
+        dir.mkdirs()
+        def options = new File(dir, 'options.txt')
+        if (!options.exists()) {
+            options.text = ['onboardAccessibility:false', 'pauseOnLostFocus:false', 'tutorialStep:none',
+                            'joinedFirstServer:true', 'renderDistance:6', 'simulationDistance:5',
+                            'soundCategory_master:0.0'].join('\n') + '\n'
+        }
+    }
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

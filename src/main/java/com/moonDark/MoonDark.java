@@ -30,6 +30,7 @@ public class MoonDark {
         modEventBus.addListener(this::commonSetup);
 
         ModAttachments.ATTACHMENTS.register(modEventBus);
+        com.moonDark.hackvisual.ShadowMark.ATTACHMENTS.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         Items.ITEMS.register(modEventBus);
         ModParticles.PARTICLES.register(modEventBus);

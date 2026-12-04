@@ -100,3 +100,7 @@ side = "BOTH"
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+# ЭКСПЕРИМЕНТ (этап 3а): хук рендера взломанных мобов
+[[mixins]]
+config="${mod_id}.mixins.json"
