@@ -90,6 +90,13 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // Сценарные проверки в настоящем клиенте, см. client/devtest/ScenarioRunner
+        scenarioTest {
+            client()
+            gameDirectory = project.file('run-scenario')
+            systemProperty 'moondark.scenario', (project.findProperty('scenario') ?: 'dungeon').toString()
+        }
+
         data {
             data()
 
@@ -193,5 +200,19 @@ idea {
     module {
         downloadSources = true
         downloadJavadoc = true
+    }
+}
+
+// Сценарию не нужно окно доступности и пауза при потере фокуса
+def scenarioDir = file('run-scenario')
+tasks.matching { it.name == 'runScenarioTest' }.configureEach {
+    doFirst {
+        scenarioDir.mkdirs()
+        def options = new File(scenarioDir, 'options.txt')
+        if (!options.exists()) {
+            options.text = ['onboardAccessibility:false', 'pauseOnLostFocus:false', 'tutorialStep:none',
+                            'joinedFirstServer:true', 'renderDistance:6', 'simulationDistance:5',
+                            'soundCategory_master:0.0'].join(System.lineSeparator()) + System.lineSeparator()
+        }
     }
 }

@@ -40,3 +40,5 @@ run-gametest/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+run-visualtest/
+run-scenario/

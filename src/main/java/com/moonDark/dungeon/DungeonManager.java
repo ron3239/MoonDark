@@ -354,6 +354,32 @@ public class DungeonManager {
         player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.admin_exit"));
     }
 
+    /**
+     * Перейти к испытанию (команда для проверки): текущее прерывается, игрок переносится
+     * к началу выбранного, оно стартует после обычной паузы.
+     *
+     * @return false, если игрок не в данже
+     */
+    public boolean jumpToTrial(ServerPlayer player, DungeonTrial trial) {
+        DungeonSession session = session(player);
+        if (!session.isActive()) return false;
+        ServerLevel dungeon = dungeonLevel(player);
+        if (dungeon == null) return false;
+        stopTrials(player);
+        halls.remove(player.getUUID());
+        session.setTrial(trial);
+        teleportToTrialStart(player, session, dungeon);
+        scheduleTrialStart(session, MoonDarkConfig.TRIAL_START_DELAY_TICKS.get());
+        return true;
+    }
+
+    /** Зал текущего испытания игрока или {@code null} (для проверок и отладки). */
+    @javax.annotation.Nullable
+    public HallLayout currentHall(Player player) {
+        PreparedHall prepared = halls.get(player.getUUID());
+        return prepared == null ? null : prepared.layout();
+    }
+
     /** Игрок вышел из игры: испытание прерывается, при входе начнётся заново. */
     public void onLogout(ServerPlayer player) {
         stopTrials(player);

@@ -11,6 +11,7 @@ import com.moonDark.attachment.DreamData;
 import com.moonDark.attachment.ModAttachments;
 import com.moonDark.dungeon.DungeonManager;
 import com.moonDark.dungeon.DungeonSession;
+import com.moonDark.dungeon.DungeonTrial;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.playerclass.PlayerClass;
@@ -100,7 +101,25 @@ public final class MoonDarkCommand {
                                                     ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
                                                     DungeonManager.getInstance().exitByAdmin(player);
                                                     return 1;
-                                                }))))
+                                                })))
+                                // Перейти к испытанию (для проверки): игрок должен быть в данже
+                                .then(Commands.literal("trial")
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .then(Commands.argument("trial", StringArgumentType.word())
+                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                                Arrays.stream(DungeonTrial.values()).map(DungeonTrial::id), builder))
+                                                        .executes(ctx -> {
+                                                            ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+                                                            DungeonTrial trial = DungeonTrial.byId(StringArgumentType.getString(ctx, "trial"));
+                                                            if (!DungeonManager.getInstance().jumpToTrial(player, trial)) {
+                                                                ctx.getSource().sendFailure(Component.translatable("command.moon_dark.dungeon.not_in"));
+                                                                return 0;
+                                                            }
+                                                            ctx.getSource().sendSuccess(() -> Component.translatable(
+                                                                    "command.moon_dark.dungeon.trial", player.getDisplayName(),
+                                                                    Component.translatable("trial.moon_dark." + trial.id())), true);
+                                                            return 1;
+                                                        })))))
         );
         dispatcher.register(Commands.literal("md").redirect(root));
     }
