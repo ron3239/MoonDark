@@ -9,7 +9,7 @@ RPG-мод для Minecraft: игрок мечом «Чёрная Луна» в�
 | Что | Версия |
 |---|---|
 | Minecraft | 1.21.1 |
-| NeoForge | 21.1.234 (ModDevGradle 2.0.141) |
+| NeoForge | 21.1.268 (ModDevGradle 2.0.141) |
 | Java | 21 (JDK, не JRE) |
 | GeckoLib | 4.9.1 — модели, анимации, рендер сущностей |
 | Curios | 9.x (через CurseMaven) — слот амулета |
