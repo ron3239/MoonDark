@@ -113,6 +113,25 @@ public class ModAttachments {
                     .build()
     );
 
+    /** КД ауры и амулета Монарха (см. MonarchDefense). */
+    public static final Supplier<AttachmentType<com.moonDark.player.MonarchDefense.State>> MONARCH_DEFENSE = ATTACHMENTS.register(
+            "monarch_defense", () -> AttachmentType.builder(com.moonDark.player.MonarchDefense.State::new)
+                    .serialize(new IAttachmentSerializer<CompoundTag, com.moonDark.player.MonarchDefense.State>() {
+                        @Override
+                        public com.moonDark.player.MonarchDefense.State read(IAttachmentHolder holder, CompoundTag tag,
+                                                                             HolderLookup.Provider provider) {
+                            return com.moonDark.player.MonarchDefense.State.load(tag);
+                        }
+
+                        @Override
+                        public CompoundTag write(com.moonDark.player.MonarchDefense.State state, HolderLookup.Provider provider) {
+                            return state.save();
+                        }
+                    })
+                    .copyOnDeath()
+                    .build()
+    );
+
     public static final Supplier<AttachmentType<KillData>> KILL_DATA = ATTACHMENTS.register(
             "kill_data", () -> AttachmentType.builder(KillData::new)
                     .serialize(new IAttachmentSerializer<CompoundTag, KillData>() {

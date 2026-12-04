@@ -32,6 +32,15 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_MAX;
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_EXPONENT;
     public static final ModConfigSpec.IntValue ARMY_FIELD_LIMIT;
+    public static final ModConfigSpec.DoubleValue DEFENSE_ARMOR_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue DEFENSE_HEALTH_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue DEFENSE_REGEN_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue AURA_BASE;
+    public static final ModConfigSpec.DoubleValue AURA_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue AURA_REGEN_PER_SECOND;
+    public static final ModConfigSpec.IntValue AURA_COOLDOWN_TICKS;
+    public static final ModConfigSpec.IntValue AMULET_COOLDOWN_TICKS;
+    public static final ModConfigSpec.DoubleValue AMULET_PAY_FRACTION;
     public static final ModConfigSpec.DoubleValue CRAFTSMAN_CHANCE;
     public static final ModConfigSpec.DoubleValue TANK_MIN_HEALTH;
     public static final ModConfigSpec.DoubleValue TANK_MIN_WIDTH;
@@ -118,6 +127,21 @@ public final class MoonDarkConfig {
         TANK_MIN_HEALTH = b.comment("Танк: здоровье моба не меньше").defineInRange("tankMinHealth", 40.0, 1.0, 10000.0);
         TANK_MIN_WIDTH = b.comment("Танк: или ширина моба не меньше, блоки").defineInRange("tankMinWidth", 1.4, 0.1, 50.0);
         b.pop();
+        b.pop();
+        b.comment("Защита Монарха без предметов: броня → аура → здоровье → амулет").push("defense");
+        DEFENSE_ARMOR_PER_LEVEL = b.comment("Броня за уровень (атрибут). TODO(balance)").defineInRange("armorPerLevel", 0.2, 0.0, 10.0);
+        DEFENSE_HEALTH_PER_LEVEL = b.comment("Доп. здоровье за уровень. TODO(balance)").defineInRange("healthPerLevel", 0.2, 0.0, 10.0);
+        DEFENSE_REGEN_PER_LEVEL = b.comment("Регенерация здоровья в секунду за уровень. TODO(balance)")
+                .defineInRange("regenPerLevel", 0.01, 0.0, 10.0);
+        AURA_BASE = b.comment("Аура (В31): лимит поглощения = auraBase + auraPerLevel × уровень")
+                .defineInRange("auraBase", 4.0, 0.0, 1000.0);
+        AURA_PER_LEVEL = b.defineInRange("auraPerLevel", 0.4, 0.0, 100.0);
+        AURA_REGEN_PER_SECOND = b.comment("Восстановление ауры в секунду. TODO(balance)")
+                .defineInRange("auraRegenPerSecond", 2.0, 0.0, 1000.0);
+        AURA_COOLDOWN_TICKS = b.comment("КД ауры после пробития, тики (В31: 30 с)").defineInRange("auraCooldownTicks", 600, 0, 72000);
+        AMULET_COOLDOWN_TICKS = b.comment("КД амулета, тики (В30: 120 с)").defineInRange("amuletCooldownTicks", 2400, 0, 720000);
+        AMULET_PAY_FRACTION = b.comment("Сколько максимального здоровья платит игрок за смертельный удар (геймкарта: 25%)")
+                .defineInRange("amuletPayFraction", 0.25, 0.0, 1.0);
         b.pop();
         b.comment("Ранги: с какого уровня открываются возможности (геймкарта: рокировка ~5, амулет ~15, ульты от 20)")
                 .push("unlocks");

@@ -503,4 +503,46 @@ public class MoonDarkGameTests {
                 "Житель — ремесленник с шансом, иначе мечник");
         helper.succeed();
     }
+
+    @GameTest(template = PLATFORM)
+    public static void amuletSplitsLethalBlow(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setHealth(player.getMaxHealth()); // 20
+        var army = com.moonDark.stats.ArmyManager.getArmy(player);
+        var strong = helper.spawn(ModEntities.SHADOW_WARRIOR.get(), CENTER);
+        var weak = helper.spawn(ModEntities.SHADOW_WARRIOR.get(), CENTER.east());
+        for (var w : java.util.List.of(strong, weak)) {
+            w.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+            w.setOwner(player);
+            w.setRecordId(w == strong ? "strong" : "weak");
+            army.getEliteWarriors().add(w);
+        }
+        strong.setHealth(50);
+        weak.setHealth(20);
+
+        // Удар 100 при 20 здоровья: игрок платит 25% (5), крепкий воин принимает 50 и гибнет,
+        // слабый — 20 и гибнет, остаток 25 возвращается игроку: итого 30
+        float toPlayer = com.moonDark.player.MonarchDefense.absorbWithAmulet(player, 100);
+        helper.assertTrue(Math.abs(toPlayer - 30) < 1e-3, "Игроку остаётся 5 + 25: " + toPlayer);
+        helper.assertTrue(!strong.isAlive() && !weak.isAlive(), "Оба воина приняли удар и погибли");
+
+        // Удар 30: игрок 5, воин принимает 25 из своих 100 — игрок получает только плату
+        var fresh = helper.spawn(ModEntities.SHADOW_WARRIOR.get(), CENTER.west());
+        fresh.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+        fresh.setHealth(100);
+        fresh.setOwner(player);
+        fresh.setRecordId("fresh");
+        army.getEliteWarriors().clear();
+        army.getEliteWarriors().add(fresh);
+        float paid = com.moonDark.player.MonarchDefense.absorbWithAmulet(player, 30);
+        helper.assertTrue(Math.abs(paid - 5) < 1e-3 && Math.abs(fresh.getHealth() - 75) < 1e-3,
+                "Игрок платит 5, воин теряет 25: " + paid + ", " + fresh.getHealth());
+
+        player.setHealth(5);
+        helper.assertTrue(com.moonDark.player.MonarchDefense.absorbWithAmulet(player, 30) < 0,
+                "При здоровье ≤ 25% оплатить нельзя");
+        army.getEliteWarriors().clear();
+        helper.assertTrue(Math.abs(com.moonDark.player.MonarchDefense.auraLimit(100) - 44) < 1e-9, "Аура на 100 уровне — 44");
+        helper.succeed();
+    }
 }

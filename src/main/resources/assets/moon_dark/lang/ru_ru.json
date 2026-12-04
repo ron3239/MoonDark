@@ -113,5 +113,7 @@
   "shadow_role.moon_dark.mage": "Маг",
   "shadow_role.moon_dark.tank": "Танк",
   "shadow_role.moon_dark.healer": "Целитель",
-  "shadow_role.moon_dark.craftsman": "Ремесленник"
+  "shadow_role.moon_dark.craftsman": "Ремесленник",
+  "message.moon_dark.amulet.triggered": "Оковы смирения приняли удар: армия заплатила за тебя",
+  "message.moon_dark.amulet.too_weak": "Оковы молчат: здоровья слишком мало, чтобы заплатить"
 }

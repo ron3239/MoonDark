@@ -113,5 +113,7 @@
   "shadow_role.moon_dark.mage": "Mage",
   "shadow_role.moon_dark.tank": "Tank",
   "shadow_role.moon_dark.healer": "Healer",
-  "shadow_role.moon_dark.craftsman": "Craftsman"
+  "shadow_role.moon_dark.craftsman": "Craftsman",
+  "message.moon_dark.amulet.triggered": "The Shackles of Humility took the blow: your army paid for you",
+  "message.moon_dark.amulet.too_weak": "The Shackles are silent: too little health to pay"
 }
