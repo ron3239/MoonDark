@@ -381,4 +381,25 @@ public class MoonDarkGameTests {
         BlockPos e = layout.markers(HallMarkers.EXIT).get(0);
         return new BlockPos(e.getX(), 0, e.getZ());
     }
+
+    // ==================== МЕЧ ====================
+
+    @GameTest(template = PLATFORM)
+    public static void moonSwordBreaksBoatWithDrop(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack sword = new ItemStack(com.moonDark.item.Items.MOONDARK_SWORD.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        // Тестовый игрок не тикает, поэтому урон меча применяем сами, как это сделал бы тик
+        sword.forEachModifier(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            var instance = player.getAttribute(attribute);
+            if (instance != null) instance.addOrUpdateTransientModifier(modifier);
+        });
+        net.minecraft.world.entity.vehicle.Boat boat = helper.spawn(net.minecraft.world.entity.EntityType.BOAT, CENTER);
+        for (int i = 0; i < 10 && boat.isAlive(); i++) player.attack(boat);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(!boat.isAlive(), "Лодка сломана");
+            helper.assertItemEntityPresent(Items.OAK_BOAT, CENTER, 3.0);
+            helper.succeed();
+        });
+    }
 }

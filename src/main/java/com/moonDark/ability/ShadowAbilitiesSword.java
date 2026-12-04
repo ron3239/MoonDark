@@ -12,6 +12,7 @@ import com.moonDark.utils.StatsCalculator;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Skeleton;
@@ -57,6 +58,11 @@ public class ShadowAbilitiesSword {
         ShadowArmy army = ArmyManager.getArmy(player);
         army.addTemporaryWarrior(shadow);
 
+        // Лут уже выпал при смерти, а опыт ванилла выдаёт только после анимации смерти,
+        // которую discard() обрывает: выдаём его сразу
+        if (target.level() instanceof ServerLevel serverLevel) {
+            ExperienceOrb.award(serverLevel, target.position(), target.getExperienceReward(serverLevel, player));
+        }
         target.discard();
 
         AbillitiesEffects.spawnTransformEffects(target);
