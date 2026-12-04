@@ -19,6 +19,19 @@ public final class MoonDarkConfig {
     public static final java.util.Map<com.moonDark.playerclass.PlayerClass, ModConfigSpec.IntValue> CLASS_LIMITS =
             new java.util.EnumMap<>(com.moonDark.playerclass.PlayerClass.class);
 
+    // ===== Монарх: уровень, опыт, взлом =====
+    public static final ModConfigSpec.IntValue LEVEL_FAST_UNTIL;
+    public static final ModConfigSpec.IntValue LEVEL_FAST_BASE;
+    public static final ModConfigSpec.IntValue LEVEL_FAST_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue LEVEL_BASE;
+    public static final ModConfigSpec.DoubleValue LEVEL_COEFFICIENT;
+    public static final ModConfigSpec.DoubleValue LEVEL_EXPONENT;
+    public static final ModConfigSpec.DoubleValue XP_BOSS_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue XP_WARRIOR_SHARE;
+    public static final ModConfigSpec.DoubleValue HACK_CHANCE_MIN;
+    public static final ModConfigSpec.DoubleValue HACK_CHANCE_MAX;
+    public static final ModConfigSpec.DoubleValue HACK_CHANCE_EXPONENT;
+
     // ===== Данж 40-го дня =====
     public static final ModConfigSpec.IntValue DREAM_DAY;
     public static final ModConfigSpec.IntValue FAIL_ROLLBACK_DAYS;
@@ -61,6 +74,30 @@ public final class MoonDarkConfig {
             if (cls.isNone()) continue;
             CLASS_LIMITS.put(cls, b.defineInRange(cls.id(), 2, 1, 1000));
         }
+        b.pop();
+        b.pop();
+
+        b.comment("Теневой Монарх: уровень, опыт, шанс взлома (геймкарта, раздел 5)").push("monarch");
+        b.comment("Опыт за уровень n → n+1. Быстрая ступень до fastUntil: fastBase + fastPerLevel × n;",
+                "дальше: base + coefficient × n^exponent. По умолчанию 100 уровень ≈ 150 000 опыта ≈ 100+ часов").push("level");
+        LEVEL_FAST_UNTIL = b.defineInRange("fastUntil", 10, 1, 100);
+        LEVEL_FAST_BASE = b.defineInRange("fastBase", 30, 1, 100000);
+        LEVEL_FAST_PER_LEVEL = b.defineInRange("fastPerLevel", 25, 0, 100000);
+        LEVEL_BASE = b.defineInRange("base", 200.0, 0.0, 1e7);
+        LEVEL_COEFFICIENT = b.defineInRange("coefficient", 3.3, 0.0, 1e6);
+        LEVEL_EXPONENT = b.defineInRange("exponent", 1.5, 0.5, 4.0);
+        b.pop();
+        b.comment("Опыт: за моба 1 + здоровье/4").push("xp");
+        XP_BOSS_MULTIPLIER = b.comment("Множитель опыта за босса (тег c:bosses). TODO(balance)")
+                .defineInRange("bossMultiplier", 5.0, 1.0, 100.0);
+        XP_WARRIOR_SHARE = b.comment("Доля опыта Монарху за убийство его воином. TODO(balance)")
+                .defineInRange("warriorShare", 0.5, 0.0, 1.0);
+        b.pop();
+        b.comment("Шанс взлома: min + (max − min) × (уровень/100)^exponent. Боссы и тег moon_dark:hack_blacklist не взламываются")
+                .push("hack");
+        HACK_CHANCE_MIN = b.defineInRange("chanceMin", 0.002, 0.0, 1.0);
+        HACK_CHANCE_MAX = b.defineInRange("chanceMax", 0.97, 0.0, 1.0);
+        HACK_CHANCE_EXPONENT = b.comment("Крутизна кривой. TODO(balance)").defineInRange("exponent", 2.0, 0.1, 10.0);
         b.pop();
         b.pop();
 

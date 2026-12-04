@@ -28,22 +28,23 @@ public class MonarchEvents {
         LivingEntity target = event.getEntity();
         Entity killer = event.getSource().getEntity();
 
-        if (killer instanceof ShadowEntity shadow) {
+        if (killer instanceof ShadowEntity shadow && shadow.getOwnerUUID() != null) {
             Player owner = shadow.level().getPlayerByUUID(shadow.getOwnerUUID());
             if (owner != null) {
-                giveMonarchXP(owner, target);
+                int xp = (int) Math.round(MonarchLeveling.mobXp(target)
+                        * com.moonDark.config.MoonDarkConfig.XP_WARRIOR_SHARE.get());
+                giveMonarchXP(owner, xp);
             }
         }
 
         if (killer instanceof Player player) {
-            giveMonarchXP(player, target);
+            giveMonarchXP(player, MonarchLeveling.mobXp(target));
         }
     }
 
-    private static void giveMonarchXP(Player player, LivingEntity target) {
+    private static void giveMonarchXP(Player player, int xpGain) {
         // Опыт получает только игрок с классом: без класса прокачки нет
-        if (!PlayerClasses.hasClass(player)) return;
-        int xpGain = calculateMonarchXP(target);
+        if (!PlayerClasses.hasClass(player) || xpGain <= 0) return;
         boolean leveledUp = MonarchManager.addXp(player, xpGain);
 
         MonarchStats monarch = MonarchManager.get(player);
@@ -88,23 +89,6 @@ public class MonarchEvents {
                 StatsCalculator.applyStats(warrior);
             }
         }
-    }
-
-    private static int calculateMonarchXP(LivingEntity target) {
-        float health = target.getMaxHealth();
-        String name = target.getType().toString().toLowerCase();
-
-        if (name.contains("ender_dragon")) return 500;
-        if (name.contains("wither")) return 400;
-        if (name.contains("warden")) return 300;
-        if (name.contains("elder_guardian")) return 150;
-
-        if (health >= 100) return 50;
-        if (health >= 50) return 25;
-        if (health >= 30) return 15;
-        if (health >= 20) return 10;
-        if (health >= 10) return 5;
-        return 3;
     }
 
     private static void spawnLevelUpEffect(Player player) {

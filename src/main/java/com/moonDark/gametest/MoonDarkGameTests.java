@@ -81,10 +81,46 @@ public class MoonDarkGameTests {
     public static void monarchXpRaisesLevel(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         MonarchStats stats = player.getData(ModAttachments.MONARCH_STATS);
-        helper.assertTrue(stats.getLevel() == 0, "Новый игрок начинает с уровня 0");
+        helper.assertTrue(stats.getLevel() == 1, "Новый игрок начинает с уровня 1");
 
         stats.addXp(100);
-        helper.assertTrue(stats.getLevel() >= 1, "100 XP должны дать хотя бы 1 уровень");
+        helper.assertTrue(stats.getLevel() >= 2, "100 XP на быстрой ступени дают хотя бы 2 уровень");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void monarchCurveFollowsPlan(GameTestHelper helper) {
+        long to10 = com.moonDark.player.MonarchLeveling.totalXpFor(10);
+        long to100 = com.moonDark.player.MonarchLeveling.totalXpFor(100);
+        helper.assertTrue(to10 > 800 && to10 < 2500, "До 10 уровня быстро (~200 зомби): " + to10);
+        helper.assertTrue(to100 > 120_000 && to100 < 200_000, "До 100 уровня ~150 тыс. опыта (~100 часов): " + to100);
+        for (int l = 10; l < 99; l++) {
+            helper.assertTrue(com.moonDark.player.MonarchLeveling.xpToNext(l + 1) >= com.moonDark.player.MonarchLeveling.xpToNext(l),
+                    "Цена уровня не убывает после быстрой ступени: " + l);
+        }
+        double c1 = com.moonDark.player.MonarchLeveling.hackChance(1);
+        double c50 = com.moonDark.player.MonarchLeveling.hackChance(50);
+        double c100 = com.moonDark.player.MonarchLeveling.hackChance(100);
+        helper.assertTrue(c1 > 0.0019 && c1 < 0.0025, "Шанс взлома на старте ~0,2%: " + c1);
+        helper.assertTrue(Math.abs(c50 - 0.244) < 0.01, "На 50% уровня ~24%: " + c50);
+        helper.assertTrue(Math.abs(c100 - 0.97) < 1e-9, "На максимуме 97%: " + c100);
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void oldMonarchSaveKeepsLevel(GameTestHelper helper) {
+        net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+        old.putInt("MonarchLevel", 12);
+        old.putInt("MonarchXp", 40000);
+        old.putInt("MonarchTotalXp", 40000);
+        MonarchStats stats = new MonarchStats();
+        stats.load(old);
+        helper.assertTrue(stats.getLevel() == 12, "Уровень старого сохранения сохраняется");
+        helper.assertTrue(stats.getXp() == 0, "Прогресс внутри уровня обнуляется под новую кривую");
+        net.minecraft.nbt.CompoundTag zero = new net.minecraft.nbt.CompoundTag();
+        zero.putInt("MonarchLevel", 0);
+        stats.load(zero);
+        helper.assertTrue(stats.getLevel() == 1, "Уровень 0 старых сохранений становится 1");
         helper.succeed();
     }
 
@@ -106,7 +142,7 @@ public class MoonDarkGameTests {
         MonarchManager.get(player).addXp(1000);
         PlayerClasses.reset(player, server(helper));
         helper.assertTrue(PlayerClasses.get(player).isNone(), "После сброса класса нет");
-        helper.assertTrue(MonarchManager.get(player).getLevel() == 0, "После сброса уровень обнулён");
+        helper.assertTrue(MonarchManager.get(player).getLevel() == 1, "После сброса уровень снова 1");
         helper.assertTrue(PlayerClasses.holderOf(server(helper), PlayerClass.TINKER).isEmpty(),
                 "Класс освобождён в мире");
         helper.succeed();
@@ -137,7 +173,7 @@ public class MoonDarkGameTests {
 
         PlayerClasses.migrateLegacy(veteran, server(helper));
         helper.assertTrue(PlayerClasses.isMonarch(veteran), "Прокачанный игрок из старого сохранения — Монарх");
-        helper.assertTrue(MonarchManager.get(veteran).getLevel() > 0, "Миграция не сбрасывает прогресс");
+        helper.assertTrue(MonarchManager.get(veteran).getTotalXp() > 0, "Миграция не сбрасывает прогресс");
 
         Player newcomer = helper.makeMockPlayer(GameType.SURVIVAL);
         PlayerClasses.migrateLegacy(newcomer, server(helper));

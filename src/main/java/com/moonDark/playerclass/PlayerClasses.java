@@ -6,6 +6,7 @@ import com.moonDark.attachment.ModAttachments;
 import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.network.SyncPlayerClassPacket;
 import com.moonDark.player.MonarchManager;
+import com.moonDark.player.MonarchLeveling;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
@@ -178,7 +179,7 @@ public final class PlayerClasses {
 
         MonarchStats stats = MonarchManager.get(player);
         ShadowArmy army = ArmyManager.getArmy(player);
-        boolean wasMonarch = stats.getTotalXp() > 0 || stats.getLevel() > 0
+        boolean wasMonarch = stats.getTotalXp() > 0 || stats.getLevel() > MonarchLeveling.MIN_LEVEL
                 || army.getCollectionSize() > 0
                 || player.getData(ModAttachments.DREAM_DATA).isDreamCompleted();
         if (!wasMonarch) return;

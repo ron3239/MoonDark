@@ -75,7 +75,7 @@ public final class MoonDarkCommand {
                                 .then(Commands.literal("set")
                                         .requires(src -> src.hasPermission(2))
                                         .then(Commands.argument("player", EntityArgument.player())
-                                                .then(Commands.argument("level", IntegerArgumentType.integer(0, 100))
+                                                .then(Commands.argument("level", IntegerArgumentType.integer(1, 100))
                                                         .executes(MoonDarkCommand::setLevel)))))
                         .then(Commands.literal("dream")
                                 .then(Commands.literal("get")

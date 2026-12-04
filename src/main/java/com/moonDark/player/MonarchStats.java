@@ -11,45 +11,34 @@ import net.minecraft.world.entity.player.Player;
  */
 public class MonarchStats {
 
-    private int level = 0;
+    /** Версия кривой опыта в сохранении: 2 — уровни с 1 и опыт внутри уровня. */
+    private static final int CURVE_VERSION = 2;
+
+    private int level = MonarchLeveling.MIN_LEVEL;
+    /** Опыт, набранный на текущем уровне. */
     private int xp = 0;
     private int totalXp = 0;
     private boolean dirty = false;
-
-    private static final int MAX_LEVEL = 100;
-
-    // XP требования для уровней (кубическая кривая)
-    private static final int[] XP_REQUIREMENTS = new int[MAX_LEVEL + 1];
-
-    static {
-        XP_REQUIREMENTS[0] = 0;
-        for (int i = 1; i <= MAX_LEVEL; i++) {
-            XP_REQUIREMENTS[i] = (int) (100 * Math.pow(i, 2.2));
-        }
-    }
 
     // ============================================================
     //  ГЕТТЕРЫ
     // ============================================================
 
     public int getLevel() {return level;}
-
+    /** Опыт на текущем уровне. */
     public int getXp() {return xp;}
-
     public int getTotalXp() {return totalXp;}
+    public int getMaxLevel() {return MonarchLeveling.MAX_LEVEL;}
 
-    public int getMaxLevel() {return MAX_LEVEL;}
-
+    /** Сколько опыта осталось до следующего уровня, или -1 на максимуме. */
     public int getXpForNextLevel() {
-        if (level >= MAX_LEVEL) return -1;
-        return XP_REQUIREMENTS[level + 1] - xp;
+        if (level >= MonarchLeveling.MAX_LEVEL) return -1;
+        return MonarchLeveling.xpToNext(level) - xp;
     }
 
     public float getProgress() {
-        if (level >= MAX_LEVEL) return 1.0f;
-        int currentReq = XP_REQUIREMENTS[level];
-        int nextReq = XP_REQUIREMENTS[level + 1];
-        return (float) (xp - currentReq) / (nextReq - currentReq);
+        if (level >= MonarchLeveling.MAX_LEVEL) return 1.0f;
+        return (float) xp / Math.max(1, MonarchLeveling.xpToNext(level));
     }
 
     public boolean isDirty() { return dirty; }
@@ -67,12 +56,14 @@ public class MonarchStats {
         return level * 0.02;  // 2% за уровень, макс +200%
     }
 
+    /** Лимит коллекции (вопрос В27): 5 + уровень/4, 30 на 100 уровне. */
     public int getArmyLimit() {
-        return 3 + (level / 10);  // +1 каждые 10 уровней, макс 13
+        return 5 + level / 4;
     }
 
-    public double getDoubleXpChance() {
-        return level * 0.002;  // 0.2% за уровень, макс 20%
+    /** Шанс взлома на текущем уровне, 0…1. */
+    public double getHackChance() {
+        return MonarchLeveling.hackChance(level);
     }
 
     // ============================================================
@@ -82,61 +73,34 @@ public class MonarchStats {
     /**
      * Добавить опыт.
      *
-     * @param amount количество опыта
-     * @return true если уровень повысился
+     * @return true, если уровень повысился
      */
     public boolean addXp(int amount) {
-        // Шанс двойного опыта
-        if (Math.random() < getDoubleXpChance()) {
-            amount *= 2;
-        }
-
-        this.xp += amount;
+        if (amount <= 0) return false;
         this.totalXp += amount;
-        dirty = true;
-
-        int newLevel = getLevelFromXp(xp);
+        this.dirty = true;
+        if (level >= MonarchLeveling.MAX_LEVEL) return false;
+        this.xp += amount;
         boolean leveledUp = false;
-
-        while (newLevel > level) {
+        while (level < MonarchLeveling.MAX_LEVEL && xp >= MonarchLeveling.xpToNext(level)) {
+            xp -= MonarchLeveling.xpToNext(level);
             level++;
             leveledUp = true;
         }
-
+        if (level >= MonarchLeveling.MAX_LEVEL) xp = 0;
         return leveledUp;
     }
 
-    /**
-     * Получить уровень по XP.
-     *
-     * @param xp количество опыта
-     * @return уровень
-     */
-    private int getLevelFromXp(int xp) {
-        for (int i = MAX_LEVEL; i >= 0; i--) {
-            if (xp >= XP_REQUIREMENTS[i]) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Установить уровень (для команд).
-     *
-     * @param level уровень
-     */
+    /** Установить уровень (для команд): опыт внутри уровня обнуляется. */
     public void setLevel(int level) {
-        this.level = Math.min(level, MAX_LEVEL);
-        this.xp = XP_REQUIREMENTS[this.level];
+        this.level = Math.max(MonarchLeveling.MIN_LEVEL, Math.min(level, MonarchLeveling.MAX_LEVEL));
+        this.xp = 0;
         this.dirty = true;
     }
 
-    /**
-     * Сбросить прогресс.
-     */
+    /** Сбросить прогресс. */
     public void reset() {
-        this.level = 0;
+        this.level = MonarchLeveling.MIN_LEVEL;
         this.xp = 0;
         this.totalXp = 0;
         this.dirty = true;
@@ -168,12 +132,21 @@ public class MonarchStats {
         tag.putInt("MonarchLevel", level);
         tag.putInt("MonarchXp", xp);
         tag.putInt("MonarchTotalXp", totalXp);
+        tag.putInt("CurveVersion", CURVE_VERSION);
     }
 
     public void load(CompoundTag tag) {
-        this.level = tag.getInt("MonarchLevel");
-        this.xp = tag.getInt("MonarchXp");
         this.totalXp = tag.getInt("MonarchTotalXp");
+        if (tag.getInt("CurveVersion") >= CURVE_VERSION) {
+            this.level = Math.max(MonarchLeveling.MIN_LEVEL, tag.getInt("MonarchLevel"));
+            this.xp = tag.getInt("MonarchXp");
+        } else {
+            // Старое сохранение: уровни с 0 и накопительный опыт. Уровень сохраняется,
+            // прогресс внутри уровня обнуляется (новая кривая другая)
+            this.level = Math.max(MonarchLeveling.MIN_LEVEL, Math.min(tag.getInt("MonarchLevel"), MonarchLeveling.MAX_LEVEL));
+            this.xp = 0;
+            this.dirty = true;
+        }
     }
 
     @Override

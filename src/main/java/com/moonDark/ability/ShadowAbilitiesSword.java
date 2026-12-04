@@ -3,6 +3,7 @@ package com.moonDark.ability;
 import com.moonDark.effects.AbillitiesEffects;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.ShadowEntityFactory;
+import com.moonDark.player.MonarchLeveling;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.stats.ArmyManager;
@@ -27,18 +28,11 @@ public class ShadowAbilitiesSword {
 
 
     public static void onKill(Player player, LivingEntity target) {
+        // Шанс по уровню Монарха (геймкарта: 0,2% → 97%), без счётчика неудач.
+        // Боссы и чёрный список moon_dark:hack_blacklist не взламываются
+        if (!MonarchLeveling.canBeHacked(target)) return;
         MonarchStats stats = MonarchManager.get(player);
-        int level = stats.getLevel();
-        int kills = ShadowStats.getShadowKills(player);
-
-        int baseChance = 10;
-        int monarchBonus = level;  // 1% за уровень
-        int killBonus = kills / 50;
-
-        int chance = baseChance + monarchBonus + killBonus;
-        chance = Math.min(chance, 95);
-
-        if (player.getRandom().nextInt(100) < chance) {
+        if (player.getRandom().nextDouble() < stats.getHackChance()) {
             transformToShadow(target, player);
         }
     }
