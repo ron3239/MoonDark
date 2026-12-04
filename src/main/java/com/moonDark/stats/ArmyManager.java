@@ -14,12 +14,15 @@ import java.util.List;
 public class ArmyManager {
 
     public static ShadowArmy getArmy(Player player) {
-        return player.getData(ModAttachments.SHADOW_ARMY);
+        ShadowArmy army = player.getData(ModAttachments.SHADOW_ARMY);
+        army.setLevelCollectionLimit(com.moonDark.player.MonarchManager.get(player).getArmyLimit());
+        return army;
     }
 
     public static ShadowArmy getClientArmy(Player player) {
         ShadowArmy army = new ShadowArmy();
         army.load(player.getPersistentData().getCompound("ShadowArmy"));
+        army.setLevelCollectionLimit(com.moonDark.player.MonarchManager.getClientStats(player).getArmyLimit());
         return army;
     }
 

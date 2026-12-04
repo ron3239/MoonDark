@@ -72,6 +72,17 @@ public class ShadowEntity extends Monster implements GeoEntity {
         return cache;
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        // Временный воин (не из коллекции) живёт, пока владелец рядом: исчезает, если владелец
+        // вышел из игры или ушёл в другое измерение (вопрос В29)
+        if (!level().isClientSide && recordId == null && ownerUUID != null && tickCount % 20 == 0
+                && level().getPlayerByUUID(ownerUUID) == null) {
+            discard();
+        }
+    }
+
     @Nullable
     public Player getOwner() {
         if (ownerUUID == null) return null;

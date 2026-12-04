@@ -31,6 +31,13 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_MIN;
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_MAX;
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_EXPONENT;
+    public static final ModConfigSpec.IntValue ARMY_FIELD_LIMIT;
+    public static final ModConfigSpec.IntValue UNLOCK_CASTLING_LEVEL;
+    public static final ModConfigSpec.IntValue UNLOCK_AMULET_LEVEL;
+    public static final ModConfigSpec.IntValue UNLOCK_ULTIMATES_LEVEL;
+    public static final ModConfigSpec.DoubleValue SWORD_BONUS_BASE;
+    public static final ModConfigSpec.DoubleValue SWORD_BONUS_PER_LEVEL;
+    public static final ModConfigSpec.DoubleValue SWORD_NIGHT_BONUS;
 
     // ===== Данж 40-го дня =====
     public static final ModConfigSpec.IntValue DREAM_DAY;
@@ -98,6 +105,22 @@ public final class MoonDarkConfig {
         HACK_CHANCE_MIN = b.defineInRange("chanceMin", 0.002, 0.0, 1.0);
         HACK_CHANCE_MAX = b.defineInRange("chanceMax", 0.97, 0.0, 1.0);
         HACK_CHANCE_EXPONENT = b.comment("Крутизна кривой. TODO(balance)").defineInRange("exponent", 2.0, 0.1, 10.0);
+        b.pop();
+        b.comment("Армия").push("army");
+        ARMY_FIELD_LIMIT = b.comment("Сколько коллекционных воинов может быть на поле; 0 — без лимита (геймкарта: «не ограничено»)")
+                .defineInRange("fieldLimit", 0, 0, 10000);
+        b.pop();
+        b.comment("Ранги: с какого уровня открываются возможности (геймкарта: рокировка ~5, амулет ~15, ульты от 20)")
+                .push("unlocks");
+        UNLOCK_CASTLING_LEVEL = b.defineInRange("castling", 5, 1, 100);
+        UNLOCK_AMULET_LEVEL = b.defineInRange("amulet", 15, 1, 100);
+        UNLOCK_ULTIMATES_LEVEL = b.defineInRange("ultimates", 20, 1, 100);
+        b.pop();
+        b.comment("Меч «Чёрная Луна»: доп. урон Монарха = bonusBase + bonusPerLevel × уровень").push("sword");
+        SWORD_BONUS_BASE = b.defineInRange("bonusBase", 3.0, 0.0, 1000.0);
+        SWORD_BONUS_PER_LEVEL = b.comment("TODO(balance)").defineInRange("bonusPerLevel", 2.5, 0.0, 100.0);
+        SWORD_NIGHT_BONUS = b.comment("Доп. урон магией ночью (вопрос В35), 0 — выключить. TODO(balance)")
+                .defineInRange("nightBonus", 15.0, 0.0, 1000.0);
         b.pop();
         b.pop();
 

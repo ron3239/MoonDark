@@ -48,14 +48,13 @@ public class ShadowArmy {
     private List<ShadowEntity> temporaryWarriors = new ArrayList<>();
 
     /**
-     * Максимальный размер коллекции
+     * Лимит коллекции от уровня Монарха (В27: 5 + уровень/4); выставляет {@link ArmyManager}.
+     * Не сохраняется: считается заново при каждом обращении к армии.
      */
-    private int maxCollectionSize = 30;
+    private int levelCollectionLimit = 5;
 
-    /**
-     * Максимум элитных воинов на поле
-     */
-    private int maxEliteOnField = 30;
+    /** Дополнительные слоты коллекции (награды, команды); сохраняются. */
+    private int bonusCollectionSlots = 0;
 
 
     /**
@@ -89,7 +88,7 @@ public class ShadowArmy {
      * Сохраняет моба в коллекцию.
      */
     public boolean saveToCollection(LivingEntity original) {
-        if (collection.size() >= maxCollectionSize) {
+        if (isCollectionFull()) {
             return false;
         }
 
@@ -129,8 +128,8 @@ public class ShadowArmy {
             return false;
         }
 
-        if (collection.size() >= maxCollectionSize) {
-            player.sendSystemMessage(Component.literal("§cКоллекция полна! Максимум " + maxCollectionSize + " воинов."));
+        if (isCollectionFull()) {
+            player.sendSystemMessage(Component.literal("§cКоллекция полна! Максимум " + getMaxCollectionSize() + " воинов."));
             return false;
         }
 
@@ -208,7 +207,7 @@ public class ShadowArmy {
         if (!record.isReady()) return false;
 
 
-        if (eliteWarriors.size() >= maxEliteOnField) return false;
+        if (isFieldFull()) return false;
 
 
         if (isEliteAlreadySummoned(id)) {
@@ -299,7 +298,7 @@ public class ShadowArmy {
         }
 
         // Проверка лимита
-        if (eliteWarriors.size() >= maxEliteOnField) {
+        if (isFieldFull()) {
             owner.sendSystemMessage(Component.literal("§cДостигнут лимит элитных воинов!"));
             return false;
         }
@@ -594,7 +593,26 @@ public class ShadowArmy {
     }
 
     public int getMaxCollectionSize() {
-        return maxCollectionSize;
+        return levelCollectionLimit + bonusCollectionSlots;
+    }
+
+    /** Лимит коллекции от уровня (вызывает {@link ArmyManager}). */
+    public void setLevelCollectionLimit(int limit) {
+        this.levelCollectionLimit = Math.max(0, limit);
+    }
+
+    /** Лимит воинов на поле из конфига; 0 — без лимита (геймкарта: «не ограничено»). */
+    private static int fieldLimit() {
+        try {
+            return com.moonDark.config.MoonDarkConfig.ARMY_FIELD_LIMIT.get();
+        } catch (IllegalStateException notLoaded) {
+            return 0;
+        }
+    }
+
+    public boolean isFieldFull() {
+        int limit = fieldLimit();
+        return limit > 0 && eliteWarriors.size() >= limit;
     }
 
 
@@ -603,8 +621,9 @@ public class ShadowArmy {
         return eliteWarriors.size();
     }
 
+    /** Лимит воинов на поле, или 0 — без лимита. */
     public int getMaxEliteOnField() {
-        return maxEliteOnField;
+        return fieldLimit();
     }
 
     public int getTemporaryCount() {
@@ -620,11 +639,11 @@ public class ShadowArmy {
     }
 
     public boolean isCollectionFull() {
-        return collection.size() >= maxCollectionSize;
+        return collection.size() >= getMaxCollectionSize();
     }
 
     public boolean isEliteSlotAvailable() {
-        return eliteWarriors.size() < maxEliteOnField;
+        return !isFieldFull();
     }
 
     public List<ShadowEntity> getAllActiveWarriors() {
@@ -685,8 +704,7 @@ public class ShadowArmy {
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
 
-        tag.putInt("MaxCollectionSize", maxCollectionSize);
-        tag.putInt("MaxEliteOnField", maxEliteOnField);
+        tag.putInt("BonusCollectionSlots", bonusCollectionSlots);
         tag.putInt("DeathCooldownTicks", deathCooldownTicks);
 
         ListTag collectionList = new ListTag();
@@ -700,11 +718,11 @@ public class ShadowArmy {
 
     public void load(CompoundTag tag) {
         // Если в NBT нет значения, оставляем текущее значение поля
-        if (tag.contains("MaxCollectionSize")) {
-            this.maxCollectionSize = tag.getInt("MaxCollectionSize");
-        }
-        if (tag.contains("MaxEliteOnField")) {
-            this.maxEliteOnField = tag.getInt("MaxEliteOnField");
+        if (tag.contains("BonusCollectionSlots")) {
+            this.bonusCollectionSlots = tag.getInt("BonusCollectionSlots");
+        } else if (tag.contains("MaxCollectionSize")) {
+            // Старый формат: фиксированный лимит 30; всё сверх него было добавлено бонусом
+            this.bonusCollectionSlots = Math.max(0, tag.getInt("MaxCollectionSize") - 30);
         }
         if (tag.contains("DeathCooldownTicks")) {
             this.deathCooldownTicks = tag.getInt("DeathCooldownTicks");
@@ -738,7 +756,8 @@ public class ShadowArmy {
     }
 
     public void increaseMaxCollectionSize(int additional) {
-        this.maxCollectionSize += additional;
+        this.bonusCollectionSlots += additional;
+        dirty = true;
     }
 
     public void setDeathCooldown(int seconds) {
@@ -748,7 +767,7 @@ public class ShadowArmy {
     @Override
     public String toString() {
         return String.format("ShadowArmy{collection=%d/%d, elite=%d, temporary=%d, ready=%d}",
-                getCollectionSize(), maxCollectionSize,
+                getCollectionSize(), getMaxCollectionSize(),
                 eliteWarriors.size(), temporaryWarriors.size(),
                 getReadyCount());
     }

@@ -39,6 +39,13 @@ public record ServerboundCastlingPacket(int targetId) implements CustomPacketPay
             ServerPlayer player = (ServerPlayer) context.player();
             if (player == null) return;
             if (!PlayerClasses.isMonarch(player)) return;
+            // Ранг II: рокировка открывается с уровня unlocks.castling (≈5)
+            int need = MoonDarkConfig.UNLOCK_CASTLING_LEVEL.get();
+            if (com.moonDark.player.MonarchManager.get(player).getLevel() < need) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "message.moon_dark.unlock.castling", need), true);
+                return;
+            }
 
             Level level = player.level();
             Entity entity = level.getEntity(packet.targetId());

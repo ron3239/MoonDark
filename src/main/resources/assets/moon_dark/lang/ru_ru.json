@@ -107,5 +107,6 @@
   "message.moon_dark.shadow.emerged": "Тень вышла на твой след — там, откуда ты начал. Не стой на месте.",
   "message.moon_dark.echo.sacrifice_hint": "Плита жертвы: эхо на ней не держит дверь. Встань рядом с эхо и зажми Shift — оно останется здесь навсегда и откроет путь.",
   "message.moon_dark.echo.plate_hint": "Рунная плита держит дверь, пока на ней стоишь ты или твоё эхо.",
-  "message.moon_dark.calculation.promotion": "Пешка дошла до края доски и стала ферзём."
+  "message.moon_dark.calculation.promotion": "Пешка дошла до края доски и стала ферзём.",
+  "message.moon_dark.unlock.castling": "Рокировка откроется на %s уровне Монарха"
 }

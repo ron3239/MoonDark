@@ -2,10 +2,10 @@ package com.moonDark.item.MoonDark;
 
 import com.moonDark.ability.ShadowAbilitiesSword;
 import com.moonDark.client.ClientHooks;
+import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.item.ModTiers;
 import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.stats.ShadowStats;
-import com.moonDark.utils.XPCalculator;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -31,8 +31,26 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
 
     private final AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
 
-    // Базовый урон меча (без бонусов)
-    private static final int BASE_DAMAGE = 3;
+    /** Урон из атрибутов меча, как его показывает ванилла: 1 (игрок) + 18 (меч). */
+    private static final float ATTRIBUTE_DAMAGE = 19.0F;
+
+    /** Доп. урон Монарха на уровне: bonusBase + bonusPerLevel × уровень (конфиг sword). */
+    public static float monarchBonus(int level) {
+        return (float) (cfg(MoonDarkConfig.SWORD_BONUS_BASE) + cfg(MoonDarkConfig.SWORD_BONUS_PER_LEVEL) * level);
+    }
+
+    /** Доп. урон ночью (конфиг sword.nightBonus, вопрос В35). */
+    public static float nightBonus() {
+        return cfg(MoonDarkConfig.SWORD_NIGHT_BONUS).floatValue();
+    }
+
+    private static <T> T cfg(net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<T> value) {
+        try {
+            return value.get();
+        } catch (IllegalStateException notLoaded) {
+            return value.getDefault();
+        }
+    }
 
     public MoonDarkSword() {
         super(
@@ -62,18 +80,13 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         if (!attacker.level().isClientSide && attacker instanceof Player player && PlayerClasses.isMonarch(player)) {
             Level level = attacker.level();
 
-            // Получаем бонус от уровня Монарха
-            float monarchBonus = XPCalculator.getBonusSword(player);
-
-            // Увеличиваем урон
-            float totalDamage = BASE_DAMAGE + monarchBonus;
-
-            // Наносим дополнительный урон
-            target.hurt(target.damageSources().playerAttack(player), totalDamage);
+            // Доп. урон Монарха по уровню (та же формула, что в подсказке)
+            int monarchLevel = com.moonDark.player.MonarchManager.get(player).getLevel();
+            target.hurt(target.damageSources().playerAttack(player), monarchBonus(monarchLevel));
 
             // Ночной бонус
-            if (level.isNight()) {
-                target.hurt(target.damageSources().magic(), 15F);
+            if (level.isNight() && nightBonus() > 0) {
+                target.hurt(target.damageSources().magic(), nightBonus());
             }
 
             if (target.getHealth() <= 0) {
@@ -126,9 +139,9 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
 
         // Подсказка строится только на клиенте: уровень берётся из синхронизированных данных
         int monarchLevel = FMLEnvironment.dist.isClient() ? ClientHooks.localMonarchLevel() : 0;
-        float monarchBonus = (float) (monarchLevel * 2.5);
+        float monarchBonus = monarchLevel > 0 ? monarchBonus(monarchLevel) : 0;
 
-        float baseDamage = 16.0f;
+        float baseDamage = ATTRIBUTE_DAMAGE;
         float totalDamage = baseDamage + monarchBonus;
         // ХАРАКТЕРИСТИКИ
         tooltipComponents.add(Component.literal(" §7При атаке:"));
@@ -147,7 +160,9 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         if (monarchLevel > 0) {
             tooltipComponents.add(Component.literal("  §5● §eБонус Монарха §8[§6LVL " + monarchLevel + "§8]"));
         }
-        tooltipComponents.add(Component.literal("  §c● §e+30 урона в ночное время"));
+        if (nightBonus() > 0) {
+            tooltipComponents.add(Component.literal("  §c● §e+" + String.format("%.0f", nightBonus()) + " урона в ночное время"));
+        }
 
 
     }

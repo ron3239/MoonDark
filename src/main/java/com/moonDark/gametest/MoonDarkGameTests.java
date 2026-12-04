@@ -465,4 +465,25 @@ public class MoonDarkGameTests {
         }
         helper.succeed();
     }
+
+    @GameTest(template = PLATFORM)
+    public static void armyLimitsFollowLevel(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        MonarchManager.setLevel(player, 1);
+        helper.assertTrue(com.moonDark.stats.ArmyManager.getArmy(player).getMaxCollectionSize() == 5, "Уровень 1 — 5 мест");
+        MonarchManager.setLevel(player, 100);
+        helper.assertTrue(com.moonDark.stats.ArmyManager.getArmy(player).getMaxCollectionSize() == 30, "Уровень 100 — 30 мест");
+        helper.assertTrue(com.moonDark.stats.ArmyManager.getArmy(player).getMaxEliteOnField() == 0, "На поле без лимита");
+
+        net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+        old.putInt("MaxCollectionSize", 40);
+        com.moonDark.stats.ShadowArmy army = new com.moonDark.stats.ShadowArmy(old);
+        army.setLevelCollectionLimit(5);
+        helper.assertTrue(army.getMaxCollectionSize() == 15, "Старые доп. слоты (40 − 30) сохраняются бонусом");
+
+        float b1 = com.moonDark.item.MoonDark.MoonDarkSword.monarchBonus(1);
+        float b10 = com.moonDark.item.MoonDark.MoonDarkSword.monarchBonus(10);
+        helper.assertTrue(Math.abs(b1 - 5.5F) < 1e-4 && Math.abs(b10 - 28F) < 1e-4, "Бонус меча 3 + 2,5×уровень: " + b1 + ", " + b10);
+        helper.succeed();
+    }
 }
