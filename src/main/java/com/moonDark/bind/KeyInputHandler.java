@@ -24,6 +24,13 @@ public class KeyInputHandler {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
 
+        // V - радиальное меню приказов, пока клавиша удерживается
+        if (KeyBindings.ARMY_MENU.isDown() && Minecraft.getInstance().screen == null
+                && com.moonDark.playerclass.PlayerClasses.getClient(player) == com.moonDark.playerclass.PlayerClass.MONARCH) {
+            Minecraft.getInstance().setScreen(new com.moonDark.client.gui.ArmyRadialScreen());
+            return;
+        }
+
         // B - созвать всех воинов
         if (KeyBindings.SUMMON_ALL.isDown() && !summonPressed) {
             summonPressed = true;

@@ -115,5 +115,14 @@
   "shadow_role.moon_dark.healer": "Целитель",
   "shadow_role.moon_dark.craftsman": "Ремесленник",
   "message.moon_dark.amulet.triggered": "Оковы смирения приняли удар: армия заплатила за тебя",
-  "message.moon_dark.amulet.too_weak": "Оковы молчат: здоровья слишком мало, чтобы заплатить"
+  "message.moon_dark.amulet.too_weak": "Оковы молчат: здоровья слишком мало, чтобы заплатить",
+  "army_order.moon_dark.follow": "Следовать",
+  "army_order.moon_dark.hold": "Держать позицию",
+  "army_order.moon_dark.attack": "Атаковать цель",
+  "army_order.moon_dark.gather": "Собраться",
+  "message.moon_dark.army.order": "Приказ «%s»: %s воинов",
+  "message.moon_dark.army.no_target": "Нет цели под прицелом",
+  "gui.moon_dark.radial.all": "Все классы",
+  "gui.moon_dark.radial.filter": "Колесо мыши — класс воинов",
+  "key.moon_dark.army_menu": "Меню приказов армии (удерживать)"
 }

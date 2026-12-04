@@ -115,5 +115,14 @@
   "shadow_role.moon_dark.healer": "Healer",
   "shadow_role.moon_dark.craftsman": "Craftsman",
   "message.moon_dark.amulet.triggered": "The Shackles of Humility took the blow: your army paid for you",
-  "message.moon_dark.amulet.too_weak": "The Shackles are silent: too little health to pay"
+  "message.moon_dark.amulet.too_weak": "The Shackles are silent: too little health to pay",
+  "army_order.moon_dark.follow": "Follow",
+  "army_order.moon_dark.hold": "Hold position",
+  "army_order.moon_dark.attack": "Attack target",
+  "army_order.moon_dark.gather": "Gather",
+  "message.moon_dark.army.order": "Order \"%s\": %s warriors",
+  "message.moon_dark.army.no_target": "No target under the crosshair",
+  "gui.moon_dark.radial.all": "All classes",
+  "gui.moon_dark.radial.filter": "Mouse wheel — warrior class",
+  "key.moon_dark.army_menu": "Army orders menu (hold)"
 }

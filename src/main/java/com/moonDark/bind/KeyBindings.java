@@ -53,8 +53,16 @@ public class KeyBindings {
             "key.categories.moon_dark"
     );
 
+    // V (удерживать) - радиальное меню приказов армии (вопрос В34)
+    public static final KeyMapping ARMY_MENU = new KeyMapping(
+            "key.moon_dark.army_menu",
+            InputConstants.KEY_V,
+            "key.categories.moon_dark"
+    );
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(ARMY_MENU);
         event.register(SUMMON_ALL);
         event.register(CAPTURE);
         event.register(SUMMON_ELITE_ALL);

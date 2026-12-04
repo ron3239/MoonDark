@@ -36,6 +36,12 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     protected UUID ownerUUID;
     protected String recordId;
+    /** Текущий приказ армии и точка удержания (не сохраняются: после загрузки — следовать). */
+    protected com.moonDark.army.ArmyOrder order = com.moonDark.army.ArmyOrder.FOLLOW;
+    @Nullable
+    protected net.minecraft.core.BlockPos holdPos;
+    private boolean armyGoalAdded;
+
     /** Класс воина: определяется исходным мобом при взломе. */
     protected ShadowRole role = ShadowRole.SWORDSMAN;
     protected AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
@@ -77,6 +83,16 @@ public class ShadowEntity extends Monster implements GeoEntity {
     @Override
     public void tick() {
         super.tick();
+        // Подклассы регистрируют цели сами; цель приказа армии общая для всех — добавляем здесь
+        if (!level().isClientSide && !armyGoalAdded) {
+            armyGoalAdded = true;
+            this.goalSelector.addGoal(1, new com.moonDark.army.ArmyOrderGoal(this));
+        }
+        // Цель приказа «атаковать» побеждена — снова следовать
+        if (!level().isClientSide && order == com.moonDark.army.ArmyOrder.ATTACK
+                && (getTarget() == null || !getTarget().isAlive())) {
+            setOrder(com.moonDark.army.ArmyOrder.FOLLOW);
+        }
         // Временный воин (не из коллекции) живёт, пока владелец рядом: исчезает, если владелец
         // вышел из игры или ушёл в другое измерение (вопрос В29)
         if (!level().isClientSide && recordId == null && ownerUUID != null && tickCount % 20 == 0
@@ -97,6 +113,29 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     public UUID getOwnerUUID() {
         return ownerUUID;
+    }
+
+    public com.moonDark.army.ArmyOrder getOrder() {
+        return order;
+    }
+
+    /** Отдать приказ; удержание запоминает текущую точку. */
+    public void setOrder(com.moonDark.army.ArmyOrder order) {
+        this.order = order;
+        this.holdPos = order == com.moonDark.army.ArmyOrder.HOLD ? blockPosition() : null;
+        if (order == com.moonDark.army.ArmyOrder.HOLD || order == com.moonDark.army.ArmyOrder.GATHER) {
+            getNavigation().stop();
+        }
+        if (order == com.moonDark.army.ArmyOrder.GATHER) setTarget(null);
+    }
+
+    @Nullable
+    public net.minecraft.core.BlockPos getHoldPos() {
+        return holdPos;
+    }
+
+    public void setHoldPos(@Nullable net.minecraft.core.BlockPos pos) {
+        this.holdPos = pos;
     }
 
     public ShadowRole getRole() {

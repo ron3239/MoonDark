@@ -22,6 +22,12 @@ public class ModMessages {
                 ServerboundCastlingPacket.STREAM_CODEC,
                 ServerboundCastlingPacket::handle
         );
+        // Приказ армии из радиального меню
+        registrar.playToServer(
+                ServerboundArmyOrderPacket.TYPE,
+                ServerboundArmyOrderPacket.CODEC,
+                ServerboundArmyOrderPacket::handle
+        );
         // Пакет для подсветки
         registrar.playToServer(
                 ServerboundGlowPacket.TYPE,
