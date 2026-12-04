@@ -133,9 +133,6 @@ public record SyncArmyStatusPacket(
                     MoonDark.LOGGER.debug("  " + entry.getKey() + " -> working: " + entry.getValue());
                 }
             }
-
-            // ===== ОБНОВЛЯЕМ GUI =====
-            ClientHooks.refreshMineScreen();
         });
     }
 

@@ -1,8 +1,6 @@
 package com.moonDark.event;
 
 import com.moonDark.MoonDark;
-import com.moonDark.block.MineController.MineControllerRenderer;
-import com.moonDark.block.ModBlockEntities;
 import com.moonDark.entity.ModEntities;
 import com.moonDark.entity.figure.ArenaKnightRenderer;
 import com.moonDark.entity.figure.ArenaPawnRenderer;
@@ -38,8 +36,5 @@ public class ClientEvents {
         event.registerEntityRenderer(ModEntities.TRIAL_ECHO.get(), TrialPhantomRenderer::echo);
 
 
-
-        // Блоки
-        event.registerBlockEntityRenderer(ModBlockEntities.MINE_CONTROLLER.get(), MineControllerRenderer::new);
     }
 }

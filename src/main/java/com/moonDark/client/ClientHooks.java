@@ -1,11 +1,9 @@
 package com.moonDark.client;
 
 import com.moonDark.client.gui.CollectionScreen;
-import com.moonDark.client.gui.MineScreen;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
@@ -24,17 +22,6 @@ public final class ClientHooks {
 
     public static void openCollectionScreen() {
         Minecraft.getInstance().setScreen(new CollectionScreen());
-    }
-
-    public static void openMineScreen(BlockPos pos) {
-        Minecraft.getInstance().setScreen(new MineScreen(pos));
-    }
-
-    /** Помечает открытый экран шахты для перерисовки после синхронизации армии. */
-    public static void refreshMineScreen() {
-        if (Minecraft.getInstance().screen instanceof MineScreen screen) {
-            screen.needsRefresh = true;
-        }
     }
 
     public static void onSwordUseStart() {
