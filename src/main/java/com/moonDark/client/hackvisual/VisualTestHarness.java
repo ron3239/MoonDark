@@ -229,6 +229,18 @@ public final class VisualTestHarness {
             once(5, (m, s) -> s.execute(() -> discardTagged(s.overworld())));
         }
 
+        // F3+T: перезагрузка ресурсов пересоздаёт теневые текстуры
+        Case reloadCase = CASES.get(0);
+        EntityType<?> reloadType = EntityType.byString(reloadCase.entityId()).orElseThrow();
+        once(10, (m, s) -> m.reloadResourcePacks());
+        step(20, (m, s) -> m.getOverlay() == null);
+        once(10, (m, s) -> commands(s, String.format(Locale.ROOT, "tp @a 0.5 %.2f %.2f 180 0",
+                FLOOR_Y + reloadCase.height() * 0.5 - 1.62, 0.5 + Math.max(3.5, 2.9 * reloadCase.height()))));
+        once(5, (m, s) -> s.execute(() -> spawnCase(s.overworld(), reloadCase, reloadType)));
+        once(5, (m, s) -> s.execute(() -> markAll(s.overworld(), "mdvt", true)));
+        step(40, (m, s) -> shot(m, reloadCase.name() + "_after_reload"));
+        once(5, (m, s) -> s.execute(() -> discardTagged(s.overworld())));
+
         // Производительность: 400 зомби без метки и с меткой
         once(10, (m, s) -> commands(s, "tp @a 0.5 -48 48 180 15"));
         once(5, (m, s) -> s.execute(() -> spawnCrowd(s.overworld())));

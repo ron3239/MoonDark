@@ -46,6 +46,12 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
     private record Entry(@Nullable ResourceLocation shadow, @Nullable ResourceLocation mask,
                          @Nullable int[] glowCoverage, int maskW, int maskH) {
         static final Entry FAILED = new Entry(null, null, null, 0, 0);
+        /** Текстура готовится в фоне: пока рисуется затемнённый оригинал. */
+        static final Entry PENDING = new Entry(null, null, null, -1, -1);
+
+        boolean pending() {
+            return maskW < 0;
+        }
 
         boolean ok() {
             return shadow != null;
@@ -93,7 +99,7 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
 
     @Override
     public MultiBufferSource wrap(Entity entity, MultiBufferSource buffers) {
-        return new Pass(buffers);
+        return new Pass(buffers, entity);
     }
 
     @Override
@@ -104,32 +110,65 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
         }
         registered.clear();
         cache.clear();
+        faces.clear();
+        generation++; // результаты фоновых задач до перезагрузки отбрасываются
     }
 
     // ==================== ТЕКСТУРЫ ====================
 
-    private Entry entry(ResourceLocation texture, boolean emissive) {
-        Entry e = cache.get(texture);
-        if (e == null) {
-            e = build(texture, emissive);
-            cache.put(texture, e);
-        }
-        return e;
-    }
+    /** Поколение кэша: растёт при перезагрузке ресурсов (F3+T). */
+    private int generation;
 
-    private Entry build(ResourceLocation texture, boolean emissive) {
+    /**
+     * Готовая теневая текстура или {@link Entry#PENDING}. Текстура из ресурсов обрабатывается
+     * в фоне (без рывка в кадре первого появления), каждая — один раз; особые динамические
+     * текстуры — сразу, на потоке рендера.
+     */
+    private Entry entry(ResourceLocation texture, boolean emissive, @Nullable float[] face, boolean armor) {
+        Entry e = cache.get(texture);
+        if (e != null) return e;
         if (RenderTypeInfo.isAtlas(texture)) {
             failedTextures.add(texture + " (атлас)");
             failed++;
+            cache.put(texture, Entry.FAILED);
             return Entry.FAILED;
         }
-        ShadowTextureFactory.Result result;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getResourceManager().getResource(texture).isEmpty()) {
+            e = register(texture, safeCreate(texture, emissive, face, armor));
+            cache.put(texture, e);
+            return e;
+        }
+        cache.put(texture, Entry.PENDING);
+        int gen = generation;
+        java.util.concurrent.CompletableFuture
+                .supplyAsync(() -> safeCreate(texture, emissive, face, armor), net.minecraft.Util.backgroundExecutor())
+                .thenAcceptAsync(result -> {
+                    if (gen != generation) {
+                        if (result != null) {
+                            result.shadow().close();
+                            if (result.mask() != null) result.mask().close();
+                        }
+                        return;
+                    }
+                    cache.put(texture, register(texture, result));
+                }, mc);
+        return Entry.PENDING;
+    }
+
+    @Nullable
+    private static ShadowTextureFactory.Result safeCreate(ResourceLocation texture, boolean emissive,
+                                                          @Nullable float[] face, boolean armor) {
         try {
-            result = ShadowTextureFactory.create(texture, emissive);
+            return ShadowTextureFactory.create(texture, emissive, face, armor);
         } catch (RuntimeException ex) {
             MoonDark.LOGGER.warn("Тень: ошибка обработки {}", texture, ex);
-            result = null;
+            return null;
         }
+    }
+
+    /** Загрузить результат на видеокарту (поток рендера). */
+    private Entry register(ResourceLocation texture, @Nullable ShadowTextureFactory.Result result) {
         if (result == null) {
             failedTextures.add(texture.toString());
             failed++;
@@ -195,15 +234,70 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
 
     // ==================== ПРОХОД ====================
 
+    // ==================== ЛИЦО МОДЕЛИ ====================
+
+    /** Участок лица на основной текстуре сущности (по типу), или пустой массив — головы нет. */
+    private final Map<net.minecraft.world.entity.EntityType<?>, float[]> faces = new HashMap<>();
+
+    /**
+     * Передняя грань головы модели: в ней ищутся глаза. Берётся у ванильных моделей с головой
+     * ({@code HeadedModel}) и у иерархических с частью {@code head}; у остальных (GeckoLib) — нет.
+     */
+    @Nullable
+    private float[] face(Entity entity) {
+        float[] f = faces.computeIfAbsent(entity.getType(), t -> {
+            var renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+            if (!(renderer instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> living)) return new float[0];
+            var model = living.getModel();
+            net.minecraft.client.model.geom.ModelPart head = null;
+            if (model instanceof net.minecraft.client.model.HeadedModel headed) {
+                head = headed.getHead();
+            } else if (model instanceof net.minecraft.client.model.HierarchicalModel<?> hierarchical
+                    && hierarchical.root().hasChild("head")) {
+                head = hierarchical.root().getChild("head");
+            }
+            if (head == null || head.cubes.isEmpty()) return new float[0];
+            for (net.minecraft.client.model.geom.ModelPart.Polygon polygon : head.cubes.get(0).polygons) {
+                if (polygon.normal.z() > 0.9F || polygon.normal.z() < -0.9F) {
+                    if (polygon.normal.z() > -0.9F) continue; // передняя грань смотрит на север (−Z)
+                    float u0 = 1, v0 = 1, u1 = 0, v1 = 0;
+                    for (net.minecraft.client.model.geom.ModelPart.Vertex v : polygon.vertices) {
+                        u0 = Math.min(u0, v.u);
+                        v0 = Math.min(v0, v.v);
+                        u1 = Math.max(u1, v.u);
+                        v1 = Math.max(v1, v.v);
+                    }
+                    return new float[]{u0, v0, u1, v1};
+                }
+            }
+            return new float[0];
+        });
+        return f.length == 4 ? f : null;
+    }
+
+    /** Основная ли это текстура сущности (к ней относится лицо модели). */
+    private static boolean isMainTexture(Entity entity, ResourceLocation texture) {
+        var renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
+        try {
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            ResourceLocation main = ((net.minecraft.client.renderer.entity.EntityRenderer) renderer).getTextureLocation(entity);
+            return texture.equals(main);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private final class Pass implements ShadowPass {
         private final MultiBufferSource buffers;
+        private final Entity entity;
         /** Слой свечения (маска, сдвиг брони) → вершины, на которые его наложить. */
         private final Map<RenderType, VertexRecorder> glow = new LinkedHashMap<>(4);
         /** Запасной слой для необработанной текстуры → вершины. */
         private final Map<RenderType, VertexRecorder> fallback = new LinkedHashMap<>(2);
 
-        Pass(MultiBufferSource buffers) {
+        Pass(MultiBufferSource buffers, Entity entity) {
             this.buffers = buffers;
+            this.entity = entity;
         }
 
         @Override
@@ -225,7 +319,12 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
                 atlasTinted.add(texture.get().toString());
                 return TeeConsumer.tinted(buffers, type, TextureShadowVisual::tintItem);
             }
-            Entry e = entry(texture.get(), RenderTypeInfo.isEmissive(type));
+            boolean armor = RenderTypeInfo.name(type).startsWith("armor_");
+            float[] face = !armor && isMainTexture(entity, texture.get()) ? face(entity) : null;
+            Entry e = entry(texture.get(), RenderTypeInfo.isEmissive(type), face, armor);
+            if (e.pending()) {
+                return TeeConsumer.tinted(buffers, type, TextureShadowVisual::tintItem);
+            }
             if (!e.ok()) {
                 VertexRecorder rec = fallback.computeIfAbsent(
                         ShadowRenderTypes.veil(texture.get(), RenderTypeInfo.isLayered(type)), k -> VertexRecorder.obtain());

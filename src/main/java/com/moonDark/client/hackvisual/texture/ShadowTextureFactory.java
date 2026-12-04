@@ -32,11 +32,11 @@ public final class ShadowTextureFactory {
 
     /** Палитра от тёмного к светлому: почти чёрный → глубокий фиолетовый → сиреневый. */
     private static final int[][] PALETTE = {
-            {5, 3, 10},
-            {20, 9, 36},
-            {46, 18, 80},
-            {74, 32, 122},
-            {124, 74, 192}
+            {2, 1, 4},
+            {6, 3, 10},
+            {12, 6, 20},
+            {26, 11, 44},
+            {66, 30, 112}
     };
     /** Цвет свечения: глаза и трещины. */
     private static final int[] GLOW_EYES = {200, 110, 255};
@@ -92,7 +92,12 @@ public final class ShadowTextureFactory {
     // ==================== ОБРАБОТКА ====================
 
     @Nullable
-    public static Result create(ResourceLocation texture, boolean emissiveSource) {
+    /**
+     * @param face  участок лица на текстуре (u0, v0, u1, v1 в долях) из головы модели или null —
+     *              без поиска глаз
+     * @param armor текстура брони: без свечения
+     */
+    public static Result create(ResourceLocation texture, boolean emissiveSource, @Nullable float[] face, boolean armor) {
         long start = System.nanoTime();
         ResourceManager manager = Minecraft.getInstance().getResourceManager();
         NativeImage manualShadow = readOverride(manager, texture, "shadow");
@@ -106,7 +111,7 @@ public final class ShadowTextureFactory {
         try {
             NativeImage shadow = emissiveSource ? recolorEmissive(src) : recolor(src);
             NativeImage mask = manualMask != null ? manualMask
-                    : emissiveSource ? null : buildMask(src, texture.toString().hashCode());
+                    : emissiveSource || armor ? null : buildMask(src, texture.toString().hashCode(), face);
             return new Result(shadow, mask, System.nanoTime() - start, manualMask != null ? "generated+mask" : "generated");
         } finally {
             src.close();
@@ -194,14 +199,17 @@ public final class ShadowTextureFactory {
                 float local = n > 0 ? sum / n : lum[i];
                 float detail = lum[i] + 0.8F * (lum[i] - local);
                 float t = clamp((detail - lo) / (hi - lo));
-                t = (float) Math.pow(t, 1.15);
+                // Чёрного значительно больше, чем фиолетового: тёмная кривая
+                t = (float) Math.pow(t, 1.7);
                 int[] c = palette(t);
                 // Тёплые и насыщенные пятна чуть сохраняют свой оттенок (важные детали: глаза, нашивки)
                 float sat = saturation(p);
-                float keep = 0.10F * sat;
-                int r = mix(c[0], p & 0xFF, keep);
-                int g = mix(c[1], (p >> 8) & 0xFF, keep * 0.5F);
-                int b = mix(c[2], (p >> 16) & 0xFF, keep);
+                // Приглушённый оттенок оригинала: мобы узнаются (зомби чуть зеленоватый, пиглин тёплый)
+                float keep = 0.07F + 0.06F * sat;
+                float bright = Math.max(0.15F, t);
+                int r = mix(c[0], (int) ((p & 0xFF) * 0.35F * bright), keep);
+                int g = mix(c[1], (int) (((p >> 8) & 0xFF) * 0.35F * bright), keep);
+                int b = mix(c[2], (int) (((p >> 16) & 0xFF) * 0.35F * bright), keep);
                 out.setPixelRGBA(x, y, abgr(alpha(p), r, g, b));
             }
         }
@@ -232,7 +240,7 @@ public final class ShadowTextureFactory {
      *     <li>трещины — тонкие ломаные линии по непрозрачным пикселям, рисунок зависит от текстуры.</li>
      * </ol>
      */
-    static NativeImage buildMask(NativeImage src, int seed) {
+    static NativeImage buildMask(NativeImage src, int seed, @Nullable float[] face) {
         int w = src.getWidth();
         int h = src.getHeight();
         NativeImage mask = new NativeImage(w, h, true);
@@ -246,75 +254,150 @@ public final class ShadowTextureFactory {
                 lum[y * w + x] = luma(p);
             }
         }
+        if (face != null) markEyes(src, mask, opaque, lum, w, h, face);
+        markCrystals(src, mask, opaque, lum, w, h);
+        markCracks(mask, opaque, w, h, seed);
+        return mask;
+    }
 
-        // 1. Глаза: контраст с медианой окна 5×5, затем отбор маленьких связных пятен
+    /**
+     * Глаза — только на лице (передняя грань головы модели), в его верхних 65%:
+     * пара симметричных маленьких пятен, резко отличающихся от лица по яркости.
+     * Так не светятся рот, пятна крипера на теле и детали одежды.
+     */
+    private static void markEyes(NativeImage src, NativeImage mask, boolean[] opaque, float[] lum, int w, int h, float[] face) {
+        int x0 = Math.max(0, (int) Math.floor(face[0] * w));
+        int y0 = Math.max(0, (int) Math.floor(face[1] * h));
+        int x1 = Math.min(w, (int) Math.ceil(face[2] * w));
+        int y1 = Math.min(h, (int) Math.ceil(face[3] * h));
+        if (x1 - x0 < 2 || y1 - y0 < 2) return;
+        int yEyes = y0 + Math.max(1, (int) ((y1 - y0) * 0.65F));
+
+        List<Float> faceLum = new ArrayList<>();
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (opaque[y * w + x]) faceLum.add(lum[y * w + x]);
+        if (faceLum.size() < 8) return;
+        Collections.sort(faceLum);
+        float median = faceLum.get(faceLum.size() / 2);
+
         boolean[] distinct = new boolean[w * h];
-        float[] window = new float[25];
+        for (int y = y0; y < yEyes; y++) {
+            for (int x = x0; x < x1; x++) {
+                int i = y * w + x;
+                distinct[i] = opaque[i] && Math.abs(lum[i] - median) > 0.22F;
+            }
+        }
+        // Связные пятна
+        List<List<Integer>> blobs = new ArrayList<>();
+        boolean[] seen = new boolean[w * h];
+        int maxBlob = Math.max(3, (x1 - x0) * (y1 - y0) / 12);
+        for (int y = y0; y < yEyes; y++) {
+            for (int x = x0; x < x1; x++) {
+                int start = y * w + x;
+                if (!distinct[start] || seen[start]) continue;
+                List<Integer> blob = new ArrayList<>();
+                ArrayDeque<Integer> queue = new ArrayDeque<>();
+                queue.add(start);
+                seen[start] = true;
+                while (!queue.isEmpty()) {
+                    int i = queue.poll();
+                    blob.add(i);
+                    int bx = i % w, by = i / w;
+                    int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                    for (int[] d : dirs) {
+                        int nx = bx + d[0], ny = by + d[1];
+                        if (nx < x0 || ny < y0 || nx >= x1 || ny >= yEyes) continue;
+                        int j = ny * w + nx;
+                        if (distinct[j] && !seen[j]) {
+                            seen[j] = true;
+                            queue.add(j);
+                        }
+                    }
+                }
+                if (blob.size() <= maxBlob) blobs.add(blob);
+            }
+        }
+        // Самая симметричная пара относительно центра лица на одной высоте
+        float cx = (x0 + x1) / 2F;
+        List<Integer> best1 = null, best2 = null;
+        float bestScore = Float.MAX_VALUE;
+        for (int a = 0; a < blobs.size(); a++) {
+            for (int b = a + 1; b < blobs.size(); b++) {
+                float[] ca = centre(blobs.get(a), w);
+                float[] cb = centre(blobs.get(b), w);
+                if ((ca[0] - cx) * (cb[0] - cx) >= 0) continue; // по разные стороны от центра
+                float score = Math.abs((ca[0] - cx) + (cb[0] - cx)) + Math.abs(ca[1] - cb[1]) * 2;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best1 = blobs.get(a);
+                    best2 = blobs.get(b);
+                }
+            }
+        }
+        if (best1 == null || bestScore > (x1 - x0) * 0.35F) return;
+        for (List<Integer> blob : List.of(best1, best2)) {
+            for (int i : blob) mask.setPixelRGBA(i % w, i / w, abgr(255, GLOW_EYES[0], GLOW_EYES[1], GLOW_EYES[2]));
+        }
+    }
+
+    private static float[] centre(List<Integer> blob, int w) {
+        float sx = 0, sy = 0;
+        for (int i : blob) {
+            sx += i % w;
+            sy += i / w;
+        }
+        return new float[]{sx / blob.size(), sy / blob.size()};
+    }
+
+    /**
+     * Кристаллы и руны — насыщенные яркие пиксели, которые заметно отличаются от соседей.
+     * Жёлто-оранжевые оттенки (золото, дерево, огонь) исключены: это металл и материалы, а не магия.
+     */
+    private static void markCrystals(NativeImage src, NativeImage mask, boolean[] opaque, float[] lum, int w, int h) {
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int i = y * w + x;
                 if (!opaque[i]) continue;
-                int n = 0;
-                for (int dy = -2; dy <= 2; dy++) {
-                    for (int dx = -2; dx <= 2; dx++) {
-                        int nx = x + dx;
-                        int ny = y + dy;
-                        if (nx < 0 || ny < 0 || nx >= w || ny >= h || !opaque[ny * w + nx]) continue;
-                        window[n++] = lum[ny * w + nx];
-                    }
-                }
-                if (n < 12) continue;
-                Arrays.sort(window, 0, n);
-                float median = window[n / 2];
-                distinct[i] = Math.abs(lum[i] - median) > 0.33F;
-            }
-        }
-        boolean[] visited = new boolean[w * h];
-        ArrayDeque<Integer> queue = new ArrayDeque<>();
-        List<Integer> blob = new ArrayList<>();
-        for (int start = 0; start < w * h; start++) {
-            if (!distinct[start] || visited[start]) continue;
-            blob.clear();
-            queue.add(start);
-            visited[start] = true;
-            while (!queue.isEmpty()) {
-                int i = queue.poll();
-                blob.add(i);
-                int x = i % w;
-                int y = i / w;
-                int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-                for (int[] d : dirs) {
-                    int nx = x + d[0];
-                    int ny = y + d[1];
-                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                    int j = ny * w + nx;
-                    if (distinct[j] && !visited[j]) {
-                        visited[j] = true;
-                        queue.add(j);
-                    }
-                }
-            }
-            int limit = Math.max(6, (w * h) / 600);
-            if (blob.size() <= limit) {
-                for (int i : blob) mask.setPixelRGBA(i % w, i / w, abgr(255, GLOW_EYES[0], GLOW_EYES[1], GLOW_EYES[2]));
-            }
-        }
-
-        // 2. Кристаллы и руны: насыщенные яркие пиксели
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
                 int p = src.getPixelRGBA(x, y);
-                if (opaque[y * w + x] && saturation(p) > 0.65F && luma(p) > 0.55F) {
+                if (saturation(p) < 0.7F || lum[i] < 0.5F) continue;
+                float hue = hue(p);
+                if (hue >= 20 && hue <= 75) continue;
+                float sum = 0;
+                int n = 0;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = x + dx, ny = y + dy;
+                        if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= w || ny >= h || !opaque[ny * w + nx]) continue;
+                        sum += lum[ny * w + nx];
+                        n++;
+                    }
+                }
+                if (n > 0 && lum[i] - sum / n > 0.15F) {
                     mask.setPixelRGBA(x, y, abgr(255, GLOW_CRYSTAL[0], GLOW_CRYSTAL[1], GLOW_CRYSTAL[2]));
                 }
             }
         }
+    }
 
-        // 3. Трещины: случайные ломаные по непрозрачным пикселям, ~1 на 300 пикселей
+    /** Оттенок 0…360°. */
+    private static float hue(int abgr) {
+        float r = (abgr & 0xFF) / 255F, g = ((abgr >> 8) & 0xFF) / 255F, b = ((abgr >> 16) & 0xFF) / 255F;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        float d = max - min;
+        if (d < 1e-6) return 0;
+        float hue;
+        if (max == r) hue = ((g - b) / d) % 6;
+        else if (max == g) hue = (b - r) / d + 2;
+        else hue = (r - g) / d + 4;
+        hue *= 60;
+        return hue < 0 ? hue + 360 : hue;
+    }
+
+    /** Тонкие трещины по непрозрачным пикселям, ~1 на 450 пикселей. */
+    private static void markCracks(NativeImage mask, boolean[] opaque, int w, int h, int seed) {
         Random random = new Random(seed);
         int opaqueCount = 0;
         for (boolean o : opaque) if (o) opaqueCount++;
-        int cracks = Math.max(1, opaqueCount / 300);
+        int cracks = Math.max(1, opaqueCount / 450);
         for (int c = 0; c < cracks; c++) {
             int x = random.nextInt(w);
             int y = random.nextInt(h);
@@ -322,15 +405,13 @@ public final class ShadowTextureFactory {
             int length = 3 + random.nextInt(Math.max(2, Math.min(w, h) / 8));
             int dx = random.nextBoolean() ? 1 : -1;
             int dy = random.nextBoolean() ? 1 : -1;
-            for (int s = 0; s < length; s++) {
+            for (int st = 0; st < length; st++) {
                 if (x < 0 || y < 0 || x >= w || y >= h || !opaque[y * w + x]) break;
-                float fade = 1F - s / (float) (length + 1) * 0.6F;
-                int current = mask.getPixelRGBA(x, y);
-                if ((current & 0xFFFFFF) == 0) {
+                float fade = 1F - st / (float) (length + 1) * 0.6F;
+                if ((mask.getPixelRGBA(x, y) & 0xFFFFFF) == 0) {
                     mask.setPixelRGBA(x, y, abgr(255, (int) (GLOW_CRACK[0] * fade),
                             (int) (GLOW_CRACK[1] * fade), (int) (GLOW_CRACK[2] * fade)));
                 }
-                // ломаная: чаще идёт по диагонали, иногда сворачивает
                 if (random.nextInt(3) == 0) {
                     if (random.nextBoolean()) x += dx;
                     else y += dy;
@@ -341,7 +422,6 @@ public final class ShadowTextureFactory {
                 if (random.nextInt(5) == 0) dx = -dx;
             }
         }
-        return mask;
     }
 
     /** Есть ли в маске хоть один светящийся пиксель. */
