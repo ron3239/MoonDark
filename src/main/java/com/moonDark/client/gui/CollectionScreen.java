@@ -18,7 +18,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import com.moonDark.hackvisual.ShadowMark;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
@@ -28,6 +33,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import javax.annotation.Nullable;
 
 
 public class CollectionScreen extends Screen {
@@ -52,7 +59,7 @@ public class CollectionScreen extends Screen {
 
     private LivingEntity cachedEntity;
     List<ShadowRecord> records;
-    private final Map<String, ShadowEntity> entityCache = new HashMap<>();
+    private final Map<String, LivingEntity> entityCache = new HashMap<>();
 
     private int selectedIndex = -1;
     private EditBox renameField;
@@ -251,11 +258,11 @@ public class CollectionScreen extends Screen {
 
             // 3D МОДЕЛЬ
             LivingEntity previewEntity = createEntityFromRecord(record);
-            InventoryScreen.renderEntityInInventory(
+            if (previewEntity != null) InventoryScreen.renderEntityInInventory(
                     graphics,
                     startX,
                     blockY + 40,
-                    ROW_HEIGHT - 25,
+                    fitScale(previewEntity, ROW_HEIGHT - 25),
                     new Vector3f(0, 0, 0),
                     new Quaternionf().rotateY((float) Math.toRadians(30)).rotateX((float) Math.toRadians(180F)),
                     null,
@@ -429,7 +436,7 @@ public class CollectionScreen extends Screen {
 
             // Создаём сущность для рендера
             LivingEntity previewEntity = createEntityFromRecord(selected);
-
+            if (previewEntity == null) return;
 
             // Отрисовка 3D модели
             //TODO слежка за мышью использовать renderEntityInInventoryFollowsMouse
@@ -437,7 +444,7 @@ public class CollectionScreen extends Screen {
                     graphics,
                     centerX + modelSize / 2,
                     centerY + modelSize,
-                    modelSize,
+                    fitScale(previewEntity, modelSize),
                     new Vector3f(0, 0, 0),
                     new Quaternionf().rotateY((float) Math.toRadians(45)).rotateX((float) Math.toRadians(180F)),
                     null,
@@ -447,23 +454,54 @@ public class CollectionScreen extends Screen {
         }
     }
 
-    //TODO Вынести и адаптировать для будущих существ
-    private ShadowEntity createEntityFromRecord(ShadowRecord record) {
-        if (Minecraft.getInstance().level == null) return null;
+    /**
+     * Модель для списка и центра: настоящий моб из записи (тип и облик на момент взлома),
+     * перекрашенный в тень (метка {@link ShadowMark}). Для старых записей и удалённых модов — шаблон MoonDark.
+     */
+    @Nullable
+    private LivingEntity createEntityFromRecord(ShadowRecord record) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) return null;
+        return entityCache.computeIfAbsent(record.getId(), id -> {
+            LivingEntity entity = createOriginal(record, level);
+            if (entity == null) entity = ShadowEntityFactory.createPreviewEntity(record, level);
+            if (entity instanceof Mob mob) mob.setNoAi(true);
+            entity.setInvulnerable(true);
+            entity.setPos(0, -1000, 0);
+            return entity;
+        });
+    }
 
-        String id = record.getId();
-
-        if (entityCache.containsKey(id)) {
-            return entityCache.get(id);
+    @Nullable
+    private static LivingEntity createOriginal(ShadowRecord record, Level level) {
+        if (record.getSourceType() == null || record.getSourceNbt() == null) return null;
+        Optional<EntityType<?>> type = EntityType.byString(record.getSourceType());
+        if (type.isEmpty()) return null;
+        try {
+            Entity entity = type.get().create(level);
+            if (!(entity instanceof LivingEntity living)) return null;
+            living.load(record.getSourceNbt().copy());
+            living.setData(ShadowMark.MARK, true);
+            return living;
+        } catch (RuntimeException e) {
+            MoonDark.LOGGER.warn("Коллекция: модель {} не создаётся, показываю шаблон", record.getSourceType(), e);
+            return null;
         }
+    }
 
-        ShadowEntity entity = ShadowEntityFactory.createPreviewEntity(record, Minecraft.getInstance().level);
-        entity.setNoAi(true);
-        entity.setInvulnerable(true);
-        entity.setPos(0, -1000, 0);
+    /**
+     * Размер модели по её габаритам: гаст и равагер помещаются в ту же рамку, что и зомби,
+     * а курица и чешуйница — заметно крупнее, но не во всю рамку.
+     */
+    private static float fitScale(LivingEntity entity, int size) {
+        float extent = Math.max(entity.getBbHeight(), entity.getBbWidth());
+        float factor = 1.8F / Math.max(extent, 0.1F);
+        return size * Math.max(0.15F, Math.min(1.6F, factor));
+    }
 
-        entityCache.put(id, entity);
-        return entity;
+    /** Выбрать воина (для сценариев проверки). */
+    public void select(int index) {
+        if (records != null && index >= 0 && index < records.size()) selectedIndex = index;
     }
 
     private void clearEntityCache() {

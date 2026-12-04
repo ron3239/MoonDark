@@ -112,5 +112,30 @@ final class HackScenario {
             return anyOnHusk;
         }, HackScenario::state);
         r.expect("игрок жив", 5, p -> p.isAlive(), HackScenario::state);
+        // Коллекция показывает настоящую модель моба, меню приказов не накладывается
+        r.server("воины в коллекцию", p -> {
+            var army = com.moonDark.stats.ArmyManager.getArmy(p);
+            army.clearCollection();
+            for (Mob m : warriors(p)) army.saveToCollection(m);
+            com.moonDark.stats.ArmyManager.syncToClient(p);
+        });
+        r.waitTicks(10);
+        r.client("открыть коллекцию", mc -> {
+            mc.options.guiScale().set(1); // окно коллекции рассчитано на масштаб 1
+            mc.resizeDisplay();
+            var screen = new com.moonDark.client.gui.CollectionScreen();
+            mc.setScreen(screen);
+            screen.select(1);
+        });
+        r.waitTicks(40);
+        r.shot("collection");
+        r.client("открыть меню приказов", mc -> {
+            mc.options.guiScale().set(0);
+            mc.resizeDisplay();
+            mc.setScreen(new com.moonDark.client.gui.ArmyRadialScreen());
+        });
+        r.waitTicks(10);
+        r.shot("radial");
+        r.client("закрыть", mc -> mc.setScreen(null));
     }
 }
