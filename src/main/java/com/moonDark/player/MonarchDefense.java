@@ -213,12 +213,12 @@ public final class MonarchDefense {
         if (player.getHealth() <= pay) return -1;
 
         float rest = damage - pay;
-        List<ShadowEntity> warriors = new ArrayList<>();
-        for (ShadowEntity w : ArmyManager.getArmy(player).getEliteWarriors()) {
-            if (w.isAlive() && w.getRecordId() != null && w.level() == player.level()) warriors.add(w);
+        List<net.minecraft.world.entity.Mob> warriors = new ArrayList<>();
+        for (net.minecraft.world.entity.Mob w : ArmyManager.getArmy(player).getEliteWarriors()) {
+            if (w.isAlive() && com.moonDark.army.Warriors.recordId(w) != null && w.level() == player.level()) warriors.add(w);
         }
-        warriors.sort(Comparator.comparingDouble(ShadowEntity::getHealth).reversed());
-        for (ShadowEntity w : warriors) {
+        warriors.sort(Comparator.comparingDouble(net.minecraft.world.entity.Mob::getHealth).reversed());
+        for (net.minecraft.world.entity.Mob w : warriors) {
             if (rest <= 0) break;
             float hp = w.getHealth();
             spawnLink(player, w);
@@ -239,7 +239,7 @@ public final class MonarchDefense {
                 .orElse(false);
     }
 
-    private static void spawnLink(Player player, ShadowEntity warrior) {
+    private static void spawnLink(Player player, net.minecraft.world.entity.Mob warrior) {
         if (!(player.level() instanceof ServerLevel level)) return;
         for (int i = 0; i <= 16; i++) {
             double t = i / 16.0;

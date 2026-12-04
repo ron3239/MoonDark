@@ -50,9 +50,9 @@ public record ServerboundCastlingPacket(int targetId) implements CustomPacketPay
             Level level = player.level();
             Entity entity = level.getEntity(packet.targetId());
 
-            if (!(entity instanceof ShadowEntity shadow)) return;
+            if (!(entity instanceof net.minecraft.world.entity.Mob shadow)) return;
             if (!shadow.isAlive()) return;
-            if (shadow.getOwnerUUID() == null || !shadow.getOwnerUUID().equals(player.getUUID())) return;
+            if (!player.getUUID().equals(com.moonDark.army.Warriors.owner(shadow))) return;
 
             // Рокировка возможна только с мечом в руке, вне перезарядки и в пределах дальности
             ItemStack held = player.getMainHandItem();

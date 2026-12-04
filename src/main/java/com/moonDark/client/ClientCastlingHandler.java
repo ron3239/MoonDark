@@ -45,13 +45,13 @@ public class ClientCastlingHandler {
             if (tickCounter % SEARCH_INTERVAL != 0) return;
 
             // ===== ПОИСК ВОИНА =====
-            ShadowEntity foundTarget = GetLookingAtWarrior.getLookingAtWarrior(player);
+            net.minecraft.world.entity.Mob foundTarget = GetLookingAtWarrior.getLookingAtWarrior(player);
 
             if (foundTarget != null) {
                 if (currentTarget != foundTarget) {
                     clearTarget();
                     currentTarget = foundTarget;
-                    highlightTarget(player, (ShadowEntity) currentTarget);
+                    highlightTarget(player, currentTarget);
                 }
                 return;
             }
@@ -97,7 +97,7 @@ public class ClientCastlingHandler {
         }
     }
 
-    private static void highlightTarget(Player player, ShadowEntity target) {
+    private static void highlightTarget(Player player, LivingEntity target) {
         if (target == null) return;
         PacketDistributor.sendToServer(new ServerboundGlowPacket(target.getId(), true));
 

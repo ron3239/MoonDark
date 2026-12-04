@@ -1,6 +1,6 @@
 package com.moonDark.army;
 
-import com.moonDark.entity.ShadowEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -9,7 +9,8 @@ import net.minecraft.world.entity.player.Player;
 import java.util.EnumSet;
 
 /**
- * Выполнение приказа армии: следовать за владельцем или держать позицию.
+ * Выполнение приказа армии любым воином (шаблоном или взломанным мобом):
+ * следовать за владельцем или держать позицию.
  * Высший приоритет движения, поэтому приказ важнее обычного блуждания и преследования.
  */
 public class ArmyOrderGoal extends Goal {
@@ -21,18 +22,18 @@ public class ArmyOrderGoal extends Goal {
     /** В режиме удержания воин бьёт только тех, кто ближе этого к точке. */
     private static final double HOLD_REACH = 4.0;
 
-    private final ShadowEntity warrior;
+    private final Mob warrior;
 
-    public ArmyOrderGoal(ShadowEntity warrior) {
+    public ArmyOrderGoal(Mob warrior) {
         this.warrior = warrior;
         this.setFlags(EnumSet.of(Flag.MOVE));
     }
 
     @Override
     public boolean canUse() {
-        Player owner = warrior.getOwner();
+        Player owner = Warriors.ownerPlayer(warrior);
         if (owner == null) return false;
-        return switch (warrior.getOrder()) {
+        return switch (Warriors.order(warrior)) {
             case HOLD -> true;
             case FOLLOW, GATHER -> warrior.getTarget() == null && warrior.distanceToSqr(owner) > FOLLOW_MIN * FOLLOW_MIN;
             case ATTACK -> false;
@@ -46,12 +47,12 @@ public class ArmyOrderGoal extends Goal {
 
     @Override
     public void tick() {
-        Player owner = warrior.getOwner();
+        Player owner = Warriors.ownerPlayer(warrior);
         if (owner == null) return;
-        if (warrior.getOrder() == ArmyOrder.HOLD) {
-            BlockPos hold = warrior.getHoldPos();
+        if (Warriors.order(warrior) == ArmyOrder.HOLD) {
+            BlockPos hold = Warriors.holdPos(warrior);
             if (hold == null) {
-                warrior.setHoldPos(warrior.blockPosition());
+                Warriors.setHoldPos(warrior, warrior.blockPosition());
                 return;
             }
             LivingEntity target = warrior.getTarget();
@@ -71,7 +72,7 @@ public class ArmyOrderGoal extends Goal {
             warrior.getNavigation().stop();
             return;
         }
-        double speed = warrior.getOrder() == ArmyOrder.GATHER ? 1.6 : 1.2;
+        double speed = Warriors.order(warrior) == ArmyOrder.GATHER ? 1.6 : 1.2;
         warrior.getNavigation().moveTo(owner, speed);
     }
 }

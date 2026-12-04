@@ -42,7 +42,7 @@ public class EnergySphereManager {
         ShadowArmy army = ArmyManager.getArmy(player);
 
         List<ShadowMageEntity> magesOnField = new ArrayList<>();
-        for (ShadowEntity entity : army.getEliteWarriors()) {
+        for (net.minecraft.world.entity.Mob entity : army.getEliteWarriors()) {
             if (entity instanceof ShadowMageEntity && entity.isAlive()) {
                 magesOnField.add((ShadowMageEntity) entity);
             }

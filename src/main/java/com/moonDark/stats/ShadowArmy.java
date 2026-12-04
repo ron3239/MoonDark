@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
@@ -40,12 +41,12 @@ public class ShadowArmy {
     /**
      * Элитные воины на поле (призванные из коллекции)
      */
-    private List<ShadowEntity> eliteWarriors = new ArrayList<>();
+    private List<Mob> eliteWarriors = new ArrayList<>();
 
     /**
      * Временные воины на поле (боевые призывы)
      */
-    private List<ShadowEntity> temporaryWarriors = new ArrayList<>();
+    private List<Mob> temporaryWarriors = new ArrayList<>();
 
     /**
      * Лимит коллекции от уровня Монарха (В27: 5 + уровень/4); выставляет {@link ArmyManager}.
@@ -110,20 +111,20 @@ public class ShadowArmy {
      * @return true если захват успешен
      */
     public boolean captureLookingWarrior(Player player) {
-        ShadowEntity warrior = getLookingAtWarrior(player);
+        Mob warrior = getLookingAtWarrior(player);
 
         if (warrior == null) {
             player.sendSystemMessage(Component.literal("§cВы не смотрите на теневого воина!"));
             return false;
         }
 
-        if (warrior.getOwnerUUID() == null || !warrior.getOwnerUUID().equals(player.getUUID())) {
+        if (!player.getUUID().equals(com.moonDark.army.Warriors.owner(warrior))) {
             player.sendSystemMessage(Component.literal("§cЭто не ваш теневой воин!"));
             return false;
         }
 
         // уже есть в коллекции?
-        if (warrior.getRecordId() != null) {//Если recordId такой уже есть
+        if (com.moonDark.army.Warriors.recordId(warrior) != null) {//Если recordId такой уже есть
             player.sendSystemMessage(Component.literal("§cЭтот воин уже из коллекции! Нельзя клонировать."));
             return false;
         }
@@ -215,7 +216,7 @@ public class ShadowArmy {
             return false;
         }
 
-        ShadowEntity warrior = ShadowEntityFactory.createEliteFromRecord(record, player.level(), player);
+        Mob warrior = com.moonDark.army.ShadowConversion.createElite(record, player.level(), player);
         warrior.setPos(position.x, position.y, position.z);
         player.level().addFreshEntity(warrior);
 
@@ -304,8 +305,8 @@ public class ShadowArmy {
         }
 
         // Проверка: уже призван?
-        for (ShadowEntity existing : eliteWarriors) {
-            if (recordId.equals(existing.getRecordId())) {
+        for (Mob existing : eliteWarriors) {
+            if (recordId.equals(com.moonDark.army.Warriors.recordId(existing))) {
                 MoonDark.LOGGER.debug("summonEliteAtPosition: Already summoned: " + recordId);
                 return false;
             }
@@ -327,7 +328,7 @@ public class ShadowArmy {
         MoonDark.LOGGER.debug("summonEliteAtPosition: Creating warrior at " + position);
 
         // Создаём воина
-        ShadowEntity warrior = ShadowEntityFactory.createEliteFromRecord(record, level, owner);
+        Mob warrior = com.moonDark.army.ShadowConversion.createElite(record, level, owner);
 
         if (warrior == null) {
             MoonDark.LOGGER.debug("summonEliteAtPosition: Failed to create warrior");
@@ -363,7 +364,7 @@ public class ShadowArmy {
     /**
      * Возвращает элитного воина в коллекцию (спрятать).
      */
-    public void returnEliteToCollection(ShadowEntity warrior) {
+    public void returnEliteToCollection(Mob warrior) {
         if (eliteWarriors.remove(warrior)) {
             warrior.discard();
         }
@@ -373,7 +374,7 @@ public class ShadowArmy {
      * Возвращает всех элитных воинов в коллекцию.
      */
     public void returnAllEliteToCollection() {
-        for (ShadowEntity warrior : eliteWarriors) {
+        for (Mob warrior : eliteWarriors) {
             warrior.discard();
         }
         eliteWarriors.clear();
@@ -384,7 +385,7 @@ public class ShadowArmy {
     /**
      * Добавляет временного воина на поле (при убийстве моба).
      */
-    public boolean addTemporaryWarrior(ShadowEntity entity) {
+    public boolean addTemporaryWarrior(Mob entity) {
         this.temporaryWarriors.add(entity);
         return true;
     }
@@ -393,14 +394,14 @@ public class ShadowArmy {
     /**
      * Возвращает всех временных воинов (для GUI).
      */
-    public List<ShadowEntity> getTemporaryWarriors() {
+    public List<Mob> getTemporaryWarriors() {
         return temporaryWarriors;
     }
 
     /**
      * Возвращает всех коллекционных воинов (для GUI).
      */
-    public List<ShadowEntity> getEliteWarriors() {
+    public List<Mob> getEliteWarriors() {
         return eliteWarriors;
     }
 
@@ -408,7 +409,7 @@ public class ShadowArmy {
      * Удаляет всех временных воинов с поля.
      */
     public void clearAllTemporary() {
-        for (ShadowEntity warrior : temporaryWarriors) {
+        for (Mob warrior : temporaryWarriors) {
             warrior.discard();
         }
         temporaryWarriors.clear();
@@ -425,7 +426,7 @@ public class ShadowArmy {
     /**
      * Добавляет элитного воина в поле.
      */
-    public void addEliteWarrior(ShadowEntity entity) {
+    public void addEliteWarrior(Mob entity) {
         this.eliteWarriors.add(entity);
     }
 
@@ -435,10 +436,10 @@ public class ShadowArmy {
     /**
      * Вызывается при смерти любого воина на поле.
      */
-    public void onWarriorDeath(ShadowEntity warrior) {
+    public void onWarriorDeath(Mob warrior) {
         // Проверяем элитных
         if (eliteWarriors.remove(warrior)) {
-            String recordId = warrior.getRecordId();
+            String recordId = com.moonDark.army.Warriors.recordId(warrior);
             if (recordId != null) {
                 ShadowRecord record = collection.get(recordId);
                 if (record != null) {
@@ -474,10 +475,10 @@ public class ShadowArmy {
      * Включить Ai воины начинают бить всех
      */
     public void enableTargeting() {
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
         }
     }
@@ -488,10 +489,10 @@ public class ShadowArmy {
      */
     public void orderAllToAttack(LivingEntity target) {
         enableTargeting();
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) w.setTarget(target);
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) w.setTarget(target);
         }
     }
@@ -500,12 +501,12 @@ public class ShadowArmy {
      * Приказ ВСЕМ воинам атаковать цель.
      */
     public void attackAll(Player player) {
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) {
                 w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
             }
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) {
                 w.targetSelector.enableControlFlag(Goal.Flag.TARGET);
             }
@@ -516,13 +517,13 @@ public class ShadowArmy {
      * Приказ ВСЕМ воинам остановиться.
      */
     public void orderAllToStop() {
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) {
                 w.setTarget(null);
                 w.getNavigation().stop();
             }
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) {
                 w.setTarget(null);
                 w.getNavigation().stop();
@@ -534,12 +535,12 @@ public class ShadowArmy {
      * Приказ ВСЕМ воинам следовать за игроком.
      */
     public void orderAllToFollow(Player player) {
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) {
                 w.getNavigation().moveTo(player, 1.0);
             }
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) {
                 w.getNavigation().moveTo(player, 1.0);
             }
@@ -553,7 +554,7 @@ public class ShadowArmy {
         ShadowArmy army = ArmyManager.getArmy(player);
 
         // Отдаём приказ всем временным воинам
-        for (ShadowEntity warrior : army.getTemporaryWarriors()) {
+        for (Mob warrior : army.getTemporaryWarriors()) {
             if (warrior.isAlive()) {
                 warrior.targetSelector.disableControlFlag(Goal.Flag.TARGET);
                 warrior.getNavigation().moveTo(player, 1.5);  // идти к игроку
@@ -562,7 +563,7 @@ public class ShadowArmy {
         }
 
 //         Отдаём приказ всем элитным воинам (если есть)
-        for (ShadowEntity warrior : army.getEliteWarriors()) {
+        for (Mob warrior : army.getEliteWarriors()) {
             if (warrior.isAlive()) {
                 warrior.getNavigation().moveTo(player, 1.5);
                 warrior.setTarget(null);
@@ -576,10 +577,10 @@ public class ShadowArmy {
      * Убить всех воинов на поле.
      */
     public void killAll() {
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) w.discard();
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) w.discard();
         }
         eliteWarriors.clear();
@@ -646,8 +647,8 @@ public class ShadowArmy {
         return !isFieldFull();
     }
 
-    public List<ShadowEntity> getAllActiveWarriors() {
-        List<ShadowEntity> all = new ArrayList<>();
+    public List<Mob> getAllActiveWarriors() {
+        List<Mob> all = new ArrayList<>();
         all.addAll(eliteWarriors);
         all.addAll(temporaryWarriors);
         return all;
@@ -655,10 +656,10 @@ public class ShadowArmy {
 
     public double getTotalActiveDamage() {
         double total = 0;
-        for (ShadowEntity w : eliteWarriors) {
+        for (Mob w : eliteWarriors) {
             if (w.isAlive()) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
         }
-        for (ShadowEntity w : temporaryWarriors) {
+        for (Mob w : temporaryWarriors) {
             if (w.isAlive()) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
         }
         return total;
@@ -747,8 +748,8 @@ public class ShadowArmy {
      * Проверяет, не призван ли уже этот воин на поле.
      */
     private boolean isEliteAlreadySummoned(String id) {
-        for (ShadowEntity w : eliteWarriors) {
-            if (id.equals(w.getRecordId())) {
+        for (Mob w : eliteWarriors) {
+            if (id.equals(com.moonDark.army.Warriors.recordId(w))) {
                 return true;
             }
         }

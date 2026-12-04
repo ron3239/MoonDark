@@ -43,12 +43,9 @@ public class ShadowAbilitiesSword {
     }
 
     private static void transformToShadow(LivingEntity target, Player player) {
-        ShadowEntity shadow = ShadowEntityFactory.createTemporaryFromMob(target, player);
-        shadow.setOwner(player);
-        shadow.setRole(com.moonDark.utils.ShadowRoles.determine(target));
-        StatsCalculator.applyStats(shadow);
-
-        target.level().addFreshEntity(shadow);
+        // Моб возрождается своим же типом (родные атаки и анимации), теневым и верным игроку;
+        // если оригинал сохранить нельзя — шаблон MoonDark (ShadowConversion)
+        net.minecraft.world.entity.Mob shadow = com.moonDark.army.ShadowConversion.convert(target, player);
 
         ShadowArmy army = ArmyManager.getArmy(player);
         army.addTemporaryWarrior(shadow);
@@ -64,7 +61,7 @@ public class ShadowAbilitiesSword {
     }
 
     // ===== ОБМЕН МЕСТАМИ =====
-    public static void swapWithWarrior(Player player, ShadowEntity warrior) {
+    public static void swapWithWarrior(Player player, net.minecraft.world.entity.Mob warrior) {
         Level level = player.level();
         if (level.isClientSide) return;
 

@@ -57,5 +57,15 @@ public class ArmyManager {
                 }
             }
         }
+
+        // Взломанные настоящие мобы этого игрока
+        for (net.minecraft.world.entity.Mob mob : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, area,
+                m -> !(m instanceof ShadowEntity) && player.getUUID().equals(com.moonDark.army.Warriors.owner(m)))) {
+            if (com.moonDark.army.Warriors.recordId(mob) != null) {
+                army.addEliteWarrior(mob);
+            } else {
+                army.addTemporaryWarrior(mob);
+            }
+        }
     }
 }

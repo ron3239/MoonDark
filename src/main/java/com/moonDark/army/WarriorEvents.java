@@ -1,0 +1,146 @@
+package com.moonDark.army;
+
+import com.moonDark.MoonDark;
+import com.moonDark.entity.ShadowEntity;
+import com.moonDark.stats.ArmyManager;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+
+/**
+ * Жизнь взломанного настоящего моба как воина армии.
+ * <ul>
+ *     <li>при каждом появлении в мире ИИ перенастраивается ({@link ShadowConversion#bindAi});</li>
+ *     <li>не выбирает целью владельца, его воинов и игроков;</li>
+ *     <li>смерть коллекционного уводит запись в КД, временный гибнет навсегда; лута и опыта нет;</li>
+ *     <li>временный исчезает без владельца рядом (В29); солнце не поджигает воинов-нежить;</li>
+ *     <li>мобы на «мозге» (пиглины и т.п.) получают цель и движение через память мозга.</li>
+ * </ul>
+ * Шаблонные воины {@link ShadowEntity} живут по своим правилам и здесь не обрабатываются.
+ */
+@EventBusSubscriber(modid = MoonDark.MOD_ID)
+public final class WarriorEvents {
+
+    private static final double ENEMY_RANGE = 16.0;
+    private static final double FOLLOW_DISTANCE = 5.0;
+
+    private WarriorEvents() {
+    }
+
+    private static boolean isBonded(net.minecraft.world.entity.Entity entity) {
+        return !(entity instanceof ShadowEntity) && Warriors.bond(entity) != null;
+    }
+
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide && event.getEntity() instanceof Mob mob && isBonded(mob)) {
+            ShadowConversion.bindAi(mob);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChangeTarget(LivingChangeTargetEvent event) {
+        LivingEntity self = event.getEntity();
+        LivingEntity target = event.getNewAboutToBeSetTarget();
+        if (target == null || !Warriors.isWarrior(self)) return;
+        if (Warriors.isAlly(self, target) || (isBonded(self) && target instanceof Player)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Раньше всех: облик моба, убитого мечом Монарха, — пока снаряжение ещё на нём. */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void onDeathSnapshot(LivingDeathEvent event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide
+                && event.getSource().getEntity() instanceof Player player
+                && player.getMainHandItem().getItem() instanceof com.moonDark.item.MoonDark.MoonDarkSword) {
+            ShadowConversion.rememberAtDeath(mob);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !isBonded(mob) || mob.level().isClientSide) return;
+        Player owner = Warriors.ownerPlayer(mob);
+        if (owner != null) ArmyManager.getArmy(owner).onWarriorDeath(mob);
+    }
+
+    @SubscribeEvent
+    public static void onDrops(LivingDropsEvent event) {
+        if (isBonded(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onExperience(LivingExperienceDropEvent event) {
+        if (isBonded(event.getEntity())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onTick(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide) return;
+        ShadowBond bond = Warriors.bond(mob);
+        if (bond == null || mob instanceof ShadowEntity) return;
+        // Устаревшая или запрещённая цель (побеждена, стала своей, игрок) сбрасывается сразу:
+        // иначе, например, крипер-воин взорвётся рядом со своими
+        LivingEntity current = mob.getTarget();
+        if (current != null && (!current.isAlive() || Warriors.isAlly(mob, current) || current instanceof Player)) {
+            mob.setTarget(null);
+        }
+        if (mob.tickCount % 10 != 0) return;
+
+        Player owner = Warriors.ownerPlayer(mob);
+        if (owner == null) {
+            // Временный воин без владельца рядом (вышел, другое измерение) исчезает
+            if (bond.recordId == null) mob.discard();
+            return;
+        }
+        // Приказ «атаковать»: цель побеждена — снова следовать
+        if (bond.order == ArmyOrder.ATTACK && (mob.getTarget() == null || !mob.getTarget().isAlive())) {
+            Warriors.setOrder(mob, ArmyOrder.FOLLOW);
+        }
+        if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)) {
+            driveBrain(mob, owner, bond);
+        }
+    }
+
+    /** Мобы на «мозге» не используют цели goalSelector: задаём им цель и движение через память. */
+    private static void driveBrain(Mob mob, Player owner, ShadowBond bond) {
+        var brain = mob.getBrain();
+        LivingEntity target = brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
+        if (target != null && (Warriors.isAlly(mob, target) || target instanceof Player || !target.isAlive())) {
+            brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
+            brain.eraseMemory(MemoryModuleType.ANGRY_AT);
+            target = null;
+        }
+        if (target == null && bond.order != ArmyOrder.GATHER) {
+            LivingEntity enemy = owner.getLastHurtByMob() != null && owner.getLastHurtByMob().isAlive()
+                    && !Warriors.isAlly(mob, owner.getLastHurtByMob()) ? owner.getLastHurtByMob() : null;
+            if (enemy == null) {
+                enemy = mob.level().getNearestEntity(LivingEntity.class,
+                        net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat().range(ENEMY_RANGE)
+                                .selector(e -> e instanceof Enemy && !(e instanceof Player) && !Warriors.isAlly(mob, e)),
+                        mob, mob.getX(), mob.getY(), mob.getZ(), mob.getBoundingBox().inflate(ENEMY_RANGE));
+            }
+            if (enemy != null && bond.order != ArmyOrder.HOLD) {
+                brain.setMemory(MemoryModuleType.ATTACK_TARGET, enemy);
+                target = enemy;
+            }
+        }
+        if (target == null && bond.order != ArmyOrder.HOLD && mob.distanceTo(owner) > FOLLOW_DISTANCE
+                && brain.checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)) {
+            brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(owner, 1.1F, 3));
+        }
+    }
+}

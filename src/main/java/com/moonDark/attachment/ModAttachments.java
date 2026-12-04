@@ -113,6 +113,24 @@ public class ModAttachments {
                     .build()
     );
 
+    /** Связь взломанного моба с Монархом (см. army.ShadowBond). */
+    public static final Supplier<AttachmentType<com.moonDark.army.ShadowBond>> SHADOW_BOND = ATTACHMENTS.register(
+            "shadow_bond", () -> AttachmentType.builder(com.moonDark.army.ShadowBond::new)
+                    .serialize(new IAttachmentSerializer<CompoundTag, com.moonDark.army.ShadowBond>() {
+                        @Override
+                        public com.moonDark.army.ShadowBond read(IAttachmentHolder holder, CompoundTag tag,
+                                                                  HolderLookup.Provider provider) {
+                            return com.moonDark.army.ShadowBond.load(tag);
+                        }
+
+                        @Override
+                        public CompoundTag write(com.moonDark.army.ShadowBond bond, HolderLookup.Provider provider) {
+                            return bond.save();
+                        }
+                    })
+                    .build()
+    );
+
     /** КД ауры и амулета Монарха (см. MonarchDefense). */
     public static final Supplier<AttachmentType<com.moonDark.player.MonarchDefense.State>> MONARCH_DEFENSE = ATTACHMENTS.register(
             "monarch_defense", () -> AttachmentType.builder(com.moonDark.player.MonarchDefense.State::new)

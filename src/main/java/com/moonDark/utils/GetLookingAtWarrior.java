@@ -15,7 +15,7 @@ public class GetLookingAtWarrior {
      * @param player игрок
      * @return ShadowEntity или null, если игрок не смотрит на воина
      */
-    public static ShadowEntity getLookingAtWarrior(Player player) {
+    public static net.minecraft.world.entity.Mob getLookingAtWarrior(Player player) {
         int range = 25;
         Vec3 eyePos = player.getEyePosition();
         Vec3 lookVec = player.getLookAngle();
@@ -23,10 +23,15 @@ public class GetLookingAtWarrior {
 
         AABB aabb = player.getBoundingBox().inflate(range);
 
-        ShadowEntity closest = null;
+        net.minecraft.world.entity.Mob closest = null;
         double closestDistance = range;
 
-        for (ShadowEntity warrior : player.level().getEntitiesOfClass(ShadowEntity.class, aabb)) {
+        // Воин — шаблон MoonDark или взломанный моб с той же связью
+        for (net.minecraft.world.entity.Mob warrior : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, aabb,
+                e -> player.level().isClientSide
+                        // На клиенте связь не видна: воин — шаблон или моб с теневой меткой; владельца проверит сервер
+                        ? e instanceof ShadowEntity || com.moonDark.hackvisual.ShadowMark.isMarked(e)
+                        : com.moonDark.army.Warriors.isWarrior(e))) {
             // Проверяем пересечение луча с хитбоксом
             Optional<Vec3> hit = warrior.getBoundingBox().clip(eyePos, endPos);
             if (hit.isPresent()) {

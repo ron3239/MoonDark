@@ -545,4 +545,48 @@ public class MoonDarkGameTests {
         helper.assertTrue(Math.abs(com.moonDark.player.MonarchDefense.auraLimit(100) - 44) < 1e-9, "Аура на 100 уровне — 44");
         helper.succeed();
     }
+
+    // ==================== ВЗЛОМ (этап 3а) ====================
+
+    @GameTest(template = PLATFORM)
+    public static void hackKeepsOriginalMob(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        var skeleton = helper.spawn(net.minecraft.world.entity.EntityType.SKELETON, CENTER);
+        skeleton.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+
+        var warrior = com.moonDark.army.ShadowConversion.convert(skeleton, owner);
+        helper.assertTrue(warrior.getType() == net.minecraft.world.entity.EntityType.SKELETON,
+                "Скелет остаётся скелетом (родные анимации и стрельба): " + warrior.getType());
+        helper.assertTrue(warrior.getMainHandItem().is(Items.BOW), "Снаряжение оригинала сохраняется");
+        helper.assertTrue(owner.getUUID().equals(com.moonDark.army.Warriors.owner(warrior)), "Воин верен владельцу");
+        helper.assertTrue(com.moonDark.hackvisual.ShadowMark.isMarked(warrior), "Воин теневой на вид (вариант А)");
+        helper.assertTrue(com.moonDark.army.Warriors.role(warrior) == com.moonDark.entity.ShadowRole.MAGE, "Скелет — маг");
+        helper.assertTrue(warrior.isPersistenceRequired(), "Воин не деспаунится");
+        helper.assertTrue(com.moonDark.army.Warriors.isAlly(warrior, owner), "Владелец — свой");
+
+        // Запись коллекции хранит тип и облик, призыв возрождает того же скелета с луком
+        var record = new com.moonDark.stats.ShadowRecord(warrior, "skeleton_test");
+        helper.assertTrue("minecraft:skeleton".equals(record.getSourceType()), "Запись помнит тип: " + record.getSourceType());
+        var copy = com.moonDark.stats.ShadowRecord.class.cast(new com.moonDark.stats.ShadowRecord(record.save()));
+        var elite = com.moonDark.army.ShadowConversion.createElite(copy, helper.getLevel(), owner);
+        helper.assertTrue(elite.getType() == net.minecraft.world.entity.EntityType.SKELETON && elite.getMainHandItem().is(Items.BOW),
+                "Коллекционный воин — тот же скелет с луком");
+        helper.assertTrue("skeleton_test".equals(com.moonDark.army.Warriors.recordId(elite)), "Коллекционный воин знает свою запись");
+        warrior.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void hackedZombieIsNotHostileToOwner(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        var zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, CENTER);
+        var warrior = com.moonDark.army.ShadowConversion.convert(zombie, owner);
+        warrior.setTarget(owner);
+        helper.assertTrue(warrior.getTarget() != owner, "Воин не может выбрать целью владельца");
+        var enemy = helper.spawn(net.minecraft.world.entity.EntityType.HUSK, CENTER.east());
+        warrior.setTarget(enemy);
+        helper.assertTrue(warrior.getTarget() == enemy, "Враждебный моб — допустимая цель");
+        warrior.discard();
+        helper.succeed();
+    }
 }

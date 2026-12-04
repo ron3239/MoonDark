@@ -45,7 +45,8 @@ public final class ScenarioRunner {
     /** Сценарии по имени. */
     private static final Map<String, Consumer<ScenarioRunner>> SCENARIOS = Map.of(
             "dungeon", DungeonScenario::build,
-            "monarch", MonarchScenario::build);
+            "monarch", MonarchScenario::build,
+            "hack", HackScenario::build);
 
     private interface Step {
         /** @return true, когда шаг закончен */

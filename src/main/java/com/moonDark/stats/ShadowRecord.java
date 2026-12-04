@@ -22,6 +22,11 @@ public class ShadowRecord {
     private String name;            // Имя моба для отображения в GUI (можно переименовать)
     private WarriorType warriorType;    // Шаблон воина (мечник или маг)
     private com.moonDark.entity.ShadowRole role = com.moonDark.entity.ShadowRole.SWORDSMAN; // Класс воина
+    /** Тип исходного моба ("minecraft:skeleton") и снимок его облика; null — шаблон MoonDark. */
+    @javax.annotation.Nullable
+    private String sourceType;
+    @javax.annotation.Nullable
+    private CompoundTag sourceNbt;
 
     // === ХАРАКТЕРИСТИКИ ===
     private double maxHealth;       // Максимальное здоровье
@@ -65,6 +70,10 @@ public class ShadowRecord {
         this.name = original.getName().getString();
         this.warriorType = determineWarriorType(original);
         this.role = com.moonDark.utils.ShadowRoles.determine(original);
+        if (original instanceof net.minecraft.world.entity.Mob mob && !(original instanceof com.moonDark.entity.ShadowEntity)) {
+            this.sourceType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(original.getType()).toString();
+            this.sourceNbt = com.moonDark.army.ShadowConversion.snapshot(mob);
+        }
 
 
         // Характеристики
@@ -109,6 +118,8 @@ public class ShadowRecord {
         this.name = tag.getString("Name");
         String typeName = tag.getString("warriorType");
         this.warriorType = WarriorType.byName(typeName);
+        if (tag.contains("SourceType")) this.sourceType = tag.getString("SourceType");
+        if (tag.contains("SourceNbt")) this.sourceNbt = tag.getCompound("SourceNbt");
         // Старые записи без роли: маг остаётся магом, остальные — мечники
         this.role = tag.contains("ShadowRole") ? com.moonDark.entity.ShadowRole.byId(tag.getString("ShadowRole"))
                 : warriorType == WarriorType.MAGE ? com.moonDark.entity.ShadowRole.MAGE : com.moonDark.entity.ShadowRole.SWORDSMAN;
@@ -158,6 +169,8 @@ public class ShadowRecord {
         tag.putString("Name", name);
         tag.putString("warriorType", warriorType.getName());
         tag.putString("ShadowRole", role.id());
+        if (sourceType != null) tag.putString("SourceType", sourceType);
+        if (sourceNbt != null) tag.put("SourceNbt", sourceNbt);
 
         tag.putDouble("MaxHealth", maxHealth);
         tag.putDouble("AttackDamage", attackDamage);
@@ -316,6 +329,10 @@ public class ShadowRecord {
     public int getCurrentRank() {return currentRank;}
     public WarriorType getWarriorType() { return warriorType; }
     public com.moonDark.entity.ShadowRole getRole() { return role; }
+    @javax.annotation.Nullable
+    public String getSourceType() { return sourceType; }
+    @javax.annotation.Nullable
+    public CompoundTag getSourceNbt() { return sourceNbt; }
 
     /**
      * Возвращает текущий опыт

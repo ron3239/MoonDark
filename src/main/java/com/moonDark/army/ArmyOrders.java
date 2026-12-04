@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -36,9 +37,9 @@ public final class ArmyOrders {
     public static int apply(ServerPlayer player, ArmyOrder order, @Nullable ShadowRole filter) {
         if (!PlayerClasses.isMonarch(player)) return 0;
         ShadowArmy army = ArmyManager.getArmy(player);
-        List<ShadowEntity> warriors = new ArrayList<>();
-        for (ShadowEntity w : army.getAllActiveWarriors()) {
-            if (w.isAlive() && (filter == null || w.getRole() == filter)) warriors.add(w);
+        List<Mob> warriors = new ArrayList<>();
+        for (Mob w : army.getAllActiveWarriors()) {
+            if (w.isAlive() && (filter == null || Warriors.role(w) == filter)) warriors.add(w);
         }
         LivingEntity target = null;
         if (order == ArmyOrder.ATTACK) {
@@ -48,8 +49,8 @@ public final class ArmyOrders {
                 return 0;
             }
         }
-        for (ShadowEntity w : warriors) {
-            w.setOrder(order);
+        for (Mob w : warriors) {
+            Warriors.setOrder(w, order);
             if (target != null) w.setTarget(target);
             if (order == ArmyOrder.GATHER && w.level() == player.level() && w.distanceTo(player) > 32) {
                 w.teleportTo(player.getX(), player.getY(), player.getZ());
@@ -66,7 +67,7 @@ public final class ArmyOrders {
         Vec3 end = eye.add(player.getLookAngle().scale(TARGET_RANGE));
         AABB box = player.getBoundingBox().expandTowards(player.getLookAngle().scale(TARGET_RANGE)).inflate(1.0);
         EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, eye, end, box,
-                e -> e instanceof LivingEntity && e.isAlive() && !(e instanceof ShadowEntity) && e != player,
+                e -> e instanceof LivingEntity && e.isAlive() && !Warriors.isAlly(e, player) && e != player,
                 TARGET_RANGE * TARGET_RANGE);
         Entity entity = hit == null ? null : hit.getEntity();
         return entity instanceof LivingEntity living ? living : null;
