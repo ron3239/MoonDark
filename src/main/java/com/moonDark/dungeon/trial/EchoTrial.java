@@ -43,7 +43,7 @@ public final class EchoTrial {
 
     /** Минимальная длина записи, после которой Shift её заканчивает, тики. */
     private static final int MIN_RECORD_TICKS = 10;
-    private static final double SACRIFICE_REACH = 2.5;
+    private static final double SACRIFICE_REACH = 3.0;
     private static final double EXIT_RADIUS = 1.5;
     /** За сколько тиков до срабатывания ловушка предупреждает. */
     private static final int TRAP_WARNING_TICKS = 12;
@@ -118,6 +118,15 @@ public final class EchoTrial {
 
     public boolean isRunning(ServerPlayer player) {
         return runs.containsKey(player.getUUID());
+    }
+
+    /** Состояние прохождения одной строкой (для проверок и отладки). */
+    public String debugState(ServerPlayer player) {
+        Run run = runs.get(player.getUUID());
+        if (run == null) return "не идёт";
+        return "тик=" + run.ticks + " запись=" + (run.recording() ? run.recording.size() : -1)
+                + " эхо=" + run.echoes.size() + "/" + capacity(run) + " жертв=" + run.sacrificed
+                + " навсегда=" + run.permanent + " двери=" + run.doorOpen;
     }
 
     public void stop(ServerPlayer player) {
@@ -356,6 +365,19 @@ public final class EchoTrial {
     // ---------- Жертва ----------
 
     private void tickSacrifice(ServerPlayer player, ServerLevel level, Run run) {
+        // Подсказка у плиты жертвы: без неё дверь «не открывается», и неясно почему
+        if (!run.recording() && run.ticks % 40 == 0 && !player.isShiftKeyDown()) {
+            for (String id : run.hall.linkIds(HallMarkers.SACRIFICE)) {
+                if (run.permanent.contains(id)) continue;
+                for (BlockPos plate : run.hall.markers(HallMarkers.SACRIFICE + id)) {
+                    if (ShadowTrial.horizontalDistance(player.position(), plate) < 5) {
+                        player.displayClientMessage(Component.translatable("message.moon_dark.echo.sacrifice_hint"), true);
+                    }
+                    level.sendParticles(ParticleTypes.SOUL, plate.getX() + 0.5, plate.getY() + 0.2, plate.getZ() + 0.5,
+                            3, 0.25, 0.1, 0.25, 0.01);
+                }
+            }
+        }
         if (run.recording() || !player.isShiftKeyDown()) {
             run.sacrificeTicks = 0;
             return;

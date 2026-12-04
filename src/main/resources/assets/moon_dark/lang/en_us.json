@@ -90,7 +90,7 @@
   "message.moon_dark.shadow.rune_activated": "Rune activated (%s/%s): the shadow is pushed back but grows faster.",
   "message.moon_dark.shadow.exit_open": "✦ All runes are lit — the exit is open ✦",
   "message.moon_dark.shadow.caught": "The shadow caught you.",
-  "message.moon_dark.echo.start": "✦ Trial \"Echo\". Step on a recording circle and walk a route (up to %s s, Sneak to finish). Your echo repeats it while you do something else. ✦",
+  "message.moon_dark.echo.start": "✦ Trial \"Echo\". Step on a recording circle and walk a route (up to %s s, Sneak to finish): you return to the circle and your echo repeats the route. Plates hold doors, jam plates stop traps. The door by the sacrifice plate opens only for an echo left there forever (Sneak next to the echo). ✦",
   "message.moon_dark.echo.recording": "Recording echo: %s s (Sneak to finish)",
   "message.moon_dark.echo.no_echoes": "No echoes left: all were sacrificed.",
   "message.moon_dark.echo.record_start": "Recording started.",
@@ -101,5 +101,10 @@
   "message.moon_dark.echo.torch_gate_hint": "Torch altar: Sneak to put out a torch and open the short path",
   "message.moon_dark.echo.torch_gate_progress": "Torch fading: %s",
   "message.moon_dark.echo.torch_gate_last": "You cannot put out the last torch — take the long path.",
-  "message.moon_dark.echo.torch_gate_open": "The short path is open."
+  "message.moon_dark.echo.torch_gate_open": "The short path is open.",
+  "command.moon_dark.dungeon.not_in": "The player is not in the dungeon",
+  "command.moon_dark.dungeon.trial": "%s moves to the trial \"%s\"",
+  "message.moon_dark.shadow.emerged": "The shadow is on your trail — where you started. Keep moving.",
+  "message.moon_dark.echo.sacrifice_hint": "Sacrifice plate: an echo standing here does not hold the door. Stand next to the echo and hold Sneak — it stays here forever and opens the way.",
+  "message.moon_dark.echo.plate_hint": "A rune plate holds its door open while you or your echo stand on it."
 }

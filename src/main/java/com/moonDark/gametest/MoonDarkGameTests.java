@@ -269,6 +269,25 @@ public class MoonDarkGameTests {
     }
 
     @GameTest(template = PLATFORM)
+    public static void shadowCutsLoops(GameTestHelper helper) {
+        // Игрок пробежал квадрат 10×10 и вернулся к началу: тень у начала срезает всю петлю
+        MovementRecording rec = new MovementRecording();
+        double[][] corners = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0.3}};
+        for (int c = 0; c + 1 < corners.length; c++) {
+            for (int k = 0; k < 20; k++) {
+                double t = k / 20.0;
+                rec.add(corners[c][0] + (corners[c + 1][0] - corners[c][0]) * t, 0,
+                        corners[c][1] + (corners[c + 1][1] - corners[c][1]) * t, 0);
+            }
+        }
+        rec.add(0, 0, 0.3, 0);
+        double jump = rec.shortcut(new Vec3(0, 0, 0), 0, 6, 1.2);
+        helper.assertTrue(jump > 35, "Тень у начала петли прыгает к её концу: " + jump);
+        helper.assertTrue(rec.shortcut(new Vec3(10, 0, 0), 10, 6, 1.2) < 0, "Без пересечения следа срезать нечего");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
     public static void hallPlansAreSolvable(GameTestHelper helper) {
         // «Тень»: три руны и выход достижимы, закрытая по таймеру дверь путь не отрезает,
         // а дверь выхода действительно его закрывает

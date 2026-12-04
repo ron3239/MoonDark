@@ -28,7 +28,9 @@ import java.util.*;
  * Испытание 2 «Тень» (геймкарта, раздел 5): быстрые решения.
  * <ul>
  *     <li>Тень идёт <b>по записанному следу</b> игрока с задержкой и не ищет путь сама.
- *     Она чуть быстрее бегущего игрока, поэтому остановка опасна. Касание — смерть.</li>
+ *     Она быстрее бегущего игрока, поэтому остановка опасна. Касание — смерть.
+ *     Сильно отставшая тень ускоряется, а если след пересёк сам себя (петля, бег по кругу,
+ *     возврат из тупика), тень срезает петлю.</li>
  *     <li>На обучающем участке (до маркера {@code training_end}) тень медленнее.</li>
  *     <li>Три рунных маяка: постоять рядом ~2 с. Активация отбрасывает тень назад по следу,
  *     но после неё тень быстрее. Все три руны открывают дверь к выходу.</li>
@@ -50,6 +52,12 @@ public final class ShadowTrial {
     private static final double PRESSURE_RANGE = 18.0;
     private static final double EXIT_RADIUS = 1.5;
     private static final int PRESSURE_SYNC_INTERVAL = 4;
+    /** Петля: точка следа должна быть дальше по следу хотя бы на столько блоков… */
+    private static final double LOOP_MIN_AHEAD = 6.0;
+    /** …и проходить ближе этого расстояния по горизонтали. */
+    private static final double LOOP_RADIUS = 1.2;
+    /** Сколько тиков после руны тень не срезает петли. */
+    private static final int RUNE_SHORTCUT_GRACE = 80;
 
     private final Map<UUID, Run> runs = new HashMap<>();
 
@@ -74,6 +82,8 @@ public final class ShadowTrial {
         double speedBonus;
         int shadowId = -1;
         int heartbeatCooldown;
+        /** После руны тень какое-то время не срезает петли, иначе отбрасывание сразу теряется. */
+        int shortcutCooldown;
         float lastPressure = -1;
         boolean exitOpen;
         final Set<String> closedTimedDoors = new HashSet<>();
@@ -106,6 +116,21 @@ public final class ShadowTrial {
 
     public boolean isRunning(ServerPlayer player) {
         return runs.containsKey(player.getUUID());
+    }
+
+    /** Сколько рун активировано в текущем прохождении (для проверок), или -1. */
+    public int activeRunes(ServerPlayer player) {
+        Run run = runs.get(player.getUUID());
+        return run == null ? -1 : run.activeRunes();
+    }
+
+    /** Состояние прохождения одной строкой (для проверок и отладки). */
+    public String debugState(ServerPlayer player) {
+        Run run = runs.get(player.getUUID());
+        if (run == null) return "не идёт";
+        return String.format(java.util.Locale.ROOT, "тик=%d обучение=%s руны=%d/%d тень=%.1f след=%.1f id=%d выход=%s",
+                run.ticks, run.training, run.activeRunes(), run.runes.size(), run.shadowDistance,
+                run.trail.length(), run.shadowId, run.exitOpen);
     }
 
     /** Остановить испытание (смерть, выход, конец): убрать тень, погасить виньетку. */
@@ -206,6 +231,7 @@ public final class ShadowTrial {
         run.hall.style().setRune(level, rune, true);
         run.shadowDistance = Math.max(0, run.shadowDistance - MoonDarkConfig.SHADOW_PUSHBACK.get());
         run.speedBonus += MoonDarkConfig.SHADOW_SPEEDUP.get();
+        run.shortcutCooldown = RUNE_SHORTCUT_GRACE;
         level.playSound(null, rune, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.0F, 0.8F);
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, rune.getX() + 0.5, rune.getY() + 1, rune.getZ() + 0.5,
                 40, 0.6, 1.0, 0.6, 0.05);
@@ -228,13 +254,29 @@ public final class ShadowTrial {
             sendPressure(player, run, 0);
             return false;
         }
-        TrialPhantomEntity shadow = shadowEntity(level, run);
+        TrialPhantomEntity shadow = shadowEntity(player, level, run);
         if (shadow == null) return false;
 
         double factor = run.training
                 ? MoonDarkConfig.SHADOW_TRAINING_SPEED.get()
                 : MoonDarkConfig.SHADOW_SPEED.get() + run.speedBonus;
+        // Сильно отставшая тень догоняет быстрее: убежать далеко и переждать нельзя
+        if (!run.training && run.trail.length() - run.shadowDistance > MoonDarkConfig.SHADOW_CATCH_UP_DISTANCE.get()) {
+            factor *= MoonDarkConfig.SHADOW_CATCH_UP_FACTOR.get();
+        }
         run.shadowDistance = Math.min(run.trail.length(), run.shadowDistance + factor * PLAYER_SPRINT_PER_TICK);
+
+        // Путь замкнулся на себя: тень срезает петлю (геймкарта: «места, где путь замыкается на себя»)
+        if (run.shortcutCooldown > 0) run.shortcutCooldown--;
+        if (!run.training && run.shortcutCooldown == 0 && MoonDarkConfig.SHADOW_LOOP_SHORTCUT.get()) {
+            double jump = run.trail.shortcut(run.trail.positionAtDistance(run.shadowDistance), run.shadowDistance,
+                    LOOP_MIN_AHEAD, LOOP_RADIUS);
+            if (jump > 0) {
+                run.shadowDistance = jump;
+                Vec3 at = run.trail.positionAtDistance(jump);
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 20, 0.3, 0.6, 0.3, 0.05);
+            }
+        }
 
         Vec3 pos = run.trail.positionAtDistance(run.shadowDistance);
         shadow.follow(pos, run.trail.yawAtDistance(run.shadowDistance));
@@ -259,7 +301,7 @@ public final class ShadowTrial {
         return false;
     }
 
-    private TrialPhantomEntity shadowEntity(ServerLevel level, Run run) {
+    private TrialPhantomEntity shadowEntity(ServerPlayer player, ServerLevel level, Run run) {
         if (run.shadowId >= 0 && level.getEntity(run.shadowId) instanceof TrialPhantomEntity existing && existing.isAlive()) {
             return existing;
         }
@@ -268,8 +310,10 @@ public final class ShadowTrial {
         Vec3 start = run.trail.position(0);
         shadow.follow(start, run.trail.yaw(0));
         level.addFreshEntity(shadow);
+        level.sendParticles(ParticleTypes.SQUID_INK, start.x, start.y + 1, start.z, 40, 0.4, 0.9, 0.4, 0.02);
         level.playSound(null, BlockPos.containing(start), SoundEvents.WARDEN_EMERGE, SoundSource.HOSTILE, 0.7F, 1.4F);
         run.shadowId = shadow.getId();
+        player.sendSystemMessage(Component.translatable("message.moon_dark.shadow.emerged"));
         return shadow;
     }
 

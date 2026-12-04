@@ -26,6 +26,9 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue CALCULATION_MOVE_TICKS;
     public static final ModConfigSpec.DoubleValue SHADOW_SPEED;
     public static final ModConfigSpec.DoubleValue SHADOW_TRAINING_SPEED;
+    public static final ModConfigSpec.DoubleValue SHADOW_CATCH_UP_DISTANCE;
+    public static final ModConfigSpec.DoubleValue SHADOW_CATCH_UP_FACTOR;
+    public static final ModConfigSpec.BooleanValue SHADOW_LOOP_SHORTCUT;
     public static final ModConfigSpec.IntValue SHADOW_DELAY_TICKS;
     public static final ModConfigSpec.IntValue SHADOW_RUNE_TICKS;
     public static final ModConfigSpec.DoubleValue SHADOW_RUNE_RADIUS;
@@ -79,10 +82,20 @@ public final class MoonDarkConfig {
         b.comment("Испытание «Тень»: погоня по следу игрока").push("shadow");
         SHADOW_SPEED = b
                 .comment("Скорость тени относительно максимальной скорости игрока (бег ≈ 5,6 блока/с). TODO(balance)")
-                .defineInRange("speedFactor", 1.05, 0.1, 3.0);
+                .defineInRange("speedFactor", 1.15, 0.1, 3.0);
         SHADOW_TRAINING_SPEED = b
                 .comment("Скорость тени на обучающем участке. TODO(balance)")
-                .defineInRange("trainingSpeedFactor", 0.6, 0.1, 3.0);
+                .defineInRange("trainingSpeedFactor", 0.7, 0.1, 3.0);
+        SHADOW_CATCH_UP_DISTANCE = b
+                .comment("Если тень отстала по следу дальше этого, она догоняет быстрее, блоки. TODO(balance)")
+                .defineInRange("catchUpDistance", 22.0, 4.0, 500.0);
+        SHADOW_CATCH_UP_FACTOR = b
+                .comment("Во сколько раз тень ускоряется, когда сильно отстала. TODO(balance)")
+                .defineInRange("catchUpFactor", 1.5, 1.0, 5.0);
+        SHADOW_LOOP_SHORTCUT = b
+                .comment("Срезать петли: если след пересёк сам себя, тень перескакивает на более позднюю часть",
+                        "(бег по кругу не спасает)")
+                .define("loopShortcut", true);
         SHADOW_DELAY_TICKS = b
                 .comment("Задержка: через сколько тиков после старта тень выходит на след. TODO(balance)")
                 .defineInRange("delayTicks", 60, 0, 20 * 60);

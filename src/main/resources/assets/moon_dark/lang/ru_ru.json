@@ -90,7 +90,7 @@
   "message.moon_dark.shadow.rune_activated": "Руна активирована (%s/%s): тень отброшена, но стала быстрее.",
   "message.moon_dark.shadow.exit_open": "✦ Все руны горят — выход открыт ✦",
   "message.moon_dark.shadow.caught": "Тень настигла тебя.",
-  "message.moon_dark.echo.start": "✦ Испытание «Эхо». Встань на круг записи и пройди маршрут (до %s с, Shift — закончить). Эхо повторит его, пока ты занят другим. ✦",
+  "message.moon_dark.echo.start": "✦ Испытание «Эхо». Встань на круг записи и пройди маршрут (до %s с, Shift — закончить): ты вернёшься к кругу, а эхо повторит путь. Плиты держат двери, заслонки глушат ловушки. Дверь у плиты жертвы откроет только эхо, оставленное на ней навсегда (Shift рядом с эхо). ✦",
   "message.moon_dark.echo.recording": "Запись эха: %s с (Shift — закончить)",
   "message.moon_dark.echo.no_echoes": "Эхо больше нет: все отданы в жертву.",
   "message.moon_dark.echo.record_start": "Запись началась.",
@@ -101,5 +101,10 @@
   "message.moon_dark.echo.torch_gate_hint": "Алтарь факела: Shift — погасить факел и открыть короткий путь",
   "message.moon_dark.echo.torch_gate_progress": "Факел гаснет: %s",
   "message.moon_dark.echo.torch_gate_last": "Последний факел гасить нельзя — остаётся длинный путь.",
-  "message.moon_dark.echo.torch_gate_open": "Короткий путь открыт."
+  "message.moon_dark.echo.torch_gate_open": "Короткий путь открыт.",
+  "command.moon_dark.dungeon.not_in": "Игрок не в данже",
+  "command.moon_dark.dungeon.trial": "%s переходит к испытанию «%s»",
+  "message.moon_dark.shadow.emerged": "Тень вышла на твой след — там, откуда ты начал. Не стой на месте.",
+  "message.moon_dark.echo.sacrifice_hint": "Плита жертвы: эхо на ней не держит дверь. Встань рядом с эхо и зажми Shift — оно останется здесь навсегда и откроет путь.",
+  "message.moon_dark.echo.plate_hint": "Рунная плита держит дверь, пока на ней стоишь ты или твоё эхо."
 }
