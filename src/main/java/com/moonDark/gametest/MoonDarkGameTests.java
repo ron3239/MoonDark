@@ -402,4 +402,31 @@ public class MoonDarkGameTests {
             helper.succeed();
         });
     }
+
+    @GameTest(template = PLATFORM)
+    public static void classDistributionModes(GameTestHelper helper) {
+        var mode = com.moonDark.config.MoonDarkConfig.CLASS_DISTRIBUTION;
+        var limit = com.moonDark.config.MoonDarkConfig.CLASS_LIMITS.get(PlayerClass.CONTRACTOR);
+        var oldMode = mode.get();
+        int oldLimit = limit.get();
+        Player a = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player b = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player c = helper.makeMockPlayer(GameType.SURVIVAL);
+        try {
+            mode.set(com.moonDark.playerclass.ClassDistribution.LIMITED);
+            limit.set(2);
+            helper.assertTrue(PlayerClasses.assign(a, server(helper), PlayerClass.CONTRACTOR) == PlayerClasses.AssignResult.OK, "Первый");
+            helper.assertTrue(PlayerClasses.assign(b, server(helper), PlayerClass.CONTRACTOR) == PlayerClasses.AssignResult.OK, "Второй в лимите 2");
+            helper.assertTrue(PlayerClasses.assign(c, server(helper), PlayerClass.CONTRACTOR) == PlayerClasses.AssignResult.TAKEN, "Третий сверх лимита");
+            mode.set(com.moonDark.playerclass.ClassDistribution.UNLIMITED);
+            helper.assertTrue(PlayerClasses.assign(c, server(helper), PlayerClass.CONTRACTOR) == PlayerClasses.AssignResult.OK, "Без лимита — можно");
+        } finally {
+            PlayerClasses.reset(a, server(helper));
+            PlayerClasses.reset(b, server(helper));
+            PlayerClasses.reset(c, server(helper));
+            mode.set(oldMode);
+            limit.set(oldLimit);
+        }
+        helper.succeed();
+    }
 }

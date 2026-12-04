@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -78,6 +79,23 @@ public final class PlayerClasses {
         return ClassWorldData.get(server).getHolder(playerClass);
     }
 
+    /** Сколько игроков может занимать класс при текущем режиме распределения. */
+    public static int limit(PlayerClass playerClass) {
+        return switch (MoonDarkConfig.CLASS_DISTRIBUTION.get()) {
+            case UNIQUE -> 1;
+            case LIMITED -> MoonDarkConfig.CLASS_LIMITS.get(playerClass).get();
+            case UNLIMITED -> Integer.MAX_VALUE;
+        };
+    }
+
+    /** Может ли игрок взять класс: есть свободное место или он его уже занимает. */
+    public static boolean canTake(MinecraftServer server, PlayerClass playerClass, UUID player) {
+        if (playerClass.isNone()) return true;
+        Set<UUID> holders = ClassWorldData.get(server).getHolders(playerClass);
+        if (holders.contains(player)) return true;
+        return holders.size() < limit(playerClass);
+    }
+
     // ==================== ИЗМЕНЕНИЕ ====================
 
     /**
@@ -96,11 +114,8 @@ public final class PlayerClasses {
         if (current == newClass) return AssignResult.ALREADY_HAS;
 
         ClassWorldData world = ClassWorldData.get(server);
-        if (!newClass.isNone() && MoonDarkConfig.CLASSES_UNIQUE_PER_WORLD.get()) {
-            Optional<UUID> holder = world.getHolder(newClass);
-            if (holder.isPresent() && !holder.get().equals(player.getUUID())) {
-                return AssignResult.TAKEN;
-            }
+        if (!newClass.isNone() && !canTake(server, newClass, player.getUUID())) {
+            return AssignResult.TAKEN;
         }
 
         if (!current.isNone()) {
@@ -108,7 +123,7 @@ public final class PlayerClasses {
         }
         world.releaseAll(player.getUUID());
         if (!newClass.isNone()) {
-            world.setHolder(newClass, player.getUUID());
+            world.addHolder(newClass, player.getUUID());
         }
 
         data(player).setPlayerClass(newClass);

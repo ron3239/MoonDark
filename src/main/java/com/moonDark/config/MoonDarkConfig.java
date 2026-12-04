@@ -15,7 +15,9 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec SPEC;
 
     // ===== Классы =====
-    public static final ModConfigSpec.BooleanValue CLASSES_UNIQUE_PER_WORLD;
+    public static final ModConfigSpec.EnumValue<com.moonDark.playerclass.ClassDistribution> CLASS_DISTRIBUTION;
+    public static final java.util.Map<com.moonDark.playerclass.PlayerClass, ModConfigSpec.IntValue> CLASS_LIMITS =
+            new java.util.EnumMap<>(com.moonDark.playerclass.PlayerClass.class);
 
     // ===== Данж 40-го дня =====
     public static final ModConfigSpec.IntValue DREAM_DAY;
@@ -50,10 +52,16 @@ public final class MoonDarkConfig {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
         b.comment("Классы игроков (Монарх, Тинкер, Драконовод, Договорщик, Живописец)").push("classes");
-        CLASSES_UNIQUE_PER_WORLD = b
-                .comment("Каждый класс в мире может занимать только один игрок.",
-                        "Геймкарта: «утверждено ранее, нужно подтвердить». TODO(author)")
-                .define("uniquePerWorld", true);
+        CLASS_DISTRIBUTION = b
+                .comment("Сколько игроков может занимать один класс:",
+                        "UNIQUE — только один; LIMITED — лимит из раздела limits; UNLIMITED — без ограничений")
+                .defineEnum("distribution", com.moonDark.playerclass.ClassDistribution.UNIQUE);
+        b.comment("Лимиты игроков на класс для режима LIMITED").push("limits");
+        for (com.moonDark.playerclass.PlayerClass cls : com.moonDark.playerclass.PlayerClass.values()) {
+            if (cls.isNone()) continue;
+            CLASS_LIMITS.put(cls, b.defineInRange(cls.id(), 2, 1, 1000));
+        }
+        b.pop();
         b.pop();
 
         b.comment("Данж 40-го дня (Чистилище Малхора)").push("dungeon");

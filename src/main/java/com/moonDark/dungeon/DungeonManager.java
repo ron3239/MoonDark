@@ -120,11 +120,8 @@ public class DungeonManager {
         if (PlayerClasses.hasClass(player)) {
             return Optional.of(Component.translatable("message.moon_dark.dust.has_class"));
         }
-        if (MoonDarkConfig.CLASSES_UNIQUE_PER_WORLD.get()) {
-            Optional<UUID> holder = PlayerClasses.holderOf(player.server, PlayerClass.MONARCH);
-            if (holder.isPresent() && !holder.get().equals(player.getUUID())) {
-                return Optional.of(Component.translatable("message.moon_dark.dust.monarch_taken"));
-            }
+        if (!PlayerClasses.canTake(player.server, PlayerClass.MONARCH, player.getUUID())) {
+            return Optional.of(Component.translatable("message.moon_dark.dust.monarch_taken"));
         }
         if (!dream.isDreamDayReached(dreamDay())) {
             return Optional.of(Component.translatable("message.moon_dark.dust.too_early",
