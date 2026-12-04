@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -53,10 +54,19 @@ public final class HackVisuals {
     /** Источник буферов для отрисовки сущности: подменяется только у взломанных. */
     public static MultiBufferSource apply(Entity entity, MultiBufferSource buffers) {
         pending = null;
-        if (!ShadowMark.isMarked(entity)) return buffers;
+        if (!isShadow(entity)) return buffers;
         MultiBufferSource wrapped = active.wrap(entity, buffers);
         if (wrapped instanceof ShadowPass pass) pending = pass;
         return wrapped;
+    }
+
+    /**
+     * Теневая ли сущность. Части составных мобов (сегменты наги, головы гидры) — отдельные
+     * сущности {@link PartEntity}: они берут метку у родителя.
+     */
+    public static boolean isShadow(Entity entity) {
+        if (ShadowMark.isMarked(entity)) return true;
+        return entity instanceof PartEntity<?> part && part.getParent() != null && ShadowMark.isMarked(part.getParent());
     }
 
     /** Сразу после {@code EntityRenderer.render}: дорисовать слои варианта. */
