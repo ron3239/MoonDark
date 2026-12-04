@@ -39,6 +39,14 @@ public class EnergySphereManager {
             return true;
         }
 
+        // Ранг IV: групповые ульты открываются с уровня unlocks.ultimates (20)
+        int need = com.moonDark.config.MoonDarkConfig.UNLOCK_ULTIMATES_LEVEL.get();
+        if (!com.moonDark.playerclass.PlayerClasses.isMonarch(player)
+                || com.moonDark.player.MonarchManager.get(player).getLevel() < need) {
+            player.displayClientMessage(Component.translatable("message.moon_dark.unlock.ultimates", need), true);
+            return false;
+        }
+
         ShadowArmy army = ArmyManager.getArmy(player);
 
         List<ShadowMageEntity> magesOnField = new ArrayList<>();

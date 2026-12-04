@@ -130,5 +130,6 @@
   "hud.moon_dark.amulet_ready": "Амулет: готов",
   "hud.moon_dark.amulet_cooldown": "Амулет: %s с",
   "hud.moon_dark.amulet_locked": "Амулет: с %s уровня",
-  "hud.moon_dark.warriors": "Воинов на поле: %s"
+  "hud.moon_dark.warriors": "Воинов на поле: %s",
+  "message.moon_dark.unlock.ultimates": "Групповые ульты откроются на %s уровне Монарха"
 }

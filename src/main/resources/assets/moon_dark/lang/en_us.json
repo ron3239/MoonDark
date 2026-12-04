@@ -130,5 +130,6 @@
   "hud.moon_dark.amulet_ready": "Amulet: ready",
   "hud.moon_dark.amulet_cooldown": "Amulet: %s s",
   "hud.moon_dark.amulet_locked": "Amulet: from level %s",
-  "hud.moon_dark.warriors": "Warriors on the field: %s"
+  "hud.moon_dark.warriors": "Warriors on the field: %s",
+  "message.moon_dark.unlock.ultimates": "Group ultimates unlock at Monarch level %s"
 }
