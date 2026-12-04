@@ -49,7 +49,11 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public final class VisualTestHarness {
 
-    public static final boolean ENABLED = Boolean.getBoolean("moondark.visualTest");
+    /** showcase — подборка мобов и замер; compat — все мобы тестовых модов по очереди. */
+    public static final String MODE = System.getProperty("moondark.visualTest", "");
+    public static final boolean ENABLED = !MODE.isEmpty() && !MODE.equals("false");
+    /** Пространства имён модов, мобов которых обходит режим compat. */
+    private static final List<String> COMPAT_MODS = List.of("mowziesmobs", "twilightforest");
 
     private static final int FLOOR_Y = -60;
     private static final int PERF_FRAMES = 400;
@@ -202,6 +206,11 @@ public final class VisualTestHarness {
                 "kill @e[type=!player]",
                 "gamemode spectator @a"));
 
+        if (MODE.equals("compat")) {
+            buildCompat(variant);
+            return;
+        }
+
         for (Case c : CASES) {
             Optional<EntityType<?>> type = EntityType.byString(c.entityId());
             if (type.isEmpty()) {
@@ -229,6 +238,55 @@ public final class VisualTestHarness {
         once(0, (m, s) -> s.execute(() -> discardTagged(s.overworld())));
         once(20, (m, s) -> writeReport());
         once(40, (m, s) -> m.stop());
+    }
+
+    /**
+     * Обход всех мобов тестовых модов: моб ставится, снимается, помечается той же командой
+     * {@code /md shadowmark}, что использует игрок, и снимается ещё раз. Если игра упадёт,
+     * в отчёте будет последний начатый моб.
+     */
+    private static void buildCompat(String variant) {
+        for (String mod : COMPAT_MODS) {
+            List<EntityType<?>> types = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.stream()
+                    .filter(t -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t).getNamespace().equals(mod))
+                    .filter(t -> t.getCategory() != net.minecraft.world.entity.MobCategory.MISC)
+                    .toList();
+            for (EntityType<?> type : types) {
+                String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+                String name = "compat/" + id.replace(':', '_');
+                float height = Math.min(12F, Math.max(0.8F, type.getDimensions().height()));
+                double distance = Math.max(3.5, 2.9 * height);
+                double eyeY = FLOOR_Y + height * 0.5;
+                once(5, (m, s) -> {
+                    report.add("compat.start=" + id);
+                    flushReport();
+                    commands(s, String.format(Locale.ROOT, "tp @a 0.5 %.2f %.2f 180 0", eyeY - 1.62, 0.5 + distance));
+                });
+                once(5, (m, s) -> s.execute(() -> spawnCase(s.overworld(),
+                        new Case(id, id, height, false, mob -> {
+                        }), type)));
+                step(25, (m, s) -> shot(m, name + "_original"));
+                once(0, (m, s) -> commands(s, "md shadowmark @e[tag=mdvt] true"));
+                step(25, (m, s) -> shot(m, name + "_" + variant));
+                once(0, (m, s) -> {
+                    report.add("compat.ok=" + id);
+                    s.execute(() -> discardTagged(s.overworld()));
+                });
+            }
+        }
+        once(20, (m, s) -> writeReport());
+        once(40, (m, s) -> m.stop());
+    }
+
+    /** Записать отчёт сразу: при вылете в нём останется последний шаг. */
+    private static void flushReport() {
+        try {
+            new File(outDir, "compat").mkdirs();
+            Files.writeString(new File(outDir, "report.txt").toPath(), String.join(System.lineSeparator(), report)
+                            + System.lineSeparator(),
+                    StandardCharsets.UTF_8);
+        } catch (IOException ignored) {
+        }
     }
 
     // ==================== ДЕЙСТВИЯ ====================

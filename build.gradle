@@ -48,6 +48,18 @@ repositories {
         }
     }
 
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Twilight Forest'
+                url = 'https://maven.tamaized.com/releases'
+            }
+        }
+        filter {
+            includeGroup 'team-twilight'
+        }
+    }
+
     maven {
         name = 'GeckoLib'
         url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
@@ -114,7 +126,8 @@ neoForge {
         visualTest {
             client()
             gameDirectory = project.file('run-visualtest')
-            systemProperty 'moondark.visualTest', 'true'
+            // -Pvisual=compat — обойти всех мобов тестовых модов
+            systemProperty 'moondark.visualTest', (project.findProperty('visual') ?: 'showcase').toString()
             programArguments.addAll '--width', '1280', '--height', '720'
         }
 
@@ -174,6 +187,7 @@ dependencies {
     // ===== ЭКСПЕРИМЕНТ (этап 3а): чужие мобы для проверки совместимости, только в dev-запуске =====
     localRuntime "maven.modrinth:guard-villagers:2.4.12"   // ванильная модель человека, броня и оружие
     localRuntime "maven.modrinth:mowzies-mobs:1.8.2"       // GeckoLib-модели
+    localRuntime "team-twilight:twilightforest:4.6.3028:universal" // составные мобы: нага, гидра
 }
 
 // Съёмке не нужно окно доступности и пауза при потере фокуса
