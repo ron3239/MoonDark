@@ -52,6 +52,28 @@ public final class ClientHooks {
         return trialPressure;
     }
 
+    // ===== HUD Монарха: КД считаются локально от момента получения =====
+    private static long hudReceivedAt;
+    private static int hudAuraCooldown;
+    private static int hudAmuletCooldown;
+    private static int hudFieldWarriors;
+
+    public static void setMonarchHud(int auraCooldown, int amuletCooldown, int fieldWarriors) {
+        hudReceivedAt = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0;
+        hudAuraCooldown = auraCooldown;
+        hudAmuletCooldown = amuletCooldown;
+        hudFieldWarriors = fieldWarriors;
+    }
+
+    private static int elapsed() {
+        return Minecraft.getInstance().level == null ? 0
+                : (int) (Minecraft.getInstance().level.getGameTime() - hudReceivedAt);
+    }
+
+    public static int hudAuraCooldown() { return Math.max(0, hudAuraCooldown - elapsed()); }
+    public static int hudAmuletCooldown() { return Math.max(0, hudAmuletCooldown - elapsed()); }
+    public static int hudFieldWarriors() { return hudFieldWarriors; }
+
     @Nullable
     public static Player getLocalPlayer() {
         return Minecraft.getInstance().player;

@@ -124,5 +124,11 @@
   "message.moon_dark.army.no_target": "Нет цели под прицелом",
   "gui.moon_dark.radial.all": "Все классы",
   "gui.moon_dark.radial.filter": "Колесо мыши — класс воинов",
-  "key.moon_dark.army_menu": "Меню приказов армии (удерживать)"
+  "key.moon_dark.army_menu": "Меню приказов армии (удерживать)",
+  "hud.moon_dark.aura": "Аура %s / %s",
+  "hud.moon_dark.aura_cooldown": "Аура: восстановится через %s с",
+  "hud.moon_dark.amulet_ready": "Амулет: готов",
+  "hud.moon_dark.amulet_cooldown": "Амулет: %s с",
+  "hud.moon_dark.amulet_locked": "Амулет: с %s уровня",
+  "hud.moon_dark.warriors": "Воинов на поле: %s"
 }

@@ -151,6 +151,15 @@ public final class MonarchDefense {
             }
         }
         state.lastAbsorption = player.getAbsorptionAmount();
+
+        // HUD: раз в секунду, только своему клиенту
+        if (player.tickCount % 20 == 0 && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            int aura = (int) Math.max(0, state.auraCooldownUntil - now);
+            int amulet = (int) Math.max(0, state.amuletCooldownUntil - now);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
+                    new com.moonDark.network.SyncMonarchHudPacket(aura, amulet,
+                            ArmyManager.getArmy(player).getTotalActiveCount()));
+        }
     }
 
     private static void applyModifier(Player player, Holder<Attribute> attribute, ResourceLocation id, double amount) {

@@ -124,5 +124,11 @@
   "message.moon_dark.army.no_target": "No target under the crosshair",
   "gui.moon_dark.radial.all": "All classes",
   "gui.moon_dark.radial.filter": "Mouse wheel — warrior class",
-  "key.moon_dark.army_menu": "Army orders menu (hold)"
+  "key.moon_dark.army_menu": "Army orders menu (hold)",
+  "hud.moon_dark.aura": "Aura %s / %s",
+  "hud.moon_dark.aura_cooldown": "Aura: back in %s s",
+  "hud.moon_dark.amulet_ready": "Amulet: ready",
+  "hud.moon_dark.amulet_cooldown": "Amulet: %s s",
+  "hud.moon_dark.amulet_locked": "Amulet: from level %s",
+  "hud.moon_dark.warriors": "Warriors on the field: %s"
 }

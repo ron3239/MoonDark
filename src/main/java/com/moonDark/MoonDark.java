@@ -43,6 +43,7 @@ public class MoonDark {
 
         // Конфиг сервера (балансные числа)
         modContainer.registerConfig(ModConfig.Type.SERVER, MoonDarkConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.CLIENT, com.moonDark.config.MoonDarkClientConfig.SPEC);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

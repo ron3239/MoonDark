@@ -66,6 +66,12 @@ public class ModMessages {
 
         // 8. Класс игрока
         registrar.playToClient(
+                SyncMonarchHudPacket.TYPE,
+                SyncMonarchHudPacket.CODEC,
+                SyncMonarchHudPacket::handleClient
+        );
+
+        registrar.playToClient(
                 TrialPressurePacket.TYPE,
                 TrialPressurePacket.CODEC,
                 TrialPressurePacket::handleClient

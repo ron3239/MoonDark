@@ -19,6 +19,16 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public class ClientEvents {
 
+    // ===== АУРА МОНАРХА НА МОДЕЛИ ИГРОКА =====
+    @SubscribeEvent
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        for (net.minecraft.client.resources.PlayerSkin.Model skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer) {
+                renderer.addLayer(new com.moonDark.client.MonarchAuraLayer(renderer));
+            }
+        }
+    }
+
     // ===== РЕГИСТРАЦИЯ РЕНДЕРЕРОВ =====
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
