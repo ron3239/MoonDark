@@ -223,19 +223,19 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
             // Поэтому затемняем прямо цвет вершин.
             if (RenderTypeInfo.isAtlas(texture.get())) {
                 atlasTinted.add(texture.get().toString());
-                return new TintConsumer(buffers.getBuffer(type));
+                return TeeConsumer.tinted(buffers, type, TextureShadowVisual::tintItem);
             }
             Entry e = entry(texture.get(), RenderTypeInfo.isEmissive(type));
             if (!e.ok()) {
                 VertexRecorder rec = fallback.computeIfAbsent(
                         ShadowRenderTypes.veil(texture.get(), RenderTypeInfo.isLayered(type)), k -> VertexRecorder.obtain());
-                return new TeeConsumer(buffers.getBuffer(type), rec);
+                return TeeConsumer.recording(buffers, type, rec);
             }
-            VertexConsumer base = buffers.getBuffer(remap(type, e.shadow()));
-            if (e.mask() == null) return base;
+            RenderType shadowType = remap(type, e.shadow());
+            if (e.mask() == null) return buffers.getBuffer(shadowType);
             VertexRecorder rec = glow.computeIfAbsent(ShadowRenderTypes.glow(e.mask(), RenderTypeInfo.isLayered(type)),
                     k -> VertexRecorder.obtain().filter(e::glowsIn));
-            return new TeeConsumer(base, rec);
+            return TeeConsumer.recording(buffers, shadowType, rec);
         }
 
         @Override
@@ -253,63 +253,12 @@ public final class TextureShadowVisual implements HackVisual, VisualTestHarness.
         }
     }
 
-    /** Затемняет цвет вершин в тёмно-фиолетовый (для предметов из атласа). */
-    private static final class TintConsumer implements VertexConsumer {
-        private final VertexConsumer delegate;
-
-        TintConsumer(VertexConsumer delegate) {
-            this.delegate = delegate;
-        }
-
-        private static int tint(int argb) {
-            int r = ((argb >> 16) & 0xFF) * 70 / 255;
-            int g = ((argb >> 8) & 0xFF) * 34 / 255;
-            int b = (argb & 0xFF) * 110 / 255;
-            return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
-        }
-
-        @Override
-        public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light,
-                              float nx, float ny, float nz) {
-            delegate.addVertex(x, y, z, tint(color), u, v, overlay, light, nx, ny, nz);
-        }
-
-        @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            delegate.addVertex(x, y, z);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
-            int c = tint((a << 24) | (r << 16) | (g << 8) | b);
-            delegate.setColor((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, a);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv(float u, float v) {
-            delegate.setUv(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv1(int u, int v) {
-            delegate.setUv1(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setUv2(int u, int v) {
-            delegate.setUv2(u, v);
-            return this;
-        }
-
-        @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            delegate.setNormal(x, y, z);
-            return this;
-        }
+    /** Затемняет цвет вершин предмета в тёмно-фиолетовый. */
+    private static int tintItem(int argb) {
+        int r = ((argb >> 16) & 0xFF) * 70 / 255;
+        int g = ((argb >> 8) & 0xFF) * 34 / 255;
+        int b = (argb & 0xFF) * 110 / 255;
+        return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
     // ==================== ОТЧЁТ ====================
