@@ -486,4 +486,21 @@ public class MoonDarkGameTests {
         helper.assertTrue(Math.abs(b1 - 5.5F) < 1e-4 && Math.abs(b10 - 28F) < 1e-4, "Бонус меча 3 + 2,5×уровень: " + b1 + ", " + b10);
         helper.succeed();
     }
+
+    @GameTest(template = PLATFORM)
+    public static void warriorRolesFollowGameMap(GameTestHelper helper) {
+        var level = helper.getLevel();
+        java.util.function.Function<net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.LivingEntity>,
+                com.moonDark.entity.ShadowRole> role = type -> com.moonDark.utils.ShadowRoles.determine(type.create(level));
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.WITCH) == com.moonDark.entity.ShadowRole.HEALER, "Ведьма — целитель (тег)");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.EVOKER) == com.moonDark.entity.ShadowRole.HEALER, "Эвокер — целитель (тег)");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.SKELETON) == com.moonDark.entity.ShadowRole.MAGE, "Скелет — маг (дальняя атака)");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.IRON_GOLEM) == com.moonDark.entity.ShadowRole.TANK, "Железный голем — танк");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.RAVAGER) == com.moonDark.entity.ShadowRole.TANK, "Разоритель — танк");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.ZOMBIE) == com.moonDark.entity.ShadowRole.SWORDSMAN, "Зомби — мечник");
+        var villager = role.apply(net.minecraft.world.entity.EntityType.VILLAGER);
+        helper.assertTrue(villager == com.moonDark.entity.ShadowRole.CRAFTSMAN || villager == com.moonDark.entity.ShadowRole.SWORDSMAN,
+                "Житель — ремесленник с шансом, иначе мечник");
+        helper.succeed();
+    }
 }

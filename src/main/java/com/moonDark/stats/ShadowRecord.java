@@ -20,7 +20,8 @@ public class ShadowRecord {
     // === ИДЕНТИФИКАЦИЯ ===
     private String id;              // Уникальный ID (например, "zombie_1", "skeleton_elite")
     private String name;            // Имя моба для отображения в GUI (можно переименовать)
-    private WarriorType warriorType;    // Оригинальный тип моба (например, "minecraft:zombie")
+    private WarriorType warriorType;    // Шаблон воина (мечник или маг)
+    private com.moonDark.entity.ShadowRole role = com.moonDark.entity.ShadowRole.SWORDSMAN; // Класс воина
 
     // === ХАРАКТЕРИСТИКИ ===
     private double maxHealth;       // Максимальное здоровье
@@ -63,6 +64,7 @@ public class ShadowRecord {
         this.id = id;
         this.name = original.getName().getString();
         this.warriorType = determineWarriorType(original);
+        this.role = com.moonDark.utils.ShadowRoles.determine(original);
 
 
         // Характеристики
@@ -107,6 +109,9 @@ public class ShadowRecord {
         this.name = tag.getString("Name");
         String typeName = tag.getString("warriorType");
         this.warriorType = WarriorType.byName(typeName);
+        // Старые записи без роли: маг остаётся магом, остальные — мечники
+        this.role = tag.contains("ShadowRole") ? com.moonDark.entity.ShadowRole.byId(tag.getString("ShadowRole"))
+                : warriorType == WarriorType.MAGE ? com.moonDark.entity.ShadowRole.MAGE : com.moonDark.entity.ShadowRole.SWORDSMAN;
 
         this.maxHealth = tag.getDouble("MaxHealth");
         this.attackDamage = tag.getDouble("AttackDamage");
@@ -152,6 +157,7 @@ public class ShadowRecord {
         tag.putString("Id", id);
         tag.putString("Name", name);
         tag.putString("warriorType", warriorType.getName());
+        tag.putString("ShadowRole", role.id());
 
         tag.putDouble("MaxHealth", maxHealth);
         tag.putDouble("AttackDamage", attackDamage);
@@ -309,6 +315,7 @@ public class ShadowRecord {
     public double getTotalDamage() { return damageDealt; }
     public int getCurrentRank() {return currentRank;}
     public WarriorType getWarriorType() { return warriorType; }
+    public com.moonDark.entity.ShadowRole getRole() { return role; }
 
     /**
      * Возвращает текущий опыт

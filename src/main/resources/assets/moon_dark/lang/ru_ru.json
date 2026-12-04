@@ -108,5 +108,10 @@
   "message.moon_dark.echo.sacrifice_hint": "Плита жертвы: эхо на ней не держит дверь. Встань рядом с эхо и зажми Shift — оно останется здесь навсегда и откроет путь.",
   "message.moon_dark.echo.plate_hint": "Рунная плита держит дверь, пока на ней стоишь ты или твоё эхо.",
   "message.moon_dark.calculation.promotion": "Пешка дошла до края доски и стала ферзём.",
-  "message.moon_dark.unlock.castling": "Рокировка откроется на %s уровне Монарха"
+  "message.moon_dark.unlock.castling": "Рокировка откроется на %s уровне Монарха",
+  "shadow_role.moon_dark.swordsman": "Мечник",
+  "shadow_role.moon_dark.mage": "Маг",
+  "shadow_role.moon_dark.tank": "Танк",
+  "shadow_role.moon_dark.healer": "Целитель",
+  "shadow_role.moon_dark.craftsman": "Ремесленник"
 }

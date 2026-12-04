@@ -32,6 +32,9 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_MAX;
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_EXPONENT;
     public static final ModConfigSpec.IntValue ARMY_FIELD_LIMIT;
+    public static final ModConfigSpec.DoubleValue CRAFTSMAN_CHANCE;
+    public static final ModConfigSpec.DoubleValue TANK_MIN_HEALTH;
+    public static final ModConfigSpec.DoubleValue TANK_MIN_WIDTH;
     public static final ModConfigSpec.IntValue UNLOCK_CASTLING_LEVEL;
     public static final ModConfigSpec.IntValue UNLOCK_AMULET_LEVEL;
     public static final ModConfigSpec.IntValue UNLOCK_ULTIMATES_LEVEL;
@@ -109,6 +112,12 @@ public final class MoonDarkConfig {
         b.comment("Армия").push("army");
         ARMY_FIELD_LIMIT = b.comment("Сколько коллекционных воинов может быть на поле; 0 — без лимита (геймкарта: «не ограничено»)")
                 .defineInRange("fieldLimit", 0, 0, 10000);
+        b.comment("Класс воина «по мобу» (В33): тег moon_dark:shadow_role/<роль> важнее этих правил").push("roles");
+        CRAFTSMAN_CHANCE = b.comment("Шанс, что взломанный житель станет ремесленником. TODO(balance)")
+                .defineInRange("craftsmanChance", 0.5, 0.0, 1.0);
+        TANK_MIN_HEALTH = b.comment("Танк: здоровье моба не меньше").defineInRange("tankMinHealth", 40.0, 1.0, 10000.0);
+        TANK_MIN_WIDTH = b.comment("Танк: или ширина моба не меньше, блоки").defineInRange("tankMinWidth", 1.4, 0.1, 50.0);
+        b.pop();
         b.pop();
         b.comment("Ранги: с какого уровня открываются возможности (геймкарта: рокировка ~5, амулет ~15, ульты от 20)")
                 .push("unlocks");

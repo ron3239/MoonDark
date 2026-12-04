@@ -45,6 +45,7 @@ public class ShadowAbilitiesSword {
     private static void transformToShadow(LivingEntity target, Player player) {
         ShadowEntity shadow = ShadowEntityFactory.createTemporaryFromMob(target, player);
         shadow.setOwner(player);
+        shadow.setRole(com.moonDark.utils.ShadowRoles.determine(target));
         StatsCalculator.applyStats(shadow);
 
         target.level().addFreshEntity(shadow);

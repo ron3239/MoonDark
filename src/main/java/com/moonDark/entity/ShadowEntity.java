@@ -36,6 +36,8 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     protected UUID ownerUUID;
     protected String recordId;
+    /** Класс воина: определяется исходным мобом при взломе. */
+    protected ShadowRole role = ShadowRole.SWORDSMAN;
     protected AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
     protected double lastDamageDealt = 0;
 
@@ -95,6 +97,14 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     public UUID getOwnerUUID() {
         return ownerUUID;
+    }
+
+    public ShadowRole getRole() {
+        return role;
+    }
+
+    public void setRole(ShadowRole role) {
+        this.role = role;
     }
 
     public void addXPToRecord(int damage, boolean isKill, boolean isBoss) {
@@ -178,6 +188,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
         if (ownerUUID != null) {
             tag.putUUID("OwnerUUID", ownerUUID);
         }
+        tag.putString("ShadowRole", role.id());
         if (recordId != null) {
             tag.putString("RecordId", recordId);
         }
@@ -191,6 +202,9 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
         if (tag.hasUUID("OwnerUUID")) {
             this.ownerUUID = tag.getUUID("OwnerUUID");
+        }
+        if (tag.contains("ShadowRole")) {
+            this.role = ShadowRole.byId(tag.getString("ShadowRole"));
         }
         if (tag.contains("RecordId")) {
             this.recordId = tag.getString("RecordId");

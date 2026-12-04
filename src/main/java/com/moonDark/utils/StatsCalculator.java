@@ -71,8 +71,9 @@ public class StatsCalculator {
         Player owner = getOwner(warrior);
         if (owner == null) return;
 
-        double finalDamage = calculateDamage(warrior);
-        double finalHealth = calculateHealth(warrior);
+        // Класс воина меняет характеристики: танк крепче, целитель и ремесленник слабее в бою
+        double finalDamage = calculateDamage(warrior) * warrior.getRole().damageMultiplier();
+        double finalHealth = calculateHealth(warrior) * warrior.getRole().healthMultiplier();
         double oldMaxHealth = warrior.getMaxHealth();
 
         warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(finalDamage);
@@ -98,7 +99,7 @@ public class StatsCalculator {
         double baseDamage = record.getAttackDamage();
         double warriorBonus = record.getBonusDamage();
         double monarchBonus = getMonarchDamageBonus(owner);
-        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus);
+        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier();
     }
 
     /**
@@ -112,7 +113,7 @@ public class StatsCalculator {
         double baseHealth = record.getMaxHealth();
         double warriorBonus = record.getBonusHealth();
         double monarchBonus = getMonarchHealthBonus(owner);
-        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus);
+        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().healthMultiplier();
     }
 
     /**
