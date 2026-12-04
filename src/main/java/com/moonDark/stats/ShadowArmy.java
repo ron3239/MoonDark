@@ -657,10 +657,10 @@ public class ShadowArmy {
     public double getTotalActiveDamage() {
         double total = 0;
         for (Mob w : eliteWarriors) {
-            if (w.isAlive()) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            if (w.isAlive() && w.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
         }
         for (Mob w : temporaryWarriors) {
-            if (w.isAlive()) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
+            if (w.isAlive() && w.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)) total += w.getAttributeValue(Attributes.ATTACK_DAMAGE);
         }
         return total;
     }

@@ -78,10 +78,11 @@ public class ShadowRecord {
 
         // Характеристики
         this.maxHealth = original.getMaxHealth();
-        this.attackDamage = original.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        this.movementSpeed = original.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        this.armor = original.getAttributeValue(Attributes.ARMOR);
-        this.knockbackResistance = original.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+        // У ведьмы, крипера, жителя нет атрибута урона — берём ванильное значение по умолчанию
+        this.attackDamage = attribute(original, Attributes.ATTACK_DAMAGE, 2.0);
+        this.movementSpeed = attribute(original, Attributes.MOVEMENT_SPEED, 0.25);
+        this.armor = attribute(original, Attributes.ARMOR, 0);
+        this.knockbackResistance = attribute(original, Attributes.KNOCKBACK_RESISTANCE, 0);
 
         // Состояние
         this.isFavorite = false;
@@ -440,4 +441,10 @@ public class ShadowRecord {
                 id, name, maxHealth, attackDamage, killsCount);
     }
 
+
+    private static double attribute(LivingEntity entity,
+                                    net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
+                                    double fallback) {
+        return entity.getAttributes().hasAttribute(attribute) ? entity.getAttributeValue(attribute) : fallback;
+    }
 }
