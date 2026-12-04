@@ -106,5 +106,6 @@
   "command.moon_dark.dungeon.trial": "%s moves to the trial \"%s\"",
   "message.moon_dark.shadow.emerged": "The shadow is on your trail — where you started. Keep moving.",
   "message.moon_dark.echo.sacrifice_hint": "Sacrifice plate: an echo standing here does not hold the door. Stand next to the echo and hold Sneak — it stays here forever and opens the way.",
-  "message.moon_dark.echo.plate_hint": "A rune plate holds its door open while you or your echo stand on it."
+  "message.moon_dark.echo.plate_hint": "A rune plate holds its door open while you or your echo stand on it.",
+  "message.moon_dark.calculation.promotion": "A pawn reached the edge of the board and became a queen."
 }

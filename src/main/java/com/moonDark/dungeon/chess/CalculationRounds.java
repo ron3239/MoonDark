@@ -3,32 +3,43 @@ package com.moonDark.dungeon.chess;
 import static com.moonDark.dungeon.chess.ChessPieceType.*;
 
 /**
- * Состав раундов испытания «Расчёт» (геймкарта, раздел 5): учебный раунд,
- * затем пешки, конь, ладья, ферзь и комбинации. Каждый раунд — новый набор фигур.
+ * Состав раундов испытания «Расчёт» (геймкарта, раздел 5). Фигуры <b>копятся</b>:
+ * в каждом раунде на доску выходят новые, а прежние остаются и ходят снова.
+ * Пешки идут к игроку и на последней горизонтали превращаются в ферзя.
  */
 public final class CalculationRounds {
 
-    private static final ChessPieceType[][] ROUNDS = {
-            {PAWN, PAWN},                         // 1. учебный, с подсказкой
-            {PAWN, PAWN, PAWN, PAWN},             // 2. пешки
-            {KNIGHT, KNIGHT},                     // 3. конь
-            {ROOK, ROOK},                         // 4. ладья
-            {QUEEN, KNIGHT},                      // 5. ферзь
-            {QUEEN, ROOK, KNIGHT, PAWN, PAWN}     // 6. комбинация
+    /** Какие фигуры выходят на доску в начале раунда (нумерация с 1). */
+    private static final ChessPieceType[][] ADDED = {
+            {PAWN, PAWN},      // 1. учебный, с подсказкой
+            {KNIGHT},          // 2. конь
+            {ROOK, PAWN},      // 3. ладья
+            {PAWN, PAWN},      // 4. пешки
+            {QUEEN},           // 5. ферзь
+            {KNIGHT}           // 6. второй конь
     };
+
+    /** Больше фигур на доске не бывает (в бесконечном режиме тренировки). */
+    public static final int MAX_PIECES = 12;
 
     private CalculationRounds() {
     }
 
     public static int count() {
-        return ROUNDS.length;
+        return ADDED.length;
     }
 
-    /** Фигуры раунда (нумерация с 1). Раунды после последнего повторяются без учебного. */
-    public static ChessPieceType[] pieces(int round) {
-        if (round <= ROUNDS.length) return ROUNDS[Math.max(1, round) - 1];
-        int cycle = ROUNDS.length - 1;
-        return ROUNDS[1 + (round - 2) % cycle];
+    /** Новые фигуры раунда. После последнего раунда (режим тренировки) добавляется по пешке. */
+    public static ChessPieceType[] added(int round) {
+        if (round <= ADDED.length) return ADDED[Math.max(1, round) - 1];
+        return new ChessPieceType[]{PAWN};
+    }
+
+    /** Сколько фигур выйдет на доску к концу раунда (без учёта сбитых и превращённых). */
+    public static int totalBy(int round) {
+        int n = 0;
+        for (int r = 1; r <= round; r++) n += added(r).length;
+        return Math.min(n, MAX_PIECES);
     }
 
     public static boolean isTraining(int round) {

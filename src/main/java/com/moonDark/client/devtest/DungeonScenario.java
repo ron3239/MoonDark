@@ -4,6 +4,8 @@ import com.moonDark.attachment.ModAttachments;
 import com.moonDark.dungeon.DungeonManager;
 import com.moonDark.dungeon.DungeonSession;
 import com.moonDark.dungeon.DungeonTrial;
+import com.moonDark.dungeon.chess.CalculationRounds;
+import com.moonDark.dungeon.chess.ChessArenaController;
 import com.moonDark.dungeon.hall.HallLayout;
 import com.moonDark.dungeon.hall.HallMarkers;
 import com.moonDark.dungeon.trial.EchoTrial;
@@ -108,6 +110,28 @@ final class DungeonScenario {
             DungeonManager.getInstance().enter(p);
         });
         r.expect("игрок в Чистилище", 100, DungeonScenario::inDungeon, DungeonScenario::state);
+
+        // ---------- «Расчёт»: фигуры копятся, игрок каждый раунд встаёт на безопасную клетку ----------
+        ChessArenaController chess = ChessArenaController.getInstance();
+        r.expect("«Расчёт» запущен", 200, chess::isInArena, p -> chess.debugState(p));
+        int[] lastCount = {0};
+        for (int round = 1; round <= CalculationRounds.count(); round++) {
+            int expectedRound = round;
+            r.expect("раунд " + round, 400, p -> chess.round(p) == expectedRound && chess.safeCell(p) != null,
+                    p -> chess.debugState(p) + " | " + state(p));
+            r.expect("фигур стало больше в раунде " + round, 5, p -> {
+                boolean more = chess.pieceCount(p) > lastCount[0];
+                lastCount[0] = chess.pieceCount(p);
+                return more;
+            }, p -> chess.debugState(p));
+            r.server("встать на безопасную клетку " + round, p -> {
+                BlockPos cell = chess.safeCell(p);
+                if (cell != null) p.teleportTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
+            });
+            if (round == 6) r.shot("calculation_round6");
+        }
+        r.expect("«Расчёт» пройден, дальше «Тень»", 400, p -> session(p).getTrial() == DungeonTrial.SHADOW
+                && session(p).getFuel() == 3, DungeonScenario::state);
 
         // ---------- «Тень», первая попытка ----------
         r.server("к «Тени»", p -> DungeonManager.getInstance().jumpToTrial(p, DungeonTrial.SHADOW));

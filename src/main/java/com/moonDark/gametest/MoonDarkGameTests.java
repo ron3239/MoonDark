@@ -228,17 +228,19 @@ public class MoonDarkGameTests {
     public static void calculationRoundsFollowGameMap(GameTestHelper helper) {
         helper.assertTrue(CalculationRounds.count() == 6, "Около шести раундов");
         helper.assertTrue(CalculationRounds.isTraining(1), "Первый раунд учебный");
-        for (ChessPieceType type : CalculationRounds.pieces(1)) {
+        for (ChessPieceType type : CalculationRounds.added(1)) {
             helper.assertTrue(type == ChessPieceType.PAWN, "Учебный раунд — только пешки");
         }
         boolean queenSeen = false;
         for (int round = 1; round <= CalculationRounds.count(); round++) {
-            for (ChessPieceType type : CalculationRounds.pieces(round)) {
+            helper.assertTrue(CalculationRounds.totalBy(round) > CalculationRounds.totalBy(round - 1),
+                    "Фигуры копятся: в раунде " + round + " их больше");
+            for (ChessPieceType type : CalculationRounds.added(round)) {
                 if (type == ChessPieceType.QUEEN) queenSeen = true;
             }
         }
         helper.assertTrue(queenSeen, "Ферзь участвует в испытании");
-        helper.assertTrue(CalculationRounds.pieces(7).length > 0, "После последнего раунда состав повторяется");
+        helper.assertTrue(CalculationRounds.totalBy(100) <= CalculationRounds.MAX_PIECES, "Фигур не больше предела");
         helper.succeed();
     }
 
