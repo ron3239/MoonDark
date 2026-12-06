@@ -84,7 +84,14 @@ public final class WarriorEvents {
         if (!(event.getEntity() instanceof Mob mob) || !isBonded(mob) || mob.level().isClientSide) return;
         DIED_AT.put(mob, mob.level().getGameTime());
         Player owner = Warriors.ownerPlayer(mob);
-        if (owner != null) ArmyManager.getArmy(owner).onWarriorDeath(mob);
+        if (owner != null) ArmyManager.getArmy(owner).onWarriorDeath(mob, owner);
+    }
+
+    /** Погиб владелец: вся армия уходит с поля, воины коллекции — на перезарядку (правки 4). */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onOwnerDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        if (ArmyManager.getArmy(player).onOwnerDeath(player) > 0) ArmyManager.syncToClient(player);
     }
 
     /** Тушу погибшего воина нельзя разделать или обыскать. */
@@ -130,6 +137,7 @@ public final class WarriorEvents {
         if (current != null && (!current.isAlive() || Warriors.isAlly(mob, current) || current instanceof Player)) {
             mob.setTarget(null);
         }
+        if (mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss wither) witherHeads(wither);
         if (mob.tickCount % 10 != 0) return;
         if (mob.tickCount % 20 == 0) WarriorBossBars.hide(mob);
 
@@ -146,6 +154,40 @@ public final class WarriorEvents {
         if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)) {
             driveBrain(mob, owner, bond);
         }
+    }
+
+    /**
+     * Боковые головы Иссушителя выбирают цели сами, мимо целей моба и событий смены цели:
+     * любое живое существо в 20 блоках, в том числе владельца. Голова, «прицелившаяся» в своего
+     * или в игрока, переводится на цель самого воина (или остаётся без цели).
+     */
+    private static void witherHeads(net.minecraft.world.entity.boss.wither.WitherBoss wither) {
+        LivingEntity main = wither.getTarget();
+        int mainId = main != null && main.isAlive() && !(main instanceof Player) && !Warriors.isAlly(wither, main) ? main.getId() : 0;
+        for (int head = 1; head <= 2; head++) {
+            int id = wither.getAlternativeTarget(head);
+            if (id == 0) continue;
+            net.minecraft.world.entity.Entity target = wither.level().getEntity(id);
+            if (target == null || target instanceof Player || Warriors.isAlly(wither, target)) {
+                wither.setAlternativeTarget(head, mainId);
+            }
+        }
+    }
+
+    /**
+     * Взрыв от воина (череп Иссушителя, крипер, огненный шар) не задевает владельца и его армию:
+     * урон уже отменён в {@link WarriorCombat}, но отбрасывание взрыв применяет сам.
+     */
+    @SubscribeEvent
+    public static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
+        net.minecraft.world.entity.Entity source = event.getExplosion().getIndirectSourceEntity();
+        if (source == null && event.getExplosion().getDirectSourceEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
+            source = projectile.getOwner();
+        }
+        if (source == null || !Warriors.isWarrior(source)) return;
+        net.minecraft.world.entity.Entity culprit = source;
+        event.getAffectedEntities().removeIf(e -> e instanceof Player player
+                ? player.getUUID().equals(Warriors.owner(culprit)) : WarriorCombat.isFriendlyFire(culprit, e));
     }
 
     /** Мобы на «мозге» не используют цели goalSelector: задаём им цель и движение через память. */

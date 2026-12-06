@@ -3,10 +3,12 @@ package com.moonDark.client.devtest;
 import com.moonDark.army.ShadowConversion;
 import com.moonDark.army.WarriorEquipment;
 import com.moonDark.army.Warriors;
-import com.moonDark.army.tree.TreeNode;
 import com.moonDark.client.gui.CollectionScreen;
 import com.moonDark.client.gui.WarriorEquipmentScreen;
-import com.moonDark.client.gui.WarriorTreeScreen;
+import com.moonDark.client.gui.PlayerTreeScreen;
+import com.moonDark.network.ServerboundPlayerTreePacket;
+import com.moonDark.player.MonarchStats;
+import com.moonDark.player.tree.PlayerTreeNode;
 import com.moonDark.menu.WarriorEquipmentMenu;
 import com.moonDark.network.ServerboundCollectionEditPacket;
 import com.moonDark.player.MonarchManager;
@@ -42,6 +44,7 @@ final class GrowthScenario {
 
     private static String recordId;
     private static Mob wither;
+    private static net.minecraft.world.phys.Vec3 beforeBlast;
 
     private static ShadowRecord record(ServerPlayer p) {
         return ArmyManager.getArmy(p).getFromCollection(recordId);
@@ -56,20 +59,42 @@ final class GrowthScenario {
     }
 
     private static String tree(ServerPlayer p) {
-        ShadowRecord r = record(p);
-        if (r == null) return "записи нет";
-        StringBuilder sb = new StringBuilder("вложено=").append(r.getTreeSpent());
-        for (TreeNode n : TreeNode.values()) {
-            if (r.getTreeRank(n) > 0) sb.append(' ').append(n.id()).append('=').append(r.getTreeRank(n));
+        MonarchStats stats = MonarchManager.get(p);
+        StringBuilder sb = new StringBuilder("уровень=").append(stats.getLevel()).append(" вложено=").append(stats.getTreeSpent());
+        for (PlayerTreeNode n : PlayerTreeNode.values()) {
+            if (stats.getTreeRank(n) > 0) sb.append(' ').append(n.id()).append('=').append(stats.getTreeRank(n));
         }
-        Mob m = live(p);
-        if (m != null) {
-            sb.append(String.format(" | воин: урон=%.2f (по записи %.2f) броня=%.1f скорость=%.3f",
-                    m.getAttributeBaseValue(Attributes.ATTACK_DAMAGE),
-                    com.moonDark.utils.StatsCalculator.calculateDamageForRecord(r, p),
-                    m.getAttributeValue(Attributes.ARMOR), m.getAttributeValue(Attributes.MOVEMENT_SPEED)));
-        }
+        sb.append(String.format(" | урон=%.2f здоровье=%.1f прочность=%.1f скорость=%.3f аура=%.0f",
+                p.getAttributeValue(Attributes.ATTACK_DAMAGE), p.getMaxHealth(), p.getAttributeValue(Attributes.ARMOR_TOUGHNESS),
+                p.getAttributeValue(Attributes.MOVEMENT_SPEED), p.getMaxAbsorption()));
         return sb.toString();
+    }
+
+    private static boolean hasModifier(ServerPlayer p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
+                                       String id, double amount) {
+        var m = p.getAttribute(attribute).getModifier(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", id));
+        return m != null && Math.abs(m.amount() - amount) < 1e-6;
+    }
+
+    /** Сообщение над хотбаром (там пишет призыв). */
+    private static String actionBar(Minecraft mc) {
+        try {
+            Field f = net.minecraft.client.gui.Gui.class.getDeclaredField("overlayMessageString");
+            f.setAccessible(true);
+            Object c = f.get(mc.gui);
+            if (c != null) return ((net.minecraft.network.chat.Component) c).getString();
+        } catch (ReflectiveOperationException ignored) {
+        }
+        return "";
+    }
+
+    private static void expectActionBar(ScenarioRunner r, String name, String key, Object... args) {
+        r.client(name, mc -> {
+            String want = net.minecraft.network.chat.Component.translatable(key, args).getString();
+            String got = actionBar(mc);
+            if (got.equals(want)) r.ok(name, got);
+            else r.fail(name, "ждали «" + want + "», над хотбаром «" + got + "»");
+        });
     }
 
     private static String equipment(ServerPlayer p) {
@@ -84,8 +109,8 @@ final class GrowthScenario {
         return sb.toString();
     }
 
-    private static void invest(TreeNode node, int times) {
-        for (int i = 0; i < times; i++) send(ServerboundCollectionEditPacket.Action.TREE_INVEST, node.id());
+    private static void invest(PlayerTreeNode node, int times) {
+        PacketDistributor.sendToServer(new ServerboundPlayerTreePacket(node.id(), times));
     }
 
     static void build(ScenarioRunner r) {
@@ -124,40 +149,85 @@ final class GrowthScenario {
         r.expect("призванный воин с мечом из записи", 20, p -> live(p) != null
                 && live(p).getMainHandItem().is(Items.IRON_SWORD), GrowthScenario::equipment);
 
-        // Дерево: 10 очков на 10 уровне, условия узлов проверяет сервер
+        // Дерево развития игрока: 9 очков на 10 уровне (по очку за каждый полученный уровень)
         r.client("вложить очки (часть — запрещённые)", mc -> {
-            invest(TreeNode.STRENGTH, 5);
-            invest(TreeNode.LIFESTEAL, 1);
-            invest(TreeNode.EXECUTE, 1);    // нужно Вампиризм 2 — отказ
-            invest(TreeNode.VITALITY, 3);
-            invest(TreeNode.PLATING, 1);    // нужно Живучесть 5 — отказ
-            invest(TreeNode.SWIFTNESS, 2);  // второе очко — сверх 10, отказ
+            invest(PlayerTreeNode.STRENGTH, 5);
+            invest(PlayerTreeNode.FEROCITY, 1);
+            invest(PlayerTreeNode.LIFESTEAL, 1);   // нужно Свирепость 3 — отказ
+            invest(PlayerTreeNode.VITALITY, 3);
+            invest(PlayerTreeNode.TOUGHNESS, 1);   // нужно Живучесть 5 — отказ
+            invest(PlayerTreeNode.SWIFTNESS, 2);   // очков уже нет — отказ
         });
-        r.expect("дерево: условия и лимит очков", 40, p -> {
-            ShadowRecord rec = record(p);
-            return rec.getTreeRank(TreeNode.STRENGTH) == 5 && rec.getTreeRank(TreeNode.LIFESTEAL) == 1
-                    && rec.getTreeRank(TreeNode.EXECUTE) == 0 && rec.getTreeRank(TreeNode.VITALITY) == 3
-                    && rec.getTreeRank(TreeNode.PLATING) == 0 && rec.getTreeRank(TreeNode.SWIFTNESS) == 1
-                    && rec.getTreeSpent() == 10;
+        r.expect("дерево игрока: условия и лимит очков", 40, p -> {
+            MonarchStats st = MonarchManager.get(p);
+            return st.getTreeRank(PlayerTreeNode.STRENGTH) == 5 && st.getTreeRank(PlayerTreeNode.FEROCITY) == 1
+                    && st.getTreeRank(PlayerTreeNode.LIFESTEAL) == 0 && st.getTreeRank(PlayerTreeNode.VITALITY) == 3
+                    && st.getTreeRank(PlayerTreeNode.TOUGHNESS) == 0 && st.getTreeRank(PlayerTreeNode.SWIFTNESS) == 0
+                    && st.getTreeSpent() == 9;
         }, GrowthScenario::tree);
-        r.expect("призванный воин получил прокачку", 10, p -> {
-            Mob m = live(p);
-            ShadowRecord rec = record(p);
-            return m != null && Math.abs(m.getAttributeBaseValue(Attributes.ATTACK_DAMAGE)
-                    - com.moonDark.utils.StatsCalculator.calculateDamageForRecord(rec, p)) < 0.01
-                    && m.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", "tree_swiftness")) != null;
-        }, GrowthScenario::tree);
+        r.expect("прибавки дерева на игроке", 30, p -> hasModifier(p, Attributes.ATTACK_DAMAGE, "tree_strength", 0.10)
+                && hasModifier(p, Attributes.ATTACK_SPEED, "tree_ferocity", 0.02)
+                && hasModifier(p, Attributes.MAX_HEALTH, "tree_vitality", 3.0), GrowthScenario::tree);
         r.server("уровень 20 — ещё 10 очков", p -> MonarchManager.setLevel(p, 20));
         r.waitTicks(5);
-        r.client("панцирь после живучести 5", mc -> {
-            invest(TreeNode.VITALITY, 2);
-            invest(TreeNode.PLATING, 3);
-            invest(TreeNode.LIFESTEAL, 1);
+        r.client("ещё очки", mc -> {
+            invest(PlayerTreeNode.VITALITY, 2);
+            invest(PlayerTreeNode.TOUGHNESS, 3);
+            invest(PlayerTreeNode.SWIFTNESS, 3);
+            invest(PlayerTreeNode.QUICK_RETURN, 1);
+            invest(PlayerTreeNode.DEEP_AURA, 1);   // нужно «Зов тени» 2 — отказ
         });
-        r.expect("панцирь даёт броню призванному", 40, p -> record(p).getTreeRank(TreeNode.PLATING) == 3
-                && live(p) != null && live(p).getAttributeValue(Attributes.ARMOR) >= 5, GrowthScenario::tree);
+        r.expect("закалка, лёгкость, зов тени", 40, p -> {
+            MonarchStats st = MonarchManager.get(p);
+            return st.getTreeSpent() == 18 && st.getTreeRank(PlayerTreeNode.DEEP_AURA) == 0
+                    && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 1.5)
+                    && hasModifier(p, Attributes.MOVEMENT_SPEED, "tree_swiftness", 0.06)
+                    && Math.abs(com.moonDark.player.tree.PlayerTree.cooldownMultiplier(p) - 0.92) < 1e-6;
+        }, GrowthScenario::tree);
+        r.client("окно развития знает вложения", mc -> {
+            PlayerTreeScreen screen = new PlayerTreeScreen();
+            mc.setScreen(screen);
+            if (screen.stats().getTreeSpent() == 18 && screen.stats().getLevel() == 20) r.ok("окно развития знает вложения", "18 из 19");
+            else r.fail("окно развития знает вложения", "вложено=" + screen.stats().getTreeSpent() + " уровень=" + screen.stats().getLevel());
+            mc.setScreen(null);
+        });
+        r.server("смерть сохраняет дерево", p -> p.hurt(p.damageSources().genericKill(), Float.MAX_VALUE));
+        r.waitTicks(20);
+        r.client("возрождение", mc -> mc.player.respawn());
+        r.waitTicks(3);
+        r.client("сразу после возрождения клиент знает класс, коллекцию и HUD", mc -> {
+            boolean cls = PlayerClasses.getClient(mc.player) == PlayerClass.MONARCH;
+            boolean army = ArmyManager.getClientArmy(mc.player).getFromCollection(recordId) != null;
+            int field = com.moonDark.client.ClientHooks.hudFieldWarriors();
+            String name = "сразу после возрождения клиент знает класс, коллекцию и HUD";
+            if (cls && army && field == 0) r.ok(name, "воинов на поле=" + field);
+            else r.fail(name, "класс=" + cls + " коллекция=" + army + " на поле=" + field);
+        });
+        r.expect("после возрождения дерево и прибавки на месте", 40, p -> p.isAlive() && MonarchManager.get(p).getTreeSpent() == 18
+                && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 1.5), GrowthScenario::tree);
+        r.expect("смерть владельца: воин ушёл с поля и восстанавливается", 5, p -> live(p) == null && !record(p).isReady()
+                        && record(p).getCooldownTicks() > 20 * 60,
+                p -> "на поле=" + (live(p) != null) + " КД=" + record(p).getCooldownTicks() + " тиков");
+        r.server("назад на площадку", p -> p.teleportTo(0.5, -60, 0.5));
 
+        // Сообщения призыва: одно на нажатие
+        r.server("призыв, пока воин восстанавливается", p -> ArmyManager.getArmy(p).summonAllEliteAtPlayer(p));
+        r.waitTicks(2);
+        r.client("сообщение: восстанавливаются", mc -> {
+            String want = net.minecraft.network.chat.Component.translatable("message.moon_dark.summon.cooldown", " ").getString().split(" ")[0];
+            String got = actionBar(mc);
+            if (got.startsWith(want)) r.ok("сообщение «воины восстанавливаются»", got);
+            else r.fail("сообщение «воины восстанавливаются»", "над хотбаром «" + got + "»");
+        });
+        r.server("перезарядка снята, призыв", p -> {
+            record(p).clearCooldown();
+            ArmyManager.getArmy(p).summonAllEliteAtPlayer(p);
+        });
+        r.waitTicks(2);
+        expectActionBar(r, "сообщение «призвано 1»", "message.moon_dark.summon.done", 1);
+        r.server("призыв ещё раз", p -> ArmyManager.getArmy(p).summonAllEliteAtPlayer(p));
+        r.waitTicks(2);
+        expectActionBar(r, "сообщение «все воины на поле»", "message.moon_dark.summon.all_on_field");
         r.client("урон в окне = урон призванного", mc -> {
             ShadowRecord rec = com.moonDark.stats.ArmyManager.getClientArmy(mc.player).getFromCollection(recordId);
             double client = com.moonDark.utils.StatsCalculator.calculateDamageForRecord(rec, mc.player);
@@ -181,7 +251,7 @@ final class GrowthScenario {
             });
             r.waitTicks(15);
             r.shot("collection_gui" + s);
-            r.client("развитие, масштаб " + s, mc -> mc.setScreen(new WarriorTreeScreen(recordId)));
+            r.client("развитие, масштаб " + s, mc -> mc.setScreen(new PlayerTreeScreen()));
             r.waitTicks(10);
             r.shot("tree_gui" + s);
         }
@@ -234,11 +304,11 @@ final class GrowthScenario {
             mc.setScreen(null);
         });
 
-        // Сброс дерева и «Отпустить»: вещи возвращаются
-        r.client("сбросить дерево", mc -> send(ServerboundCollectionEditPacket.Action.TREE_RESET, ""));
-        r.expect("сброс дерева снимает прокачку", 20, p -> record(p).getTreeSpent() == 0 && live(p) != null
-                && live(p).getAttribute(Attributes.ARMOR).getModifier(
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", "tree_plating")) == null, GrowthScenario::tree);
+        // Сброс дерева игрока и «Отпустить»: вещи возвращаются
+        r.client("сбросить дерево", mc -> PacketDistributor.sendToServer(ServerboundPlayerTreePacket.reset()));
+        r.expect("сброс дерева снимает прибавки", 20, p -> MonarchManager.get(p).getTreeSpent() == 0
+                && p.getAttribute(Attributes.ARMOR_TOUGHNESS).getModifier(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", "tree_toughness")) == null, GrowthScenario::tree);
         r.client("отпустить", mc -> send(ServerboundCollectionEditPacket.Action.RELEASE, ""));
         r.expect("снаряжение отпущенного вернулось игроку", 20, p -> record(p) == null
                         && p.getInventory().contains(new ItemStack(Items.IRON_SWORD))
@@ -268,6 +338,28 @@ final class GrowthScenario {
             if (bars == 0) r.ok("на экране нет полосы босса", "");
             else r.fail("на экране нет полосы босса", "полос=" + bars);
         });
+        r.repeat("головы Иссушителя не целятся во владельца", 120, p -> {
+            for (int head = 1; head <= 2; head++) {
+                if (((net.minecraft.world.entity.boss.wither.WitherBoss) wither).getAlternativeTarget(head) == p.getId()) {
+                    r.fail("головы Иссушителя не целятся во владельца", "голова " + head + " на тике " + r.ticks());
+                    return true;
+                }
+            }
+            if (r.ticks() >= 110) r.ok("головы Иссушителя не целятся во владельца", "110 тиков");
+            return r.ticks() >= 110;
+        });
+        r.server("череп теневого Иссушителя взрывается у ног владельца", p -> {
+            p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            beforeBlast = p.position();
+            var skull = new net.minecraft.world.entity.projectile.WitherSkull(p.level(), wither, net.minecraft.world.phys.Vec3.ZERO);
+            skull.moveTo(p.getX() + 0.8, p.getY() + 0.5, p.getZ());
+            p.level().explode(skull, p.getX() + 0.8, p.getY() + 0.5, p.getZ(), 1.0F, false,
+                    net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+            skull.discard();
+        });
+        r.expect("взрыв своего черепа не отбрасывает владельца", 3, p -> p.position().distanceTo(beforeBlast) < 0.05
+                        && p.getDeltaMovement().horizontalDistance() < 0.01,
+                p -> String.format("сдвиг=%.2f скорость=%.2f", p.position().distanceTo(beforeBlast), p.getDeltaMovement().horizontalDistance()));
         r.server("убрать Иссушителя", p -> wither.discard());
     }
 

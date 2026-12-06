@@ -60,6 +60,7 @@ public class CommonEvents {
         PlayerClasses.sync(serverPlayer);
         ArmyManager.syncToClient(serverPlayer);
         MonarchManager.syncToClient(serverPlayer);
+        com.moonDark.player.MonarchDefense.sendHud(serverPlayer);
     }
 
     @SubscribeEvent

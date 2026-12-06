@@ -184,7 +184,7 @@ public final class ShadowConversion {
         if (maxHealth != null && health > 0) maxHealth.setBaseValue(health);
         AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attack != null && damage > 0) attack.setBaseValue(damage);
-        if (record != null) com.moonDark.army.tree.WarriorTree.applyAttributes(mob, record);
+        if (record != null) clearLegacyTreeModifiers(mob);
         mob.setHealth(mob.getMaxHealth());
     }
 
@@ -206,5 +206,16 @@ public final class ShadowConversion {
     /** Сервер: можно ли создавать воинов в этом мире (для тестов и проверок). */
     public static boolean isServer(Level level) {
         return level instanceof ServerLevel;
+    }
+
+    /** Модификаторы прежнего дерева развития воинов (декабрь 2026, убрано: дерево у игрока) — снять с сохранённых воинов. */
+    public static void clearLegacyTreeModifiers(Mob mob) {
+        for (String id : new String[]{"tree_plating", "tree_steadfast", "tree_swiftness"}) {
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", id);
+            for (var attribute : java.util.List.of(Attributes.ARMOR, Attributes.KNOCKBACK_RESISTANCE, Attributes.MOVEMENT_SPEED)) {
+                AttributeInstance instance = mob.getAttribute(attribute);
+                if (instance != null) instance.removeModifier(rl);
+            }
+        }
     }
 }

@@ -60,8 +60,16 @@ public class KeyBindings {
             "key.categories.moon_dark"
     );
 
+    // U - дерево развития игрока
+    public static final KeyMapping PLAYER_TREE = new KeyMapping(
+            "key.moon_dark.player_tree",
+            InputConstants.KEY_U,
+            "key.categories.moon_dark"
+    );
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(PLAYER_TREE);
         event.register(ARMY_MENU);
         event.register(SUMMON_ALL);
         event.register(CAPTURE);

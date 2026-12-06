@@ -144,7 +144,7 @@ public final class MonarchDefense {
                     SoundSource.PLAYERS, 1.0F, 0.6F);
         }
         if (now >= state.auraCooldownUntil && player.isAlive()) {
-            float max = (float) auraLimit(level);
+            float max = (float) (auraLimit(level) + com.moonDark.player.tree.PlayerTree.auraBonus(player)); // + «Глубокая аура»
             if (absorption < max) {
                 player.setAbsorptionAmount(Math.min(max,
                         absorption + MoonDarkConfig.AURA_REGEN_PER_SECOND.get().floatValue() / 20F));
@@ -154,12 +154,18 @@ public final class MonarchDefense {
 
         // HUD: раз в секунду, только своему клиенту
         if (player.tickCount % 20 == 0 && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            int aura = (int) Math.max(0, state.auraCooldownUntil - now);
-            int amulet = (int) Math.max(0, state.amuletCooldownUntil - now);
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
-                    new com.moonDark.network.SyncMonarchHudPacket(aura, amulet,
-                            ArmyManager.getArmy(player).getTotalActiveCount()));
+            sendHud(serverPlayer);
         }
+    }
+
+    /** Данные HUD своему клиенту: КД ауры и амулета, воины на поле. Также сразу после возрождения. */
+    public static void sendHud(net.minecraft.server.level.ServerPlayer player) {
+        State state = state(player);
+        long now = player.level().getGameTime();
+        int aura = (int) Math.max(0, state.auraCooldownUntil - now);
+        int amulet = (int) Math.max(0, state.amuletCooldownUntil - now);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new com.moonDark.network.SyncMonarchHudPacket(aura, amulet, ArmyManager.getArmy(player).getTotalActiveCount()));
     }
 
     private static void applyModifier(Player player, Holder<Attribute> attribute, ResourceLocation id, double amount) {

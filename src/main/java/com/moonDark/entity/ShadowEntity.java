@@ -214,7 +214,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
             Player owner = level().getPlayerByUUID(ownerUUID);
             if (owner != null) {
                 ShadowArmy army = ArmyManager.getArmy(owner);
-                army.onWarriorDeath(this);
+                army.onWarriorDeath(this, owner);
             }
         }
         super.die(source);

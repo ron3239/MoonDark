@@ -19,6 +19,9 @@ public class MonarchStats {
     private int xp = 0;
     private int totalXp = 0;
     private boolean dirty = false;
+    /** Дерево развития игрока: очков в каждом узле. */
+    private final java.util.EnumMap<com.moonDark.player.tree.PlayerTreeNode, Integer> tree =
+            new java.util.EnumMap<>(com.moonDark.player.tree.PlayerTreeNode.class);
 
     // ============================================================
     //  ГЕТТЕРЫ
@@ -100,6 +103,8 @@ public class MonarchStats {
     public void setLevel(int level) {
         this.level = Math.max(MonarchLeveling.MIN_LEVEL, Math.min(level, MonarchLeveling.MAX_LEVEL));
         this.xp = 0;
+        // Уровень понижен ниже вложенного: очки возвращаются, дерево сбрасывается
+        if (getTreeSpent() > com.moonDark.player.tree.PlayerTree.totalPoints(this.level)) tree.clear();
         this.dirty = true;
     }
 
@@ -108,7 +113,33 @@ public class MonarchStats {
         this.level = MonarchLeveling.MIN_LEVEL;
         this.xp = 0;
         this.totalXp = 0;
+        tree.clear();
         this.dirty = true;
+    }
+
+    // ============================================================
+    //  ДЕРЕВО РАЗВИТИЯ
+    // ============================================================
+
+    public int getTreeRank(com.moonDark.player.tree.PlayerTreeNode node) {
+        return tree.getOrDefault(node, 0);
+    }
+
+    public void setTreeRank(com.moonDark.player.tree.PlayerTreeNode node, int rank) {
+        if (rank <= 0) tree.remove(node);
+        else tree.put(node, Math.min(rank, node.maxRank()));
+        dirty = true;
+    }
+
+    public int getTreeSpent() {
+        int sum = 0;
+        for (int rank : tree.values()) sum += rank;
+        return sum;
+    }
+
+    public void resetTree() {
+        tree.clear();
+        dirty = true;
     }
 
     // ============================================================
@@ -138,6 +169,9 @@ public class MonarchStats {
         tag.putInt("MonarchXp", xp);
         tag.putInt("MonarchTotalXp", totalXp);
         tag.putInt("CurveVersion", CURVE_VERSION);
+        CompoundTag treeTag = new CompoundTag();
+        tree.forEach((node, rank) -> treeTag.putInt(node.id(), rank));
+        tag.put("Tree", treeTag);
     }
 
     public void load(CompoundTag tag) {
@@ -151,6 +185,12 @@ public class MonarchStats {
             this.level = Math.max(MonarchLeveling.MIN_LEVEL, Math.min(tag.getInt("MonarchLevel"), MonarchLeveling.MAX_LEVEL));
             this.xp = 0;
             this.dirty = true;
+        }
+        tree.clear();
+        CompoundTag treeTag = tag.getCompound("Tree");
+        for (com.moonDark.player.tree.PlayerTreeNode node : com.moonDark.player.tree.PlayerTreeNode.values()) {
+            int rank = Math.min(node.maxRank(), treeTag.getInt(node.id()));
+            if (rank > 0) tree.put(node, rank);
         }
     }
 

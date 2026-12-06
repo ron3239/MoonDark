@@ -58,9 +58,6 @@ public class ShadowRecord {
     private int currentXP = 0;        // текущий опыт
     private int currentRank = 0;      // текущий ранг (0-10)
 
-    /** Дерево развития: сколько очков вложено в каждый узел. */
-    private final java.util.EnumMap<com.moonDark.army.tree.TreeNode, Integer> tree =
-            new java.util.EnumMap<>(com.moonDark.army.tree.TreeNode.class);
     /**
      * Снаряжение воина (слот → предмет в NBT). Хранится отдельно от облика ({@link #sourceNbt}):
      * иначе каждый призыв создавал бы моба с исходным снаряжением заново, а снятое игроком
@@ -143,11 +140,6 @@ public class ShadowRecord {
         if (tag.contains("SourceNbt")) this.sourceNbt = tag.getCompound("SourceNbt");
         if (tag.contains("Equipment")) this.equipment = tag.getCompound("Equipment");
         else moveEquipmentOutOfSnapshot(); // записи до появления снаряжения
-        CompoundTag treeTag = tag.getCompound("Tree");
-        for (com.moonDark.army.tree.TreeNode node : com.moonDark.army.tree.TreeNode.values()) {
-            int rank = Math.min(node.maxRank(), treeTag.getInt(node.id()));
-            if (rank > 0) tree.put(node, rank);
-        }
         // Старые записи без роли: маг остаётся магом, остальные — мечники
         this.boss = tag.getBoolean("Boss");
         this.role = tag.contains("ShadowRole") ? com.moonDark.entity.ShadowRole.byId(tag.getString("ShadowRole"))
@@ -202,9 +194,6 @@ public class ShadowRecord {
         if (sourceType != null) tag.putString("SourceType", sourceType);
         if (sourceNbt != null) tag.put("SourceNbt", sourceNbt);
         tag.put("Equipment", equipment);
-        CompoundTag treeTag = new CompoundTag();
-        tree.forEach((node, rank) -> treeTag.putInt(node.id(), rank));
-        tag.put("Tree", treeTag);
 
         tag.putDouble("MaxHealth", maxHealth);
         tag.putDouble("AttackDamage", attackDamage);
@@ -322,8 +311,7 @@ public class ShadowRecord {
         if (isKill) this.killsCount++; // вместо totalKills
 
         int oldRank = currentRank;
-        int xp = (int) Math.round(XPCalculator.calculateXP(damage, isKill, isBoss)
-                * com.moonDark.army.tree.WarriorTree.xpMultiplier(this));
+        int xp = XPCalculator.calculateXP(damage, isKill, isBoss);
         this.currentXP += xp;
 
         int newRank = XPCalculator.getRankFromXP(currentXP);
@@ -333,27 +321,6 @@ public class ShadowRecord {
             MoonDark.LOGGER.debug("Воин " + name + " повышен до " + XPCalculator.getRankName(newRank));
         }
     }
-    // --- ДЕРЕВО РАЗВИТИЯ ---
-
-    public int getTreeRank(com.moonDark.army.tree.TreeNode node) {
-        return tree.getOrDefault(node, 0);
-    }
-
-    public void setTreeRank(com.moonDark.army.tree.TreeNode node, int rank) {
-        if (rank <= 0) tree.remove(node);
-        else tree.put(node, Math.min(rank, node.maxRank()));
-    }
-
-    public int getTreeSpent() {
-        int sum = 0;
-        for (int rank : tree.values()) sum += rank;
-        return sum;
-    }
-
-    public void resetTree() {
-        tree.clear();
-    }
-
     // --- СНАРЯЖЕНИЕ ---
 
     /** Предмет слота в NBT (пустой тег — слот пуст). Ключ — {@code EquipmentSlot.getName()}. */

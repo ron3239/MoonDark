@@ -1,7 +1,6 @@
 package com.moonDark.client.gui;
 
 import com.moonDark.MoonDark;
-import com.moonDark.army.tree.WarriorTree;
 import com.moonDark.network.ServerboundCollectionEditPacket;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
@@ -49,7 +48,8 @@ public class CollectionScreen extends Screen {
     private static final float NAME_X = 74, NAME_Y = 3, NAME_W = 76, NAME_H = 11;
     private static final float FRAME_X0 = 72, FRAME_Y0 = 20, FRAME_X1 = 151, FRAME_Y1 = 96;
     private static final float MODEL_X = 111.5F, MODEL_FEET_Y = 80, MODEL_HEIGHT = 40;
-    private static final float BTN_ROW1 = 99, BTN_ROW2 = 109, BTN_H = 9;
+    // Кнопки — одним рядом под рамкой модели, по её ширине (шаблон button.png)
+    private static final float BTN_Y = 99.5F, BTN_H = 11, EQUIP_X1 = 110.5F, RELEASE_X0 = 112.5F;
     // Правая панель (список)
     private static final float RIGHT_X = 158, RIGHT_W = 61, ROW_Y = 18, ROW_H = 10, ROW_TEXT_X = 170;
     private static final float PAGE_Y = 102, PAGE_H = 10;
@@ -168,10 +168,9 @@ public class CollectionScreen extends Screen {
 
     private void renderButtons(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean has = selected() != null;
-        layout.button(graphics, font, tr("tree"), 71, BTN_ROW1, 110.5F, BTN_ROW1 + BTN_H, mouseX, mouseY, has, 0xFFE0C8FF);
-        layout.button(graphics, font, tr("equipment"), 112.5F, BTN_ROW1, 152, BTN_ROW1 + BTN_H, mouseX, mouseY, has, 0xFFE0C8FF);
+        layout.button(graphics, font, tr("equipment"), FRAME_X0, BTN_Y, EQUIP_X1, BTN_Y + BTN_H, mouseX, mouseY, has, 0xFFE0C8FF);
         String release = releaseArmedUntil > ticks ? tr("release_confirm") : tr("release");
-        layout.button(graphics, font, release, 88, BTN_ROW2, 135, BTN_ROW2 + BTN_H, mouseX, mouseY, has, 0xFFFF6060);
+        layout.button(graphics, font, release, RELEASE_X0, BTN_Y, FRAME_X1, BTN_Y + BTN_H, mouseX, mouseY, has, 0xFFFF6060);
 
         if (getMaxPage() > 0) {
             layout.button(graphics, font, "<<", RIGHT_X + 1, PAGE_Y, RIGHT_X + 14, PAGE_Y + PAGE_H, mouseX, mouseY, currentPage > 0, 0xFFFFFFFF);
@@ -248,9 +247,7 @@ public class CollectionScreen extends Screen {
             line(graphics, "§7" + tr("xp") + " §f" + selected.getCurrentXP() + " §6§l(MAX)", y);
             y += line;
         }
-        int free = WarriorTree.freePoints(selected, player);
-        line(graphics, "§7" + tr("points") + " " + (free > 0 ? "§a" : "§f") + free + "§7/" + WarriorTree.totalPoints(player), y);
-        y += line + gap;
+        y += gap;
 
         // Итоговые характеристики (та же формула, что у призванного воина)
         double finalHealth = StatsCalculator.calculateHealthForRecord(selected, player);
@@ -268,9 +265,6 @@ public class CollectionScreen extends Screen {
         line(graphics, "§7" + tr("rank") + " §a+" + pct(selected.getBonusDamage()) + "% ⚔ +" + pct(selected.getBonusHealth()) + "% ❤", y);
         y += line;
         line(graphics, "§7" + tr("monarch") + " §a+" + pct(monarch.getDamageBonus()) + "% ⚔ +" + pct(monarch.getHealthBonus()) + "% ❤", y);
-        y += line;
-        line(graphics, "§7" + tr("tree_bonus") + " §d+" + pct(WarriorTree.damageBonus(selected)) + "% ⚔ +"
-                + pct(WarriorTree.healthBonus(selected)) + "% ❤", y);
         y += line;
         line(graphics, "§8" + tr("base") + " ❤ " + (int) selected.getMaxHealth() + "  ⚔ " + String.format("%.1f", selected.getAttackDamage()), y);
         y += line + gap;
@@ -373,15 +367,11 @@ public class CollectionScreen extends Screen {
         }
         ShadowRecord selected = selected();
         if (selected == null) return false;
-        if (layout.inside(mouseX, mouseY, 71, BTN_ROW1, 110.5F, BTN_ROW1 + BTN_H)) {
-            openTree();
-            return true;
-        }
-        if (layout.inside(mouseX, mouseY, 112.5F, BTN_ROW1, 152, BTN_ROW1 + BTN_H)) {
+        if (layout.inside(mouseX, mouseY, FRAME_X0, BTN_Y, EQUIP_X1, BTN_Y + BTN_H)) {
             openEquipment();
             return true;
         }
-        if (layout.inside(mouseX, mouseY, 88, BTN_ROW2, 135, BTN_ROW2 + BTN_H)) {
+        if (layout.inside(mouseX, mouseY, RELEASE_X0, BTN_Y, FRAME_X1, BTN_Y + BTN_H)) {
             if (releaseArmedUntil > ticks) {
                 releaseWarrior();
             } else {
@@ -390,14 +380,6 @@ public class CollectionScreen extends Screen {
             return true;
         }
         return false;
-    }
-
-    /** Окно развития выбранного воина (и для сценариев проверки). */
-    public void openTree() {
-        ShadowRecord selected = selected();
-        if (selected == null) return;
-        saveNameFromField();
-        Minecraft.getInstance().setScreen(new WarriorTreeScreen(selected.getId()));
     }
 
     /** Окно снаряжения выбранного воина: его открывает сервер (и для сценариев проверки). */

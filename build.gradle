@@ -185,9 +185,10 @@ dependencies {
     // ===== CURIOS =====
     implementation "curse.maven:curios-309927:6529130"
 
-    // ===== ЭКСПЕРИМЕНТ (этап 3а): чужие мобы для проверки совместимости, только в dev-запуске =====
-    // -PnoCompat — запуск без чужих модов: MoonDark обязан работать и без них (правки 2, п. 14)
-    if (!project.hasProperty('noCompat')) {
+    // ===== Чужие мобы для проверки совместимости: только по запросу и только в dev-запуске =====
+    // По умолчанию запуск без них: MoonDark от них не зависит (правки 2, п. 14; правки 4).
+    // -Pcompat — добавить их в runClient/runScenarioTest. В собранный jar и в зависимости мода они не попадают.
+    if (project.hasProperty('compat')) {
         localRuntime "maven.modrinth:guard-villagers:2.4.12"   // ванильная модель человека, броня и оружие
         localRuntime "maven.modrinth:mowzies-mobs:1.8.2"       // GeckoLib-модели
         localRuntime "team-twilight:twilightforest:4.6.3028:universal" // составные мобы: нага, гидра

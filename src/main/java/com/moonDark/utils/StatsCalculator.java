@@ -36,8 +36,7 @@ public class StatsCalculator {
         if (record != null) {
             double baseDamage = record.getAttackDamage();
             double warriorBonus = record.getBonusDamage();
-            return baseDamage * (1 + warriorBonus) * (1 + monarchBonus)
-                    * (1 + com.moonDark.army.tree.WarriorTree.damageBonus(record));
+            return baseDamage * (1 + warriorBonus) * (1 + monarchBonus);
         } else {
             double base = warrior.getBaseDamage() > 0 ? warrior.getBaseDamage() : warrior.getAttributeValue(Attributes.ATTACK_DAMAGE);
             return base * (1 + monarchBonus);
@@ -54,8 +53,7 @@ public class StatsCalculator {
         if (record != null) {
             double baseHealth = record.getMaxHealth();
             double warriorBonus = record.getBonusHealth();
-            return baseHealth * (1 + warriorBonus) * (1 + monarchBonus)
-                    * (1 + com.moonDark.army.tree.WarriorTree.healthBonus(record));
+            return baseHealth * (1 + warriorBonus) * (1 + monarchBonus);
         } else {
             double base = warrior.getBaseHealth() > 0 ? warrior.getBaseHealth() : warrior.getMaxHealth();
             return base * (1 + monarchBonus);
@@ -80,8 +78,7 @@ public class StatsCalculator {
 
         warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(finalDamage);
         warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(finalHealth);
-        ShadowRecord record = getRecord(warrior, owner);
-        if (record != null) com.moonDark.army.tree.WarriorTree.applyAttributes(warrior, record);
+        com.moonDark.army.ShadowConversion.clearLegacyTreeModifiers(warrior);
 
         // Восстанавливаем здоровье пропорционально
         if (oldMaxHealth > 0 && warrior.getHealth() > 0) {
@@ -103,8 +100,7 @@ public class StatsCalculator {
         double baseDamage = record.getAttackDamage();
         double warriorBonus = record.getBonusDamage();
         double monarchBonus = getMonarchDamageBonus(owner);
-        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier()
-                * (1 + com.moonDark.army.tree.WarriorTree.damageBonus(record));
+        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier();
     }
 
     /**
@@ -118,8 +114,7 @@ public class StatsCalculator {
         double baseHealth = record.getMaxHealth();
         double warriorBonus = record.getBonusHealth();
         double monarchBonus = getMonarchHealthBonus(owner);
-        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().healthMultiplier()
-                * (1 + com.moonDark.army.tree.WarriorTree.healthBonus(record));
+        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().healthMultiplier();
     }
 
     /**

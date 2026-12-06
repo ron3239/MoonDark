@@ -38,12 +38,23 @@ public final class PixelLayout {
         this.height = height;
     }
 
-    /** Наибольший целый масштаб, при котором холст помещается в окно игры с отступом. */
+    /** Окно занимает не больше этой доли ширины экрана… */
+    private static final double MAX_WIDTH_SHARE = 0.5;
+    /** …и этой доли высоты. */
+    private static final double MAX_HEIGHT_SHARE = 0.82;
+
+    /**
+     * Целый масштаб по размеру экрана: окно занимает около половины ширины при любом масштабе
+     * интерфейса. Раньше окно растягивалось на весь экран (а до того — по масштабу интерфейса:
+     * на мониторе 2K при масштабе 2 оно было огромным, при 1 — в самый раз, правки 4).
+     */
     public static PixelLayout fit(int width, int height, int marginPx) {
         Window window = Minecraft.getInstance().getWindow();
         int fbW = window.getWidth();
         int fbH = window.getHeight();
-        int px = Math.max(1, Math.min(MAX_PIXEL, Math.min((fbW - 2 * marginPx) / width, (fbH - 2 * marginPx) / height)));
+        int byShare = (int) Math.min(fbW * MAX_WIDTH_SHARE / width, fbH * MAX_HEIGHT_SHARE / height);
+        int byScreen = Math.min((fbW - 2 * marginPx) / width, (fbH - 2 * marginPx) / height);
+        int px = Math.max(1, Math.min(MAX_PIXEL, Math.min(Math.max(byShare, 2), byScreen)));
         return new PixelLayout(px, window.getGuiScale(), (fbW - width * px) / 2, (fbH - height * px) / 2, width, height);
     }
 
@@ -176,17 +187,30 @@ public final class PixelLayout {
         draw(graphics, font, text, Math.round((centerX - w / 2) * px) / (float) px, y, fontPx, color);
     }
 
+    private static final ResourceLocation BUTTON = ResourceLocation.fromNamespaceAndPath("moon_dark", "textures/gui/button.png");
+    private static final ResourceLocation BUTTON_FOCUS = ResourceLocation.fromNamespaceAndPath("moon_dark", "textures/gui/button_focus.png");
+    private static final int BUTTON_TEX_W = 32, BUTTON_TEX_H = 19, BUTTON_CORNER = 5;
+
     /**
-     * Кнопка холста: рамка, фон (подсветка под мышью), подпись по центру.
+     * Кнопка по шаблону {@code textures/gui/button.png} (скруглённая рамка, тёмный фон; под мышью —
+     * {@code button_focus.png} с голубыми уголками). Шаблон растягивается по девяти частям:
+     * углы не искажаются, пиксель шаблона — целое число пикселей экрана.
      *
      * @return мышь над кнопкой
      */
     public boolean button(GuiGraphics graphics, Font font, String label, float x0, float y0, float x1, float y1,
                           double mouseX, double mouseY, boolean active, int textColor) {
         boolean hover = active && inside(mouseX, mouseY, x0, y0, x1, y1);
-        fill(graphics, x0, y0, x1, y1, 0xFF0A060E);
-        fill(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, hover ? 0xFFB080D8 : active ? 0xFF7A5A92 : 0xFF4A3A55);
-        fill(graphics, x0 + 2, y0 + 2, x1 - 2, y1 - 2, hover ? 0xFF4A3260 : 0xFF2E2238);
+        int sx0 = Math.round(originX + x0 * px), sy0 = Math.round(originY + y0 * px);
+        int sx1 = Math.round(originX + x1 * px), sy1 = Math.round(originY + y1 * px);
+        int t = Math.max(1, Math.min(px / 2, (sy1 - sy0) / (2 * BUTTON_CORNER))); // пикселей экрана на пиксель шаблона
+        graphics.pose().pushPose();
+        graphics.pose().scale((float) (1 / gs), (float) (1 / gs), 1);
+        if (!active) graphics.setColor(0.6F, 0.6F, 0.6F, 1F);
+        nineSlice(graphics, hover ? BUTTON_FOCUS : BUTTON, sx0, sy0, sx1 - sx0, sy1 - sy0, t);
+        graphics.setColor(1F, 1F, 1F, 1F);
+        graphics.pose().popPose();
+
         float rel = 0.4F;
         int fontPx = fontPixels(rel);
         float maxW = (x1 - x0 - 4) * px;
@@ -194,7 +218,26 @@ public final class PixelLayout {
         float w = (float) font.width(label) * fontPx / px;
         float h = 8F * fontPx / px;
         draw(graphics, font, label, Math.round(((x0 + x1) / 2 - w / 2) * px) / (float) px,
-                Math.round(((y0 + y1) / 2 - h / 2 + 0.5F / px) * px) / (float) px, fontPx, active ? textColor : 0xFF777777);
+                Math.round(((y0 + y1) / 2 - h / 2 + 0.5F / px) * px) / (float) px, fontPx,
+                !active ? 0xFF777777 : hover ? 0xFFFFFFFF : textColor);
         return hover;
+    }
+
+    /** Девять частей шаблона кнопки в пикселях экрана; {@code t} — пикселей экрана на пиксель шаблона. */
+    private static void nineSlice(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h, int t) {
+        int c = BUTTON_CORNER, cs = c * t;
+        int midW = Math.max(0, w - 2 * cs), midH = Math.max(0, h - 2 * cs);
+        int tw = BUTTON_TEX_W, th = BUTTON_TEX_H, tmw = tw - 2 * c, tmh = th - 2 * c;
+        // углы
+        g.blit(tex, x, y, cs, cs, 0, 0, c, c, tw, th);
+        g.blit(tex, x + w - cs, y, cs, cs, tw - c, 0, c, c, tw, th);
+        g.blit(tex, x, y + h - cs, cs, cs, 0, th - c, c, c, tw, th);
+        g.blit(tex, x + w - cs, y + h - cs, cs, cs, tw - c, th - c, c, c, tw, th);
+        // края и середина
+        g.blit(tex, x + cs, y, midW, cs, c, 0, tmw, c, tw, th);
+        g.blit(tex, x + cs, y + h - cs, midW, cs, c, th - c, tmw, c, tw, th);
+        g.blit(tex, x, y + cs, cs, midH, 0, c, c, tmh, tw, th);
+        g.blit(tex, x + w - cs, y + cs, cs, midH, tw - c, c, c, tmh, tw, th);
+        g.blit(tex, x + cs, y + cs, midW, midH, c, c, tmw, tmh, tw, th);
     }
 }

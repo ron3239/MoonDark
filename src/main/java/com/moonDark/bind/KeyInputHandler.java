@@ -31,6 +31,13 @@ public class KeyInputHandler {
             return;
         }
 
+        // U - дерево развития игрока (уровни пока есть только у Монарха)
+        if (KeyBindings.PLAYER_TREE.consumeClick() && Minecraft.getInstance().screen == null
+                && com.moonDark.playerclass.PlayerClasses.getClient(player) == com.moonDark.playerclass.PlayerClass.MONARCH) {
+            Minecraft.getInstance().setScreen(new com.moonDark.client.gui.PlayerTreeScreen());
+            return;
+        }
+
         // B - созвать всех воинов
         if (KeyBindings.SUMMON_ALL.isDown() && !summonPressed) {
             summonPressed = true;

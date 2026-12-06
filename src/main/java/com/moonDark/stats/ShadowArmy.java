@@ -1,6 +1,7 @@
 package com.moonDark.stats;
 
 import com.moonDark.MoonDark;
+import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.ShadowEntityFactory;
 import com.moonDark.entity.WarriorType;
@@ -60,10 +61,6 @@ public class ShadowArmy {
     private int bonusCollectionSlots = 0;
 
 
-    /**
-     * Перезарядка после смерти элитного воина (тики)
-     */
-    private int deathCooldownTicks = 20 * 30; // 30 секунд
 
     private boolean dirty = false;
 
@@ -216,10 +213,7 @@ public class ShadowArmy {
         if (isFieldFull()) return false;
 
 
-        if (isEliteAlreadySummoned(id)) {
-            player.sendSystemMessage(Component.literal("§cЭтот воин уже на поле!"));
-            return false;
-        }
+        if (isEliteAlreadySummoned(id)) return false; // итог сообщает summonAllEliteAtPlayer
 
         Mob warrior = com.moonDark.army.ShadowConversion.createElite(record, player.level(), player);
         warrior.setPos(position.x, position.y, position.z);
@@ -240,52 +234,52 @@ public class ShadowArmy {
      */
     public boolean summonAllEliteAtPlayer(Player player) {
         List<String> ids = new ArrayList<>(collection.keySet());
-
         if (ids.isEmpty()) {
-            player.sendSystemMessage(Component.literal("§cНет воинов в коллекции!"));
+            player.displayClientMessage(Component.translatable("message.moon_dark.summon.empty"), true);
             return false;
         }
 
-        // Вычисляем направление за спиной игрока
-        float yaw = player.getYRot();
-        double rad = Math.toRadians(yaw);
-
-        // Направления
-        double forwardX = -Math.sin(rad);
-        double forwardZ = Math.cos(rad);
-        double rightX = Math.cos(rad);
-        double rightZ = Math.sin(rad);
-
-        // Базовая позиция за спиной (2.5 блока назад)
+        // Дуга за спиной игрока
+        double rad = Math.toRadians(player.getYRot());
+        double forwardX = -Math.sin(rad), forwardZ = Math.cos(rad);
+        double rightX = Math.cos(rad), rightZ = Math.sin(rad);
         double backX = player.getX() - forwardX * 2.5;
         double backZ = player.getZ() - forwardZ * 2.5;
         double baseY = player.getY() + 0.2;
 
-        int summoned = 0;
+        int summoned = 0, onField = 0, cooling = 0, minCooldown = Integer.MAX_VALUE;
+        boolean full = false;
         int index = 0;
-
         for (String id : ids) {
-
-
-
-            // Расчёт позиции для каждого воина (дуга полукругом)
-            double offset = (index - (ids.size() - 1) / 2.0) * 1.2;
-            double posX = backX + rightX * offset;
-            double posZ = backZ + rightZ * offset;
-
-            Vec3 position = new Vec3(posX, baseY, posZ);
-
-            if (summonEliteAtPlayerId(id, player, position)) {  // ← передаём position
-                summoned++;
+            ShadowRecord record = collection.get(id);
+            if (isEliteAlreadySummoned(id)) {
+                onField++;
+            } else if (!record.isReady()) {
+                cooling++;
+                minCooldown = Math.min(minCooldown, record.getCooldownTicks());
+            } else if (isFieldFull()) {
+                full = true;
+            } else {
+                double offset = (index++ - (ids.size() - 1) / 2.0) * 1.2;
+                if (summonEliteAtPlayerId(id, player, new Vec3(backX + rightX * offset, baseY, backZ + rightZ * offset))) summoned++;
             }
-            index++;
-            MoonDark.LOGGER.debug("DEBUG: Пытаюсь призвать " + id + ", индекс " + index);
         }
 
-        player.sendSystemMessage(
-                Component.literal("§5§l⛓️ §fПризвано §d" + summoned + " §fэлитных воинов!")
-        );
-        return true;
+        // Одно сообщение на нажатие, а не по строке на каждого воина
+        Component message;
+        if (summoned > 0) {
+            message = Component.translatable("message.moon_dark.summon.done", summoned);
+        } else if (onField == ids.size()) {
+            message = Component.translatable("message.moon_dark.summon.all_on_field");
+        } else if (full) {
+            message = Component.translatable("message.moon_dark.summon.field_full");
+        } else if (cooling > 0) {
+            message = Component.translatable("message.moon_dark.summon.cooldown", (minCooldown + 19) / 20);
+        } else {
+            message = Component.translatable("message.moon_dark.summon.none");
+        }
+        player.displayClientMessage(message, true);
+        return summoned > 0;
     }
 
     /**
@@ -439,9 +433,53 @@ public class ShadowArmy {
     // ==================== ОБРАБОТКА СМЕРТИ ====================
 
     /**
+     * Перезарядка записи: из конфига, у боссов своя. Раньше число хранилось в данных игрока (30 с)
+     * и правка значения по умолчанию не доходила до старых сохранений.
+     */
+    public static int cooldownTicks(ShadowRecord record, @org.jetbrains.annotations.Nullable Player owner) {
+        int base = record.isBoss() ? MoonDarkConfig.ARMY_BOSS_COOLDOWN_TICKS.get() : MoonDarkConfig.ARMY_COOLDOWN_TICKS.get();
+        // «Зов тени» в дереве развития игрока сокращает перезарядку
+        return owner == null ? base : (int) Math.round(base * com.moonDark.player.tree.PlayerTree.cooldownMultiplier(owner));
+    }
+
+    /**
+     * Владелец погиб: все воины уходят с поля. Воины коллекции — на перезарядку,
+     * временные исчезают навсегда.
+     *
+     * @return сколько воинов ушло
+     */
+    public int onOwnerDeath(Player owner) {
+        int gone = 0;
+        for (Mob warrior : new ArrayList<>(eliteWarriors)) {
+            String recordId = com.moonDark.army.Warriors.recordId(warrior);
+            ShadowRecord record = recordId == null ? null : collection.get(recordId);
+            if (record != null) record.startCooldown(cooldownTicks(record, owner));
+            if (warrior.isAlive()) vanish(warrior);
+            gone++;
+        }
+        for (Mob warrior : new ArrayList<>(temporaryWarriors)) {
+            if (warrior.isAlive()) vanish(warrior);
+            gone++;
+        }
+        eliteWarriors.clear();
+        temporaryWarriors.clear();
+        dirty = true;
+        return gone;
+    }
+
+    /** Воин рассыпается тенью и исчезает (не смерть: без трупа и опыта). */
+    private static void vanish(Mob warrior) {
+        if (warrior.level() instanceof net.minecraft.server.level.ServerLevel level) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, warrior.getX(), warrior.getY() + warrior.getBbHeight() / 2,
+                    warrior.getZ(), 20, warrior.getBbWidth() / 2, warrior.getBbHeight() / 3, warrior.getBbWidth() / 2, 0.02);
+        }
+        warrior.discard();
+    }
+
+    /**
      * Вызывается при смерти любого воина на поле.
      */
-    public void onWarriorDeath(Mob warrior) {
+    public void onWarriorDeath(Mob warrior, @org.jetbrains.annotations.Nullable Player owner) {
         // Проверяем элитных
         if (eliteWarriors.remove(warrior)) {
             String recordId = com.moonDark.army.Warriors.recordId(warrior);
@@ -449,10 +487,8 @@ public class ShadowArmy {
                 ShadowRecord record = collection.get(recordId);
                 if (record != null) {
                     // «Быстрый возврат» из дерева развития сокращает перезарядку
-                    record.startCooldown((int) Math.round(deathCooldownTicks
-                            * com.moonDark.army.tree.WarriorTree.cooldownMultiplier(record)));
+                    record.startCooldown(cooldownTicks(record, owner));
                     dirty = true; // клиент должен увидеть КД в коллекции
-                    //System.out.println("DEBUG: Элитный воин умер, КД " + deathCooldownTicks + " тиков");
                 }
             }
         }
@@ -740,7 +776,6 @@ public class ShadowArmy {
         CompoundTag tag = new CompoundTag();
 
         tag.putInt("BonusCollectionSlots", bonusCollectionSlots);
-        tag.putInt("DeathCooldownTicks", deathCooldownTicks);
 
         ListTag collectionList = new ListTag();
         for (ShadowRecord record : collection.values()) {
@@ -758,9 +793,6 @@ public class ShadowArmy {
         } else if (tag.contains("MaxCollectionSize")) {
             // Старый формат: фиксированный лимит 30; всё сверх него было добавлено бонусом
             this.bonusCollectionSlots = Math.max(0, tag.getInt("MaxCollectionSize") - 30);
-        }
-        if (tag.contains("DeathCooldownTicks")) {
-            this.deathCooldownTicks = tag.getInt("DeathCooldownTicks");
         }
 
         this.collection.clear();
@@ -795,9 +827,6 @@ public class ShadowArmy {
         dirty = true;
     }
 
-    public void setDeathCooldown(int seconds) {
-        this.deathCooldownTicks = seconds * 20;
-    }
 
     @Override
     public String toString() {

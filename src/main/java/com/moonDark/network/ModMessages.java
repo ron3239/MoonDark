@@ -34,6 +34,12 @@ public class ModMessages {
                 ServerboundCollectionEditPacket.CODEC,
                 ServerboundCollectionEditPacket::handle
         );
+        // Дерево развития игрока: вложить очки или сбросить
+        registrar.playToServer(
+                ServerboundPlayerTreePacket.TYPE,
+                ServerboundPlayerTreePacket.CODEC,
+                ServerboundPlayerTreePacket::handle
+        );
         // Пакет для подсветки
         registrar.playToServer(
                 ServerboundGlowPacket.TYPE,

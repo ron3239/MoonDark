@@ -32,6 +32,8 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_MAX;
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_EXPONENT;
     public static final ModConfigSpec.IntValue ARMY_FIELD_LIMIT;
+    public static final ModConfigSpec.IntValue ARMY_COOLDOWN_TICKS;
+    public static final ModConfigSpec.IntValue ARMY_BOSS_COOLDOWN_TICKS;
     public static final ModConfigSpec.IntValue ARMY_BOSS_LIMIT_BASE;
     public static final ModConfigSpec.IntValue ARMY_BOSS_LIMIT_PER_LEVELS;
     public static final ModConfigSpec.DoubleValue DEFENSE_ARMOR_PER_LEVEL;
@@ -138,6 +140,10 @@ public final class MoonDarkConfig {
         b.comment("Армия").push("army");
         ARMY_FIELD_LIMIT = b.comment("Сколько коллекционных воинов может быть на поле; 0 — без лимита (геймкарта: «не ограничено»)")
                 .defineInRange("fieldLimit", 0, 0, 10000);
+        ARMY_COOLDOWN_TICKS = b.comment("Перезарядка воина из коллекции после гибели или гибели владельца, тики (было 30 с). TODO(balance)")
+                .defineInRange("cooldownTicks", 20 * 90, 0, 20 * 60 * 60);
+        ARMY_BOSS_COOLDOWN_TICKS = b.comment("Перезарядка босса из коллекции, тики (было 30 с). TODO(balance)")
+                .defineInRange("bossCooldownTicks", 20 * 240, 0, 20 * 60 * 60);
         b.comment("Боссы (тег c:bosses) — элита коллекции со своим лимитом: base + уровень / perLevels").push("bossCollection");
         ARMY_BOSS_LIMIT_BASE = b.comment("Слотов боссов на 1 уровне. TODO(balance)").defineInRange("base", 1, 0, 1000);
         ARMY_BOSS_LIMIT_PER_LEVELS = b.comment("+1 слот каждые N уровней; 0 — не растёт. TODO(balance)")
