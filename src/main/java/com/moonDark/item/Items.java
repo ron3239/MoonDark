@@ -26,6 +26,18 @@ public class Items {
     public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
             MalhorDustItem::new);
 
+    /** Жемчужина Пустоты: награда разлома только Монарху; тратится в Скриптории на навыки (этап 5а). */
+    public static final DeferredItem<Item> VOID_PEARL = ITEMS.register("void_pearl",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)) {
+                @Override
+                public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                                            java.util.List<net.minecraft.network.chat.Component> tooltip,
+                                            net.minecraft.world.item.TooltipFlag flag) {
+                    tooltip.add(net.minecraft.network.chat.Component.translatable("item.moon_dark.void_pearl.desc")
+                            .withStyle(net.minecraft.ChatFormatting.DARK_PURPLE));
+                }
+            });
+
     // ===== НОВЫЕ МАТЕРИАЛЫ =====
     public static final DeferredItem<VoidShardBlackItem> BLACK_SHARD = ITEMS.register("void_shard_black",
             VoidShardBlackItem::new);

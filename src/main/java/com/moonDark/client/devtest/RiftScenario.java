@@ -7,6 +7,7 @@ import com.moonDark.player.MonarchManager;
 import com.moonDark.playerclass.PlayerClass;
 import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.rift.RiftEntity;
+import com.moonDark.rift.RiftDungeon;
 import com.moonDark.rift.RiftInstance;
 import com.moonDark.rift.RiftManager;
 import com.moonDark.rift.RiftSpawner;
@@ -79,6 +80,154 @@ final class RiftScenario {
 
     private static void clearRifts(ServerPlayer p) {
         rifts(p).forEach(RiftEntity::discard);
+    }
+
+    private static RiftInstance inst(ServerPlayer p) {
+        return manager(p).instanceOf(p.getUUID());
+    }
+
+    private static List<RiftDungeon.Room> rooms(ServerPlayer p) {
+        return RiftDungeon.layout(inst(p));
+    }
+
+    /** Войти в комнату: на три блока за порог. */
+    private static void enterRoom(ServerPlayer p, RiftDungeon.Room room) {
+        BlockPos c = room.center();
+        p.teleportTo(c.getX() + 0.5, c.getY(), c.getZ() - room.half() + 3.5);
+    }
+
+    private static List<Mob> roomMobs(ServerPlayer p) {
+        List<Mob> list = new java.util.ArrayList<>();
+        for (UUID uuid : inst(p).roomMobs()) {
+            if (p.serverLevel().getEntity(uuid) instanceof Mob mob && mob.isAlive()) list.add(mob);
+        }
+        return list;
+    }
+
+    /** Здоровье каждого моба комнаты = база × множитель. */
+    private static boolean healthScaled(ServerPlayer p, double mult) {
+        List<Mob> mobs = roomMobs(p);
+        return !mobs.isEmpty() && mobs.stream().allMatch(m -> Math.abs(m.getMaxHealth()
+                - m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() * mult) < 0.01);
+    }
+
+    private static String mobsState(ServerPlayer p) {
+        RiftInstance i = inst(p);
+        if (i == null) return "разлома нет; " + state(p);
+        return "комнат " + i.rooms() + " активна " + i.activated() + " зачищено " + i.cleared() + " мобы " + roomMobs(p).stream()
+                .map(m -> m.getType().toShortString() + " " + (int) m.getMaxHealth()).toList();
+    }
+
+    private static int pearls(ServerPlayer p) {
+        return p.getInventory().countItem(com.moonDark.item.Items.VOID_PEARL.get());
+    }
+
+    /** Этап 4.2: комнаты по глубине, сила мобов по стадии, ворота, босс, общий сундук, Жемчужины, таймер. */
+    private static void dungeon(ScenarioRunner r) {
+        r.server("подземелье: Монарх 100, без воинов, обычная сложность", p -> {
+            command(p, "difficulty normal");
+            var army = ArmyManager.getArmy(p);
+            army.returnAllEliteToCollection();
+            army.clearCollection();
+            PlayerClasses.assign(p, PlayerClass.MONARCH);
+            MonarchManager.setLevel(p, 100);
+            MoonDarkConfig.RIFT_CLOSE_AFTER_BOSS_TICKS.set(100);
+            p.getInventory().clearContent();
+            p.setInvulnerable(true);
+            p.teleportTo(p.server.overworld(), 0.5, -60, 0.5, -90, 0);
+            command(p, "md rift spawn castellan abyss 5");
+            entryId = rifts(p).stream().filter(e -> e.state() == RiftEntity.State.WAITING).findFirst().map(RiftEntity::getUUID).orElse(null);
+            entry(p).use(p);
+        });
+        r.expect("в Бездне глубины V", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
+        r.expect("глубина V: 6 комнат и зал босса", 5, p -> inst(p).rooms() == 6 && rooms(p).size() == 7, RiftScenario::mobsState);
+        r.expect("ворота первой комнаты закрыты", 5, p -> {
+            RiftDungeon.Room room = rooms(p).get(0);
+            return p.level().getBlockState(room.center().offset(0, 0, room.half())).is(Blocks.IRON_BARS);
+        }, RiftScenario::mobsState);
+        r.waitTicks(10);
+        r.shot("dungeon_start");
+        r.server("в первую комнату", p -> enterRoom(p, rooms(p).get(0)));
+        r.expect("вошёл — появились мобы", 40, p -> !roomMobs(p).isEmpty(), RiftScenario::mobsState);
+        r.expect("Бездна: здоровье мобов ×4", 5, p -> healthScaled(p, 4.0), RiftScenario::mobsState);
+        r.waitTicks(10);
+        r.shot("dungeon_room");
+        r.server("убить мобов комнаты", p -> roomMobs(p).forEach(Mob::kill));
+        r.expect("комната зачищена — ворота открыты", 40, p -> {
+            RiftDungeon.Room room = rooms(p).get(0);
+            return inst(p).cleared() == 1 && p.level().getBlockState(room.center().offset(0, 0, room.half())).isAir();
+        }, RiftScenario::mobsState);
+        r.repeat("пройти остальные комнаты", 1200, p -> {
+            RiftInstance i = inst(p);
+            if (i.cleared() >= i.rooms()) return true;
+            if (i.activated() < i.cleared()) enterRoom(p, rooms(p).get(i.cleared()));
+            else roomMobs(p).forEach(Mob::kill);
+            return false;
+        });
+        r.server("в зал босса", p -> enterRoom(p, rooms(p).get(inst(p).rooms())));
+        r.expect("в зале — босс со званием", 40, p -> inst(p).boss() != null
+                        && p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss && boss.isAlive() && boss.hasCustomName(),
+                RiftScenario::mobsState);
+        r.expect("здоровье босса ×4 ×6", 5, p -> p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss
+                        && Math.abs(boss.getMaxHealth() - boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() * 24) < 0.01,
+                RiftScenario::mobsState);
+        r.waitTicks(20);
+        r.shot("dungeon_boss");
+        r.server("убить босса", p -> ((Mob) p.serverLevel().getEntity(inst(p).boss())).kill());
+        r.expect("босс повержен: таймер", 40, p -> inst(p).bossDefeated() && inst(p).closeAt() > 0, RiftScenario::mobsState);
+        r.expect("глубина V: три общих сундука с лутом", 5, p -> {
+            RiftDungeon.Room hall = rooms(p).get(inst(p).rooms());
+            int filled = 0;
+            for (int dx = -2; dx <= 2; dx += 2) {
+                if (p.level().getBlockEntity(hall.center().offset(dx, 0, -1)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+                    chest.unpackLootTable(p);
+                    if (!chest.isEmpty()) filled++;
+                }
+            }
+            return filled == 3;
+        }, RiftScenario::mobsState);
+        r.expect("Монарх получил Жемчужины Пустоты", 5, p -> pearls(p) >= 1, p -> "жемчужин " + pearls(p));
+        r.expect("трещина выхода в зале", 5, p -> !p.serverLevel().getEntitiesOfClass(RiftEntity.class,
+                rooms(p).get(inst(p).rooms()).inside(), RiftEntity::isExit).isEmpty(), RiftScenario::mobsState);
+        r.server("не-Монарху жемчужины не выдаются", p -> {
+            int before = pearls(p);
+            PlayerClasses.reset(p);
+            RiftDungeon.givePearls(p, 3);
+            if (pearls(p) == before) r.ok("не-Монарху жемчужин нет", "было " + before + ", стало " + pearls(p));
+            else r.fail("не-Монарху жемчужин нет", "было " + before + ", стало " + pearls(p));
+            PlayerClasses.assign(p, PlayerClass.MONARCH);
+        });
+        r.expect("после таймера разлом схлопнулся, игрок дома", 200, p -> p.level().dimension() == Level.OVERWORLD
+                && manager(p).instances().isEmpty(), RiftScenario::state);
+
+        // Глубина I, Царапина: меньше комнат, мобы без прибавки
+        r.server("Царапина глубины I", p -> {
+            MonarchManager.setLevel(p, 1);
+            command(p, "md rift spawn castellan scratch 1");
+            entryId = rifts(p).stream().filter(e -> e.state() == RiftEntity.State.WAITING).findFirst().map(RiftEntity::getUUID).orElse(null);
+            entry(p).use(p);
+        });
+        r.expect("в Царапине", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
+        r.expect("глубина I: 2 комнаты и зал босса", 5, p -> inst(p).rooms() == 2 && rooms(p).size() == 3, RiftScenario::mobsState);
+        r.server("в первую комнату", p -> {
+            dungeonStart = inst(p).start().below();
+            enterRoom(p, rooms(p).get(0));
+        });
+        r.expect("Царапина: здоровье мобов без прибавки", 40, p -> healthScaled(p, 1.0), RiftScenario::mobsState);
+        r.server("закрыть", p -> command(p, "md rift closeall"));
+        r.expect("дома, площадка убрана", 40, p -> p.level().dimension() == Level.OVERWORLD && manager(p).instances().isEmpty()
+                && RiftManager.riftLevel(p.server).getBlockState(lastStartOr(p)).isAir(), RiftScenario::state);
+        r.server("подземелье: уборка", p -> {
+            p.setInvulnerable(false);
+            command(p, "difficulty peaceful");
+            MoonDarkConfig.RIFT_CLOSE_AFTER_BOSS_TICKS.set(1200);
+        });
+    }
+
+    private static BlockPos dungeonStart;
+
+    private static BlockPos lastStartOr(ServerPlayer p) {
+        return dungeonStart == null ? BlockPos.ZERO : dungeonStart;
     }
 
     static void build(ScenarioRunner r) {
@@ -348,6 +497,8 @@ final class RiftScenario {
         r.waitTicks(20);
         r.server("закрыть всё", p -> command(p, "md rift closeall"));
         r.expect("дома", 40, p -> p.level().dimension() == Level.OVERWORLD, RiftScenario::state);
+
+        dungeon(r);
 
         r.server("уборка", p -> {
             MoonDarkConfig.RIFT_COUNTDOWN_TICKS.set(200);

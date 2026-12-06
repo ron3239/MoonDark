@@ -46,7 +46,7 @@ import java.util.UUID;
 public final class RiftManager extends SavedData {
 
     private static final String FILE_NAME = "moon_dark_rifts";
-    /** Полуразмер стартовой площадки (до генерации комнат, этап 4.2). */
+    /** Полуразмер стартовой площадки; комнаты идут от неё на юг (RiftDungeon). */
     static final int PLATFORM_RADIUS = 5;
     static final int FLOOR_Y = 64;
 
@@ -54,6 +54,8 @@ public final class RiftManager extends SavedData {
     private int nextId = 1;
     /** Отключившиеся, чей разлом закрылся без них: куда вернуть при входе (измерение и точка у трещины). */
     private final Map<UUID, CompoundTag> pendingReturns = new LinkedHashMap<>();
+    /** Жемчужины участников, отключившихся к смерти босса: выдаются при входе, если игрок — Монарх. */
+    private final Map<UUID, Integer> pendingPearls = new LinkedHashMap<>();
 
     public static RiftManager get(MinecraftServer server) {
         return server.overworld().getDataStorage()
@@ -106,14 +108,15 @@ public final class RiftManager extends SavedData {
         RiftInstance instance = new RiftInstance(nextId++, slot, entry.theme(), entry.stage(), entry.depth(), party.size(),
                 entry.level().dimension(), entry.position(), entry.getUUID(), start);
         instances.put(instance.id, instance);
-        buildStart(rift, instance);
+        RiftDungeon.build(rift, instance);
         for (int i = 0; i < party.size(); i++) {
             ServerPlayer player = party.get(i);
             instance.participants.add(player.getUUID());
             double angle = Math.PI * 2 * i / party.size();
             double r = party.size() > 1 ? 1.5 : 0;
+            // Лицом к комнатам (на юг), трещина выхода за спиной
             player.teleportTo(rift, start.getX() + 0.5 + Math.cos(angle) * r, start.getY(), start.getZ() + 0.5 + Math.sin(angle) * r,
-                    180, 0);
+                    0, 0);
             player.sendSystemMessage(Component.translatable("message.moon_dark.rift.entered",
                     Component.translatable("rift.moon_dark.theme." + instance.theme.id()),
                     Component.translatable("rift.moon_dark.stage." + instance.stage.id()), instance.depth));
@@ -128,26 +131,6 @@ public final class RiftManager extends SavedData {
         int slot = 1; // слот 0 — у начала координат, его не занимаем
         while (used.contains(slot)) slot++;
         return slot;
-    }
-
-    /** Начало разлома: площадка и трещина выхода. Комнаты темы — этап 4.2. */
-    private static void buildStart(ServerLevel level, RiftInstance instance) {
-        BlockPos c = instance.start;
-        BlockState floor = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
-        BlockState edge = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
-        for (int dx = -PLATFORM_RADIUS; dx <= PLATFORM_RADIUS; dx++) {
-            for (int dz = -PLATFORM_RADIUS; dz <= PLATFORM_RADIUS; dz++) {
-                boolean border = Math.abs(dx) == PLATFORM_RADIUS || Math.abs(dz) == PLATFORM_RADIUS;
-                level.setBlock(c.offset(dx, -1, dz), border ? edge : floor, Block.UPDATE_CLIENTS);
-            }
-        }
-        for (int[] corner : new int[][]{{-PLATFORM_RADIUS, -PLATFORM_RADIUS}, {PLATFORM_RADIUS, -PLATFORM_RADIUS},
-                {-PLATFORM_RADIUS, PLATFORM_RADIUS}, {PLATFORM_RADIUS, PLATFORM_RADIUS}}) {
-            level.setBlock(c.offset(corner[0], 0, corner[1]), Blocks.SOUL_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
-        }
-        RiftEntity exit = RiftEntity.exit(level, instance);
-        exit.moveTo(c.getX() + 0.5, c.getY(), c.getZ() - PLATFORM_RADIUS + 1.5, 0, 0);
-        level.addFreshEntity(exit);
     }
 
     // ===== Выход, смерть, закрытие =====
@@ -210,11 +193,7 @@ public final class RiftManager extends SavedData {
                     entity.discard();
                 }
             }
-            BlockPos c = instance.start;
-            for (BlockPos pos : BlockPos.betweenClosed(c.offset(-PLATFORM_RADIUS - 1, -2, -PLATFORM_RADIUS - 1),
-                    c.offset(PLATFORM_RADIUS + 1, 4, PLATFORM_RADIUS + 1))) {
-                if (!rift.getBlockState(pos).isAir()) rift.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
+            RiftDungeon.clear(rift, instance); // площадка, комнаты, сундуки
         }
         ServerLevel origin = server.getLevel(instance.returnLevel);
         Entity entry = origin == null ? null : origin.getEntity(instance.entryEntity);
@@ -252,7 +231,10 @@ public final class RiftManager extends SavedData {
     public void tick(MinecraftServer server) {
         long now = server.overworld().getGameTime();
         int wait = MoonDarkConfig.RIFT_OFFLINE_WAIT_TICKS.get();
+        ServerLevel riftLevel = riftLevel(server);
         for (RiftInstance instance : new ArrayList<>(instances.values())) {
+            if (riftLevel != null) RiftDungeon.tick(server, riftLevel, this, instance, now);
+            if (!instances.containsKey(instance.id)) continue; // схлопнулся по таймеру после босса
             for (UUID uuid : new ArrayList<>(instance.participants)) {
                 ServerPlayer player = server.getPlayerList().getPlayer(uuid);
                 if (player == null) {
@@ -275,8 +257,18 @@ public final class RiftManager extends SavedData {
         setDirty();
     }
 
+    void addPendingPearls(UUID player, int count) {
+        pendingPearls.merge(player, count, Integer::sum);
+        setDirty();
+    }
+
     /** Вход в игру: разлом закрылся без игрока — он у трещины входа (или в точке появления мира). */
     public void onLogin(ServerPlayer player) {
+        Integer pearls = pendingPearls.remove(player.getUUID());
+        if (pearls != null) {
+            RiftDungeon.givePearls(player, pearls);
+            setDirty();
+        }
         if (!isRiftLevel(player.level())) return;
         RiftInstance instance = instanceOf(player.getUUID());
         if (instance != null) {
@@ -308,6 +300,9 @@ public final class RiftManager extends SavedData {
         CompoundTag returns = new CompoundTag();
         pendingReturns.forEach((uuid, back) -> returns.put(uuid.toString(), back));
         tag.put("PendingReturns", returns);
+        CompoundTag pearls = new CompoundTag();
+        pendingPearls.forEach((uuid, count) -> pearls.putInt(uuid.toString(), count));
+        tag.put("PendingPearls", pearls);
         return tag;
     }
 
@@ -320,6 +315,8 @@ public final class RiftManager extends SavedData {
         }
         CompoundTag returns = tag.getCompound("PendingReturns");
         for (String key : returns.getAllKeys()) manager.pendingReturns.put(UUID.fromString(key), returns.getCompound(key));
+        CompoundTag pearls = tag.getCompound("PendingPearls");
+        for (String key : pearls.getAllKeys()) manager.pendingPearls.put(UUID.fromString(key), pearls.getInt(key));
         return manager;
     }
 }

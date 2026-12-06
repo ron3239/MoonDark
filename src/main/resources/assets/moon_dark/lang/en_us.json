@@ -257,5 +257,15 @@
   "message.moon_dark.summon.none": "Nobody to summon",
   "message.moon_dark.summon.empty": "Your collection is empty",
   "gui.moon_dark.tree.spent_line": "Invested: %s of %s",
-  "message.moon_dark.rift.void_return": "The void threw you back to the rift's start"
+  "message.moon_dark.rift.void_return": "The void threw you back to the rift's start",
+  "item.moon_dark.void_pearl": "Void Pearl",
+  "item.moon_dark.void_pearl.desc": "Only the Monarch can claim it. Used to learn skills in the Scriptorium",
+  "rift.moon_dark.boss": "%s, Rift Warden",
+  "message.moon_dark.rift.room": "Room %s of %s",
+  "message.moon_dark.rift.boss_room": "Boss hall",
+  "message.moon_dark.rift.room_cleared": "Room cleared — the gate is open",
+  "message.moon_dark.rift.boss_defeated": "Boss defeated! Loot is in the hall, the rift collapses in %s s",
+  "message.moon_dark.rift.closing": "The rift collapses in %s s",
+  "message.moon_dark.rift.pearls": "Void Pearls: +%s",
+  "message.moon_dark.rift.peaceful": "Peaceful mode: no monsters — and no reward"
 }

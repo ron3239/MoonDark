@@ -98,6 +98,15 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue RIFT_SPAWN_MAX_DISTANCE;
     public static final ModConfigSpec.IntValue RIFT_SPAWN_SEPARATION;
     public static final ModConfigSpec.IntValue RIFT_MAX_NEAR_PLAYER;
+    public static final ModConfigSpec.IntValue RIFT_ROOMS_BASE;
+    public static final ModConfigSpec.IntValue RIFT_MOBS_PER_ROOM;
+    public static final ModConfigSpec.DoubleValue RIFT_HEALTH_PER_STAGE;
+    public static final ModConfigSpec.DoubleValue RIFT_DAMAGE_PER_STAGE;
+    public static final ModConfigSpec.DoubleValue RIFT_HEALTH_PER_PLAYER;
+    public static final ModConfigSpec.DoubleValue RIFT_BOSS_HEALTH;
+    public static final ModConfigSpec.IntValue RIFT_CLOSE_AFTER_BOSS_TICKS;
+    public static final ModConfigSpec.DoubleValue RIFT_PEARL_CHANCE_BASE;
+    public static final ModConfigSpec.DoubleValue RIFT_PEARL_CHANCE_PER_STAGE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -295,6 +304,34 @@ public final class MoonDarkConfig {
         RIFT_BED_DISTANCE = b
                 .comment("Трещина не появляется ближе этого к кровати игрока, блоки (В37)")
                 .defineInRange("bedDistance", 100, 0, 10000);
+        b.comment("Подземелье внутри (этап 4.2): комнаты, сила мобов, босс, награда").push("dungeon");
+        RIFT_ROOMS_BASE = b
+                .comment("Комнат с мобами = это число + глубина; затем зал босса. TODO(balance)")
+                .defineInRange("roomsBase", 1, 0, 20);
+        RIFT_MOBS_PER_ROOM = b
+                .comment("Мобов в комнате при одном игроке (+половина глубины, +2 за каждого игрока сверх первого). TODO(balance)")
+                .defineInRange("mobsPerRoom", 3, 1, 30);
+        RIFT_HEALTH_PER_STAGE = b
+                .comment("Прибавка здоровья мобов за каждую ступень стадии (Царапина ×1, Бездна ×(1 + 4 × это)). TODO(balance)")
+                .defineInRange("healthPerStage", 0.75, 0.0, 10.0);
+        RIFT_DAMAGE_PER_STAGE = b
+                .comment("Прибавка урона мобов за ступень стадии. TODO(balance)")
+                .defineInRange("damagePerStage", 0.4, 0.0, 10.0);
+        RIFT_HEALTH_PER_PLAYER = b
+                .comment("Прибавка здоровья мобов за каждого игрока группы сверх первого (считается один раз на старте). TODO(balance)")
+                .defineInRange("healthPerExtraPlayer", 0.35, 0.0, 5.0);
+        RIFT_BOSS_HEALTH = b
+                .comment("Множитель здоровья босса поверх стадии и группы. TODO(balance)")
+                .defineInRange("bossHealth", 6.0, 1.0, 100.0);
+        RIFT_CLOSE_AFTER_BOSS_TICKS = b
+                .comment("Сколько разлом стоит после смерти босса (забрать воина и лут), тики")
+                .defineInRange("closeAfterBossTicks", 1200, 100, 20 * 60 * 10);
+        RIFT_PEARL_CHANCE_BASE = b
+                .comment("Жемчужины Пустоты (только Монарху): бросков = глубина, шанс каждого = это + стадия × perStage; минимум одна. TODO(balance)")
+                .defineInRange("pearlChanceBase", 0.3, 0.0, 1.0);
+        RIFT_PEARL_CHANCE_PER_STAGE = b
+                .defineInRange("pearlChancePerStage", 0.15, 0.0, 1.0);
+        b.pop();
         b.comment("Естественное появление").push("natural");
         RIFT_NATURAL = b
                 .comment("Появляются ли разломы сами")

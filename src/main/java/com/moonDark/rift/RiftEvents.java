@@ -4,6 +4,8 @@ import com.moonDark.MoonDark;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -92,10 +94,33 @@ public final class RiftEvents {
         }
     }
 
+    /** Мобы разлома бьют сильнее по стадии (и стрелами, и магией — множитель на любой их урон). */
+    @SubscribeEvent
+    public static void onRiftMobDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        Entity attacker = event.getSource().getEntity();
+        if (!(attacker instanceof net.minecraft.world.entity.Mob mob) || com.moonDark.army.Warriors.owner(mob) != null) return;
+        double mult = mob.getPersistentData().getDouble(RiftDungeon.TAG_DAMAGE);
+        if (mult > 1) event.setAmount((float) (event.getAmount() * mult));
+    }
+
+    /** Стены подземелья не ломаются (ворота, проходы); творческий режим — можно. */
+    @SubscribeEvent
+    public static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof Level level && RiftManager.isRiftLevel(level) && !event.getPlayer().isCreative()) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
+        if (RiftManager.isRiftLevel(event.getLevel())) event.getAffectedBlocks().clear();
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         int tick = event.getServer().getTickCount();
         if (tick % 20 == 0) RiftManager.get(event.getServer()).tick(event.getServer());
+        if (tick % 5 == 0) RiftDungeon.tickBossBars(event.getServer(), RiftManager.get(event.getServer()));
         RiftSpawner.tick(event.getServer(), tick);
     }
 }

@@ -37,6 +37,21 @@ public final class RiftInstance {
     final UUID entryEntity;
     final BlockPos start;
 
+    // ===== Подземелье (этап 4.2) =====
+    /** Комнат с мобами, без зала босса. */
+    int rooms;
+    /** Последняя комната, где уже появились мобы (-1 — ни одной); зал босса имеет номер {@code rooms}. */
+    int activated = -1;
+    /** Сколько комнат зачищено: ворота их выхода открыты. */
+    int cleared;
+    /** Живые мобы текущей комнаты (вместе с боссом). */
+    final Set<UUID> roomMobs = new LinkedHashSet<>();
+    @org.jetbrains.annotations.Nullable
+    UUID boss;
+    boolean bossDefeated;
+    /** Когда разлом схлопнется после смерти босса (игровое время мира), 0 — не назначено. */
+    long closeAt;
+
     RiftInstance(int id, int slot, RiftTheme theme, RiftStage stage, int depth, int startPlayers,
                  ResourceKey<Level> returnLevel, Vec3 returnPos, UUID entryEntity, BlockPos start) {
         this.id = id;
@@ -69,6 +84,35 @@ public final class RiftInstance {
 
     public int depth() {
         return depth;
+    }
+
+    public int rooms() {
+        return rooms;
+    }
+
+    public int cleared() {
+        return cleared;
+    }
+
+    public int activated() {
+        return activated;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    public UUID boss() {
+        return boss;
+    }
+
+    public boolean bossDefeated() {
+        return bossDefeated;
+    }
+
+    public long closeAt() {
+        return closeAt;
+    }
+
+    public Set<UUID> roomMobs() {
+        return roomMobs;
     }
 
     public int startPlayers() {
@@ -111,6 +155,15 @@ public final class RiftInstance {
         tag.putDouble("ReturnZ", returnPos.z);
         tag.putUUID("Entry", entryEntity);
         tag.put("Start", NbtUtils.writeBlockPos(start));
+        tag.putInt("Rooms", rooms);
+        tag.putInt("Activated", activated);
+        tag.putInt("Cleared", cleared);
+        ListTag mobs = new ListTag();
+        for (UUID uuid : roomMobs) mobs.add(NbtUtils.createUUID(uuid));
+        tag.put("RoomMobs", mobs);
+        if (boss != null) tag.putUUID("Boss", boss);
+        tag.putBoolean("BossDefeated", bossDefeated);
+        tag.putLong("CloseAt", closeAt);
         return tag;
     }
 
@@ -124,6 +177,13 @@ public final class RiftInstance {
         for (Tag t : tag.getList("Participants", Tag.TAG_INT_ARRAY)) instance.participants.add(NbtUtils.loadUUID(t));
         CompoundTag offline = tag.getCompound("Offline");
         for (String key : offline.getAllKeys()) instance.offlineSince.put(UUID.fromString(key), offline.getLong(key));
+        instance.rooms = tag.getInt("Rooms");
+        instance.activated = tag.contains("Activated") ? tag.getInt("Activated") : -1;
+        instance.cleared = tag.getInt("Cleared");
+        for (Tag t : tag.getList("RoomMobs", Tag.TAG_INT_ARRAY)) instance.roomMobs.add(NbtUtils.loadUUID(t));
+        if (tag.hasUUID("Boss")) instance.boss = tag.getUUID("Boss");
+        instance.bossDefeated = tag.getBoolean("BossDefeated");
+        instance.closeAt = tag.getLong("CloseAt");
         return instance;
     }
 }

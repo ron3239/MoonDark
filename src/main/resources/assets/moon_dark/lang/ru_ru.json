@@ -257,5 +257,15 @@
   "message.moon_dark.summon.none": "Некого призвать",
   "message.moon_dark.summon.empty": "В коллекции нет воинов",
   "gui.moon_dark.tree.spent_line": "Вложено: %s из %s",
-  "message.moon_dark.rift.void_return": "Пустота выбросила тебя к началу разлома"
+  "message.moon_dark.rift.void_return": "Пустота выбросила тебя к началу разлома",
+  "item.moon_dark.void_pearl": "Жемчужина Пустоты",
+  "item.moon_dark.void_pearl.desc": "Достаётся только Монарху. Нужна для навыков в Скриптории",
+  "rift.moon_dark.boss": "%s — страж разлома",
+  "message.moon_dark.rift.room": "Комната %s из %s",
+  "message.moon_dark.rift.boss_room": "Зал босса",
+  "message.moon_dark.rift.room_cleared": "Комната зачищена — ворота открыты",
+  "message.moon_dark.rift.boss_defeated": "Босс повержен! Награда в зале, разлом схлопнется через %s с",
+  "message.moon_dark.rift.closing": "Разлом схлопнется через %s с",
+  "message.moon_dark.rift.pearls": "Жемчужины Пустоты: +%s",
+  "message.moon_dark.rift.peaceful": "Мирный режим: мобов нет — и награды не будет"
 }
