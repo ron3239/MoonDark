@@ -84,8 +84,7 @@ public class ArmyOrderGoal extends Goal {
         }
         double distSq = warrior.distanceToSqr(owner);
         if (distSq > TELEPORT_DISTANCE * TELEPORT_DISTANCE && warrior.level() == owner.level()) {
-            warrior.teleportTo(owner.getX(), owner.getY(), owner.getZ());
-            warrior.getNavigation().stop();
+            Formation.teleportToSlot(warrior, owner, Warriors.order(warrior) == ArmyOrder.GATHER);
             return;
         }
         boolean gather = Warriors.order(warrior) == ArmyOrder.GATHER;

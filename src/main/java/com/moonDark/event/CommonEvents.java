@@ -40,6 +40,28 @@ public class CommonEvents {
         MonarchManager.syncToClient(event.getEntity());
     }
 
+    /**
+     * Клиент хранит класс, коллекцию и характеристики Монарха в данных своего игрока, а при возрождении
+     * и смене измерения клиентский игрок создаётся заново и эти данные теряет. Без повторной отправки
+     * клиент считал игрока «без класса»: меню приказов не открывалось, коллекция была пустой до перезахода.
+     */
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        resync(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        resync(event.getEntity());
+    }
+
+    private static void resync(Player player) {
+        if (!(player instanceof ServerPlayer serverPlayer)) return;
+        PlayerClasses.sync(serverPlayer);
+        ArmyManager.syncToClient(serverPlayer);
+        MonarchManager.syncToClient(serverPlayer);
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();

@@ -47,6 +47,7 @@ public final class WarriorEvents {
     public static void onJoin(EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide && event.getEntity() instanceof Mob mob && isBonded(mob)) {
             ShadowConversion.bindAi(mob);
+            WarriorBossBars.hide(mob); // тень-босс — союзник: без полосы здоровья вверху экрана
         }
     }
 
@@ -130,6 +131,7 @@ public final class WarriorEvents {
             mob.setTarget(null);
         }
         if (mob.tickCount % 10 != 0) return;
+        if (mob.tickCount % 20 == 0) WarriorBossBars.hide(mob);
 
         Player owner = Warriors.ownerPlayer(mob);
         if (owner == null) {

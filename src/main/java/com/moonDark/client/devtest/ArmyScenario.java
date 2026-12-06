@@ -345,6 +345,54 @@ final class ArmyScenario {
         r.server("камера на строй", p -> p.connection.teleport(60.5, -58, 12.5, 180, 20));
         r.waitTicks(20);
         r.shot("formation");
+
+        // Отставшие воины телепортируются на свои места в строю, а не в игрока, и не разлетаются
+        r.server("игрок убегает", p -> {
+            maxSpeed = 0;
+            p.teleportTo(130.5, -60, 0.5);
+            p.connection.teleport(130.5, -60, 0.5, 0, 0);
+        });
+        r.repeat("воины догоняют телепортом", 80, p -> {
+            p.connection.teleport(130.5, -60, 0.5, 0, 0);
+            if (r.ticks() > 5) {
+                for (Mob m : warriors(p)) maxSpeed = Math.max(maxSpeed, m.getDeltaMovement().horizontalDistance());
+            }
+            return r.ticks() >= 70;
+        });
+        r.expect("после телепорта строй, без разлёта", 5, p -> warriors(p).stream().allMatch(m -> m.distanceTo(p) <= 10 && m.distanceTo(p) >= 2)
+                        && minGap(p) >= 0.8 && maxSpeed < 0.6,
+                p -> String.format("макс. скорость=%.2f мин. расстояние=%.2f ", maxSpeed, minGap(p)) + distances(p));
+
+        // После смены измерения и возрождения клиент знает класс и коллекцию: меню приказов открывается
+        r.server("в Незер и обратно", p -> p.teleportTo(p.server.getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 70, 0.5, 0, 0));
+        r.waitTicks(40);
+        r.server("обратно", p -> p.teleportTo(p.server.overworld(), 130.5, -60, 0.5, 0, 0));
+        r.waitTicks(40);
+        r.client("класс после смены измерения", mc -> checkClientState(r, mc, "после смены измерения"));
+        r.server("смерть", p -> p.hurt(p.damageSources().genericKill(), Float.MAX_VALUE));
+        r.waitTicks(30);
+        r.client("возрождение", mc -> mc.player.respawn());
+        r.waitTicks(40);
+        r.client("класс после возрождения", mc -> checkClientState(r, mc, "после возрождения"));
+        r.client("меню приказов", mc -> {
+            mc.setScreen(null);
+            net.minecraft.client.KeyMapping.set(com.moonDark.bind.KeyBindings.ARMY_MENU.getKey(), true);
+            com.moonDark.bind.KeyInputHandler.onKeyInput(null);
+            net.minecraft.client.KeyMapping.set(com.moonDark.bind.KeyBindings.ARMY_MENU.getKey(), false);
+            if (mc.screen instanceof com.moonDark.client.gui.ArmyRadialScreen) r.ok("меню приказов открывается после возрождения", "");
+            else r.fail("меню приказов открывается после возрождения", "экран=" + mc.screen);
+            mc.setScreen(null);
+        });
+    }
+
+    private static double maxSpeed;
+
+    private static void checkClientState(ScenarioRunner r, net.minecraft.client.Minecraft mc, String when) {
+        var cls = com.moonDark.playerclass.PlayerClasses.getClient(mc.player);
+        boolean army = mc.player.getPersistentData().contains("ShadowArmy");
+        String name = "клиент знает класс и коллекцию " + when;
+        if (cls == com.moonDark.playerclass.PlayerClass.MONARCH && army) r.ok(name, "класс=" + cls);
+        else r.fail(name, "класс=" + cls + " коллекция=" + army);
     }
 
     private static double minGap(ServerPlayer p) {

@@ -53,7 +53,7 @@ public final class ArmyOrders {
             Warriors.setOrder(w, order);
             if (target != null) w.setTarget(target);
             if (order == ArmyOrder.GATHER && w.level() == player.level() && w.distanceTo(player) > 32) {
-                w.teleportTo(player.getX(), player.getY(), player.getZ());
+                Formation.teleportToSlot(w, player, true);
             }
         }
         player.displayClientMessage(Component.translatable("message.moon_dark.army.order",
