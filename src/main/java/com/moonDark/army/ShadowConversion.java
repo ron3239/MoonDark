@@ -129,6 +129,8 @@ public final class ShadowConversion {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             mob.setDropChance(slot, 0); // снаряжение воина не выпадает
         }
+        // Подобранное с земли не попало бы в запись и пропало: снаряжение меняется только через окно воина
+        mob.setCanPickUpLoot(false);
         ShadowBond bond = mob.getData(ModAttachments.SHADOW_BOND);
         bond.owner = owner.getUUID();
         bond.recordId = recordId;
@@ -146,10 +148,13 @@ public final class ShadowConversion {
             Mob mob = create(type.get(), record.getSourceNbt(), level, owner, record.getId(), record.getRole());
             if (mob != null) {
                 applyStats(mob, owner, record);
+                com.moonDark.army.WarriorEquipment.applyTo(mob, record);
                 return mob;
             }
         }
-        return ShadowEntityFactory.createEliteFromRecord(record, level, owner);
+        Mob template = ShadowEntityFactory.createEliteFromRecord(record, level, owner);
+        if (template != null) com.moonDark.army.WarriorEquipment.applyTo(template, record);
+        return template;
     }
 
     /**
@@ -165,14 +170,21 @@ public final class ShadowConversion {
             health = com.moonDark.utils.StatsCalculator.calculateHealthForRecord(record, owner);
             damage = com.moonDark.utils.StatsCalculator.calculateDamageForRecord(record, owner);
         } else {
-            health = mob.getMaxHealth() * (1 + stats.getHealthBonus()) * role.healthMultiplier();
-            AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-            damage = attack == null ? 0 : attack.getBaseValue() * (1 + stats.getDamageBonus()) * role.damageMultiplier();
+            // От исходных значений моба: повторное применение (повышение ранга) не умножает бонус ещё раз
+            ShadowBond bond = Warriors.bond(mob);
+            if (bond == null) bond = new ShadowBond(); // не воин: считаем от текущих значений
+            AttributeInstance maxHealthAttr = mob.getAttribute(Attributes.MAX_HEALTH);
+            AttributeInstance attackAttr = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+            if (bond.baseHealth < 0) bond.baseHealth = maxHealthAttr == null ? mob.getMaxHealth() : maxHealthAttr.getBaseValue();
+            if (bond.baseDamage < 0) bond.baseDamage = attackAttr == null ? 0 : attackAttr.getBaseValue();
+            health = bond.baseHealth * (1 + stats.getHealthBonus()) * role.healthMultiplier();
+            damage = bond.baseDamage * (1 + stats.getDamageBonus()) * role.damageMultiplier();
         }
         AttributeInstance maxHealth = mob.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null && health > 0) maxHealth.setBaseValue(health);
         AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attack != null && damage > 0) attack.setBaseValue(damage);
+        if (record != null) com.moonDark.army.tree.WarriorTree.applyAttributes(mob, record);
         mob.setHealth(mob.getMaxHealth());
     }
 

@@ -58,6 +58,16 @@ public class ShadowRecord {
     private int currentXP = 0;        // текущий опыт
     private int currentRank = 0;      // текущий ранг (0-10)
 
+    /** Дерево развития: сколько очков вложено в каждый узел. */
+    private final java.util.EnumMap<com.moonDark.army.tree.TreeNode, Integer> tree =
+            new java.util.EnumMap<>(com.moonDark.army.tree.TreeNode.class);
+    /**
+     * Снаряжение воина (слот → предмет в NBT). Хранится отдельно от облика ({@link #sourceNbt}):
+     * иначе каждый призыв создавал бы моба с исходным снаряжением заново, а снятое игроком
+     * оружие размножалось бы.
+     */
+    private CompoundTag equipment = new CompoundTag();
+
     // --- КОНСТРУКТОРЫ ---
 
 
@@ -76,16 +86,23 @@ public class ShadowRecord {
         if (original instanceof net.minecraft.world.entity.Mob mob && !(original instanceof com.moonDark.entity.ShadowEntity)) {
             this.sourceType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(original.getType()).toString();
             this.sourceNbt = com.moonDark.army.ShadowConversion.snapshot(mob);
+            moveEquipmentOutOfSnapshot();
         }
 
 
         // Характеристики
         this.maxHealth = original.getMaxHealth();
         // У ведьмы, крипера, жителя нет атрибута урона — берём ванильное значение по умолчанию
-        this.attackDamage = attribute(original, Attributes.ATTACK_DAMAGE, 2.0);
+        // Базовые значения без снаряжения: оружие и броня хранятся отдельно и добавят своё сами
+        this.attackDamage = baseAttribute(original, Attributes.ATTACK_DAMAGE, 2.0);
         this.movementSpeed = attribute(original, Attributes.MOVEMENT_SPEED, 0.25);
-        this.armor = attribute(original, Attributes.ARMOR, 0);
+        this.armor = baseAttribute(original, Attributes.ARMOR, 0);
         this.knockbackResistance = attribute(original, Attributes.KNOCKBACK_RESISTANCE, 0);
+        // Воин уже усилен бонусами Монарха и класса: в запись — исходные значения моба,
+        // иначе бонусы применились бы к ним ещё раз (крипер 20 ❤ показывался как 60 базы)
+        com.moonDark.army.ShadowBond bond = com.moonDark.army.Warriors.bond(original);
+        if (bond != null && bond.baseHealth() >= 0) this.maxHealth = bond.baseHealth();
+        if (bond != null && bond.baseDamage() > 0) this.attackDamage = bond.baseDamage();
 
         // Состояние
         this.isFavorite = false;
@@ -124,6 +141,13 @@ public class ShadowRecord {
         this.warriorType = WarriorType.byName(typeName);
         if (tag.contains("SourceType")) this.sourceType = tag.getString("SourceType");
         if (tag.contains("SourceNbt")) this.sourceNbt = tag.getCompound("SourceNbt");
+        if (tag.contains("Equipment")) this.equipment = tag.getCompound("Equipment");
+        else moveEquipmentOutOfSnapshot(); // записи до появления снаряжения
+        CompoundTag treeTag = tag.getCompound("Tree");
+        for (com.moonDark.army.tree.TreeNode node : com.moonDark.army.tree.TreeNode.values()) {
+            int rank = Math.min(node.maxRank(), treeTag.getInt(node.id()));
+            if (rank > 0) tree.put(node, rank);
+        }
         // Старые записи без роли: маг остаётся магом, остальные — мечники
         this.boss = tag.getBoolean("Boss");
         this.role = tag.contains("ShadowRole") ? com.moonDark.entity.ShadowRole.byId(tag.getString("ShadowRole"))
@@ -177,6 +201,10 @@ public class ShadowRecord {
         tag.putBoolean("Boss", boss);
         if (sourceType != null) tag.putString("SourceType", sourceType);
         if (sourceNbt != null) tag.put("SourceNbt", sourceNbt);
+        tag.put("Equipment", equipment);
+        CompoundTag treeTag = new CompoundTag();
+        tree.forEach((node, rank) -> treeTag.putInt(node.id(), rank));
+        tag.put("Tree", treeTag);
 
         tag.putDouble("MaxHealth", maxHealth);
         tag.putDouble("AttackDamage", attackDamage);
@@ -294,7 +322,8 @@ public class ShadowRecord {
         if (isKill) this.killsCount++; // вместо totalKills
 
         int oldRank = currentRank;
-        int xp = XPCalculator.calculateXP(damage, isKill, isBoss);
+        int xp = (int) Math.round(XPCalculator.calculateXP(damage, isKill, isBoss)
+                * com.moonDark.army.tree.WarriorTree.xpMultiplier(this));
         this.currentXP += xp;
 
         int newRank = XPCalculator.getRankFromXP(currentXP);
@@ -304,6 +333,61 @@ public class ShadowRecord {
             MoonDark.LOGGER.debug("Воин " + name + " повышен до " + XPCalculator.getRankName(newRank));
         }
     }
+    // --- ДЕРЕВО РАЗВИТИЯ ---
+
+    public int getTreeRank(com.moonDark.army.tree.TreeNode node) {
+        return tree.getOrDefault(node, 0);
+    }
+
+    public void setTreeRank(com.moonDark.army.tree.TreeNode node, int rank) {
+        if (rank <= 0) tree.remove(node);
+        else tree.put(node, Math.min(rank, node.maxRank()));
+    }
+
+    public int getTreeSpent() {
+        int sum = 0;
+        for (int rank : tree.values()) sum += rank;
+        return sum;
+    }
+
+    public void resetTree() {
+        tree.clear();
+    }
+
+    // --- СНАРЯЖЕНИЕ ---
+
+    /** Предмет слота в NBT (пустой тег — слот пуст). Ключ — {@code EquipmentSlot.getName()}. */
+    public CompoundTag getEquipmentTag(String slot) {
+        return equipment.getCompound(slot);
+    }
+
+    public void setEquipmentTag(String slot, CompoundTag item) {
+        if (item == null || item.isEmpty()) equipment.remove(slot);
+        else equipment.put(slot, item);
+    }
+
+    public boolean hasEquipment() {
+        return !equipment.isEmpty();
+    }
+
+    /** Снаряжение из снимка моба переезжает в запись; в облике его больше нет. */
+    private void moveEquipmentOutOfSnapshot() {
+        if (sourceNbt == null) return;
+        String[] armor = {"feet", "legs", "chest", "head"};
+        String[] hands = {"mainhand", "offhand"};
+        moveList("ArmorItems", armor);
+        moveList("HandItems", hands);
+    }
+
+    private void moveList(String key, String[] slots) {
+        net.minecraft.nbt.ListTag list = sourceNbt.getList(key, net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size() && i < slots.length; i++) {
+            CompoundTag item = list.getCompound(i);
+            if (!item.isEmpty()) equipment.put(slots[i], item.copy());
+        }
+        sourceNbt.remove(key);
+    }
+
     // --- ГЕТТЕРЫ ---
 
     public String getId() { return id; }
@@ -448,6 +532,12 @@ public class ShadowRecord {
                 id, name, maxHealth, attackDamage, killsCount);
     }
 
+
+    private static double baseAttribute(LivingEntity entity,
+                                        net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
+                                        double fallback) {
+        return entity.getAttributes().hasAttribute(attribute) ? entity.getAttributeBaseValue(attribute) : fallback;
+    }
 
     private static double attribute(LivingEntity entity,
                                     net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,

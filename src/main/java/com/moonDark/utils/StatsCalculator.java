@@ -36,7 +36,8 @@ public class StatsCalculator {
         if (record != null) {
             double baseDamage = record.getAttackDamage();
             double warriorBonus = record.getBonusDamage();
-            return baseDamage * (1 + warriorBonus) * (1 + monarchBonus);
+            return baseDamage * (1 + warriorBonus) * (1 + monarchBonus)
+                    * (1 + com.moonDark.army.tree.WarriorTree.damageBonus(record));
         } else {
             double base = warrior.getBaseDamage() > 0 ? warrior.getBaseDamage() : warrior.getAttributeValue(Attributes.ATTACK_DAMAGE);
             return base * (1 + monarchBonus);
@@ -53,7 +54,8 @@ public class StatsCalculator {
         if (record != null) {
             double baseHealth = record.getMaxHealth();
             double warriorBonus = record.getBonusHealth();
-            return baseHealth * (1 + warriorBonus) * (1 + monarchBonus);
+            return baseHealth * (1 + warriorBonus) * (1 + monarchBonus)
+                    * (1 + com.moonDark.army.tree.WarriorTree.healthBonus(record));
         } else {
             double base = warrior.getBaseHealth() > 0 ? warrior.getBaseHealth() : warrior.getMaxHealth();
             return base * (1 + monarchBonus);
@@ -78,6 +80,8 @@ public class StatsCalculator {
 
         warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(finalDamage);
         warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(finalHealth);
+        ShadowRecord record = getRecord(warrior, owner);
+        if (record != null) com.moonDark.army.tree.WarriorTree.applyAttributes(warrior, record);
 
         // Восстанавливаем здоровье пропорционально
         if (oldMaxHealth > 0 && warrior.getHealth() > 0) {
@@ -99,7 +103,8 @@ public class StatsCalculator {
         double baseDamage = record.getAttackDamage();
         double warriorBonus = record.getBonusDamage();
         double monarchBonus = getMonarchDamageBonus(owner);
-        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier();
+        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier()
+                * (1 + com.moonDark.army.tree.WarriorTree.damageBonus(record));
     }
 
     /**
@@ -113,7 +118,8 @@ public class StatsCalculator {
         double baseHealth = record.getMaxHealth();
         double warriorBonus = record.getBonusHealth();
         double monarchBonus = getMonarchHealthBonus(owner);
-        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().healthMultiplier();
+        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().healthMultiplier()
+                * (1 + com.moonDark.army.tree.WarriorTree.healthBonus(record));
     }
 
     /**
@@ -160,7 +166,7 @@ public class StatsCalculator {
      * @return бонус в виде множителя
      */
     private static double getMonarchDamageBonus(Player owner) {
-        MonarchStats monarch = MonarchManager.get(owner);
+        MonarchStats monarch = monarch(owner);
         return monarch.getDamageBonus();
     }
 
@@ -171,7 +177,16 @@ public class StatsCalculator {
      * @return бонус в виде множителя
      */
     private static double getMonarchHealthBonus(Player owner) {
-        MonarchStats monarch = MonarchManager.get(owner);
+        MonarchStats monarch = monarch(owner);
         return monarch.getHealthBonus();
+    }
+
+    /**
+     * Характеристики Монарха: на сервере — сами данные, на клиенте — присланная копия.
+     * Окна коллекции считают на клиенте; раньше там бралась пустая копия (уровень 1),
+     * и урон и здоровье в окне не совпадали с призванным воином.
+     */
+    private static MonarchStats monarch(Player owner) {
+        return owner.level().isClientSide ? MonarchManager.getClientStats(owner) : MonarchManager.get(owner);
     }
 }

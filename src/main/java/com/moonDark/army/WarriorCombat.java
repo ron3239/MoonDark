@@ -73,7 +73,39 @@ public final class WarriorCombat {
             }
             return;
         }
-        if (isFriendlyFire(culprit, victim)) event.setCanceled(true);
+        if (isFriendlyFire(culprit, victim)) {
+            event.setCanceled(true);
+            return;
+        }
+        // Дерево развития: «Добивание» — больше урона по ослабленной цели
+        ShadowRecord record = treeRecord(culprit);
+        if (record != null && victim.getHealth() < victim.getMaxHealth() * com.moonDark.army.tree.WarriorTree.EXECUTE_THRESHOLD) {
+            double bonus = com.moonDark.army.tree.WarriorTree.executeBonus(record);
+            if (bonus > 0) event.setAmount((float) (event.getAmount() * (1 + bonus)));
+        }
+    }
+
+    /** Запись коллекции воина-виновника (шаблона или моба) — для эффектов дерева развития. */
+    @Nullable
+    private static ShadowRecord treeRecord(@Nullable Entity culprit) {
+        if (!(culprit instanceof Mob warrior) || !Warriors.isWarrior(warrior)) return null;
+        String recordId = Warriors.recordId(warrior);
+        Player owner = Warriors.ownerPlayer(warrior);
+        if (recordId == null || owner == null) return null;
+        return ArmyManager.getArmy(owner).getFromCollection(recordId);
+    }
+
+    /** Дерево развития: «Вампиризм» — воин лечится долей нанесённого урона. */
+    @SubscribeEvent
+    public static void onLifesteal(LivingDamageEvent.Post event) {
+        if (event.getEntity().level().isClientSide || event.getNewDamage() <= 0) return;
+        Entity culprit = event.getSource().getEntity();
+        ShadowRecord record = treeRecord(culprit);
+        if (record == null) return;
+        double share = com.moonDark.army.tree.WarriorTree.lifesteal(record);
+        if (share > 0 && culprit instanceof LivingEntity warrior && warrior.isAlive()) {
+            warrior.heal((float) (event.getNewDamage() * share));
+        }
     }
 
     /** Снаряд воина (стрела, зелье, огненный шар) пролетает сквозь своих. */

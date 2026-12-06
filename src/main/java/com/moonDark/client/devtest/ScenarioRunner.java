@@ -47,7 +47,8 @@ public final class ScenarioRunner {
             "dungeon", DungeonScenario::build,
             "monarch", MonarchScenario::build,
             "hack", HackScenario::build,
-            "army", ArmyScenario::build);
+            "army", ArmyScenario::build,
+            "growth", GrowthScenario::build);
 
     private interface Step {
         /** @return true, когда шаг закончен */

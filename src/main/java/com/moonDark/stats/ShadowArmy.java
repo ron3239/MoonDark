@@ -448,7 +448,9 @@ public class ShadowArmy {
             if (recordId != null) {
                 ShadowRecord record = collection.get(recordId);
                 if (record != null) {
-                    record.startCooldown(deathCooldownTicks);
+                    // «Быстрый возврат» из дерева развития сокращает перезарядку
+                    record.startCooldown((int) Math.round(deathCooldownTicks
+                            * com.moonDark.army.tree.WarriorTree.cooldownMultiplier(record)));
                     dirty = true; // клиент должен увидеть КД в коллекции
                     //System.out.println("DEBUG: Элитный воин умер, КД " + deathCooldownTicks + " тиков");
                 }
