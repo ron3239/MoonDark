@@ -196,11 +196,15 @@ public final class ShadowConversion {
     public static void bindAi(Mob mob) {
         mob.targetSelector.removeAllGoals(goal -> true);
         mob.goalSelector.removeAllGoals(goal -> goal instanceof ArmyOrderGoal);
-        mob.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(mob));
-        mob.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(mob, LivingEntity.class, 10, true, false,
-                target -> target instanceof Enemy && !(target instanceof Player) && !Warriors.isAlly(mob, target)));
+        boolean fights = WarriorRoles.fights(Warriors.role(mob));
+        if (fights) {
+            mob.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(mob));
+            mob.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(mob, LivingEntity.class, 10, true, false,
+                    target -> target instanceof Enemy && !(target instanceof Player) && !Warriors.isAlly(mob, target)));
+        }
         mob.goalSelector.addGoal(1, new ArmyOrderGoal(mob));
-        if (Warriors.isAlly(mob, mob.getTarget()) || mob.getTarget() instanceof Player) mob.setTarget(null);
+        WarriorRoles.bind(mob); // танк, целитель, ремесленник
+        if (!fights || Warriors.isAlly(mob, mob.getTarget()) || mob.getTarget() instanceof Player) mob.setTarget(null);
     }
 
     /** Сервер: можно ли создавать воинов в этом мире (для тестов и проверок). */

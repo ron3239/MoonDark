@@ -43,7 +43,7 @@ public final class ShadowRoles {
             return ShadowRole.CRAFTSMAN;
         }
         if (mob.getMaxHealth() >= MoonDarkConfig.TANK_MIN_HEALTH.get()
-                || mob.getBbWidth() >= MoonDarkConfig.TANK_MIN_WIDTH.get()) {
+                || mob.getBbWidth() + 1.0E-4 >= MoonDarkConfig.TANK_MIN_WIDTH.get()) { // ширина float: 1.4F < 1.4
             return ShadowRole.TANK;
         }
         return ShadowRole.SWORDSMAN;

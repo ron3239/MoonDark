@@ -10,11 +10,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
 
 /**
  * Строй армии: у каждого воина своё место дугой позади Монарха, а не общая точка «у ног».
- * Ряды расходятся веером; при «Собраться» строй плотнее.
+ * Ряды расходятся веером; при «Собраться» строй плотнее. Танки держат фронт — их дуга впереди.
  */
 public final class Formation {
 
@@ -31,12 +30,13 @@ public final class Formation {
 
     /** Место воина в строю (мировые координаты, высота владельца). */
     public static Vec3 slot(Mob warrior, Player owner, boolean gather) {
-        int index = index(warrior, owner);
+        boolean front = WarriorRoles.frontLine(warrior);
+        int index = index(warrior, owner, front);
         int row = index / PER_ROW;
         int inRow = index % PER_ROW;
-        // 0, -1, +1, -2, +2 ... — центр ряда прямо за спиной
+        // 0, -1, +1, -2, +2 ... — центр ряда прямо за спиной (у танков — прямо перед игроком)
         int side = (inRow + 1) / 2 * (inRow % 2 == 0 ? 1 : -1);
-        float angle = owner.yBodyRot + 180F + side * SPREAD + (row % 2) * SPREAD / 2;
+        float angle = owner.yBodyRot + (front ? 0F : 180F) + side * SPREAD + (row % 2) * SPREAD / 2;
         double radius = (FIRST_ROW + row * ROW_STEP) * (gather ? GATHER_SCALE : 1.0);
         double rad = Math.toRadians(angle);
         return new Vec3(owner.getX() - Mth.sin((float) rad) * radius, owner.getY(), owner.getZ() + Mth.cos((float) rad) * radius);
@@ -76,12 +76,14 @@ public final class Formation {
         return owner.position();
     }
 
-    /** Порядковый номер воина в армии владельца (устойчивый, пока состав не меняется). */
-    private static int index(Mob warrior, Player owner) {
+    /** Порядковый номер воина среди своей дуги (передней или задней); устойчив, пока состав не меняется. */
+    private static int index(Mob warrior, Player owner, boolean front) {
         if (!owner.level().isClientSide) {
-            List<Mob> all = ArmyManager.getArmy(owner).getAllActiveWarriors();
-            int i = all.indexOf(warrior);
-            if (i >= 0) return i;
+            int i = 0;
+            for (Mob other : ArmyManager.getArmy(owner).getAllActiveWarriors()) {
+                if (other == warrior) return i;
+                if (WarriorRoles.frontLine(other) == front) i++;
+            }
         }
         return Math.floorMod(warrior.getUUID().hashCode(), PER_ROW * 3);
     }

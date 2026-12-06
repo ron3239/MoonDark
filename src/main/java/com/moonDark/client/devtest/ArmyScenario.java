@@ -211,6 +211,8 @@ final class ArmyScenario {
 
         // Босс (варден) взламывается и занимает слот элиты
         r.server("варден", p -> {
+            // Шанс взлома на 100 уровне 97%: проверка не должна падать в 3% случаев
+            com.moonDark.config.MoonDarkConfig.HACK_CHANCE_MAX.set(1.0);
             dummy = EntityType.WARDEN.create(p.serverLevel());
             dummy.moveTo(0.5, -60, 4.5, 180, 0);
             dummy.setNoAi(true);
@@ -228,6 +230,7 @@ final class ArmyScenario {
         });
         r.expect("варден стал воином", 20, p -> warriors(p).stream().anyMatch(m -> m.getType() == EntityType.WARDEN),
                 ArmyScenario::state);
+        r.server("шанс взлома обратно", p -> com.moonDark.config.MoonDarkConfig.HACK_CHANCE_MAX.set(0.97));
         r.server("варден в коллекцию напрямую", p -> warriors(p).stream().filter(m -> m.getType() == EntityType.WARDEN)
                 .findFirst().ifPresent(w -> ArmyManager.getArmy(p).saveToCollection(w)));
         r.expect("босс в отдельном лимите", 5, p -> {
@@ -382,6 +385,60 @@ final class ArmyScenario {
             if (mc.screen instanceof com.moonDark.client.gui.ArmyRadialScreen) r.ok("меню приказов открывается после возрождения", "");
             else r.fail("меню приказов открывается после возрождения", "экран=" + mc.screen);
             mc.setScreen(null);
+        });
+        roles(r);
+    }
+
+    private static Mob healer;
+    private static Mob craftsman;
+    private static Mob tank;
+
+    private static String roleState(ServerPlayer p) {
+        return String.format("целитель %s, ремесленник %s (цель %s, целей ИИ %d), танк %s %.0f/%.0f, отброс %.2f",
+                healer == null ? "-" : Warriors.role(healer), craftsman == null ? "-" : Warriors.role(craftsman),
+                craftsman == null || craftsman.getTarget() == null ? "-" : craftsman.getTarget().getType().toShortString(),
+                craftsman == null ? -1 : craftsman.targetSelector.getAvailableGoals().size(),
+                tank == null ? "-" : Warriors.role(tank), tank == null ? 0 : tank.getHealth(), tank == null ? 0 : tank.getMaxHealth(),
+                tank == null ? 0 : tank.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE));
+    }
+
+    /** Этап 3: танк держит фронт, целитель лечит с самого начала, ремесленник не воюет. */
+    private static void roles(ScenarioRunner r) {
+        r.server("роли: ведьма, житель, белый медведь", p -> {
+            warriors(p).forEach(Mob::discard);
+            p.teleportTo(p.server.overworld(), 200.5, -60, 0.5, 0, 0);
+            com.moonDark.config.MoonDarkConfig.CRAFTSMAN_CHANCE.set(1.0);
+            healer = warrior(p, EntityType.WITCH, 198.5, -2.5);
+            craftsman = warrior(p, EntityType.VILLAGER, 202.5, -2.5);
+            tank = warrior(p, EntityType.POLAR_BEAR, 200.5, 3.5);
+            com.moonDark.config.MoonDarkConfig.CRAFTSMAN_CHANCE.set(0.5);
+        });
+        r.expect("классы по мобу: целитель, ремесленник, танк", 5, p -> Warriors.role(healer) == com.moonDark.entity.ShadowRole.HEALER
+                && Warriors.role(craftsman) == com.moonDark.entity.ShadowRole.CRAFTSMAN
+                && Warriors.role(tank) == com.moonDark.entity.ShadowRole.TANK, ArmyScenario::roleState);
+        r.expect("танк почти не отлетает", 5, p -> tank.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE) >= 0.59,
+                ArmyScenario::roleState);
+        r.expect("танк в строю перед Монархом, остальные позади", 5, p -> {
+            double rad = Math.toRadians(p.yBodyRot);
+            double fx = -Math.sin(rad), fz = Math.cos(rad);
+            Vec3 t = com.moonDark.army.Formation.slot(tank, p, false), h = com.moonDark.army.Formation.slot(healer, p, false);
+            return (t.x - p.getX()) * fx + (t.z - p.getZ()) * fz > 1 && (h.x - p.getX()) * fx + (h.z - p.getZ()) * fz < -1;
+        }, ArmyScenario::roleState);
+        r.server("ранить танка", p -> tank.setHealth(tank.getMaxHealth() * 0.5F));
+        r.expect("целитель лечит раненого танка", 120, p -> tank.getHealth() > tank.getMaxHealth() * 0.5F + 0.5F, ArmyScenario::roleState);
+        r.server("зомби рядом с ремесленником", p -> {
+            Mob zombie = EntityType.ZOMBIE.create(p.serverLevel());
+            zombie.moveTo(204.5, -60, -2.5, 0, 0);
+            zombie.setNoAi(true);
+            p.serverLevel().addFreshEntity(zombie);
+            dummy = zombie;
+        });
+        r.waitTicks(40);
+        r.expect("ремесленник не воюет: целей нет", 5, p -> craftsman.getTarget() == null
+                && craftsman.targetSelector.getAvailableGoals().isEmpty(), ArmyScenario::roleState);
+        r.server("роли: уборка", p -> {
+            if (dummy != null) dummy.discard();
+            warriors(p).forEach(Mob::discard);
         });
     }
 

@@ -46,6 +46,10 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue AMULET_COOLDOWN_TICKS;
     public static final ModConfigSpec.DoubleValue AMULET_PAY_FRACTION;
     public static final ModConfigSpec.DoubleValue CRAFTSMAN_CHANCE;
+    public static final ModConfigSpec.IntValue HEALER_INTERVAL_TICKS;
+    public static final ModConfigSpec.DoubleValue HEALER_HEAL_FRACTION;
+    public static final ModConfigSpec.DoubleValue HEALER_RANGE;
+    public static final ModConfigSpec.DoubleValue TANK_KNOCKBACK_RESISTANCE;
     public static final ModConfigSpec.DoubleValue TANK_MIN_HEALTH;
     public static final ModConfigSpec.DoubleValue TANK_MIN_WIDTH;
     public static final ModConfigSpec.IntValue UNLOCK_CASTLING_LEVEL;
@@ -163,6 +167,13 @@ public final class MoonDarkConfig {
                 .defineInRange("craftsmanChance", 0.5, 0.0, 1.0);
         TANK_MIN_HEALTH = b.comment("Танк: здоровье моба не меньше").defineInRange("tankMinHealth", 40.0, 1.0, 10000.0);
         TANK_MIN_WIDTH = b.comment("Танк: или ширина моба не меньше, блоки").defineInRange("tankMinWidth", 1.4, 0.1, 50.0);
+        TANK_KNOCKBACK_RESISTANCE = b.comment("Танк: сопротивление отбрасыванию (держит строй). TODO(balance)")
+                .defineInRange("tankKnockbackResistance", 0.6, 0.0, 1.0);
+        HEALER_INTERVAL_TICKS = b.comment("Целитель, «Исцеление» (есть с начала): как часто лечит, тики. TODO(balance)")
+                .defineInRange("healerIntervalTicks", 60, 5, 20 * 60);
+        HEALER_HEAL_FRACTION = b.comment("Целитель: сколько лечит за раз, доля максимального здоровья цели. TODO(balance)")
+                .defineInRange("healerHealFraction", 0.12, 0.0, 1.0);
+        HEALER_RANGE = b.comment("Целитель: дальность лечения, блоки").defineInRange("healerRange", 12.0, 1.0, 64.0);
         b.pop();
         b.pop();
         b.comment("Защита Монарха без предметов: броня → аура → здоровье → амулет").push("defense");
