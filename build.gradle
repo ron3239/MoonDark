@@ -120,6 +120,7 @@ neoForge {
             client()
             gameDirectory = project.file('run-scenario')
             systemProperty 'moondark.scenario', (project.findProperty('scenario') ?: 'dungeon').toString()
+            systemProperty 'moondark.visible', (project.findProperty('visible') ?: 'false').toString()
         }
 
         // ЭКСПЕРИМЕНТ (этап 3а): автоматическая съёмка взломанных мобов, см. VisualTestHarness
@@ -185,9 +186,15 @@ dependencies {
     implementation "curse.maven:curios-309927:6529130"
 
     // ===== ЭКСПЕРИМЕНТ (этап 3а): чужие мобы для проверки совместимости, только в dev-запуске =====
-    localRuntime "maven.modrinth:guard-villagers:2.4.12"   // ванильная модель человека, броня и оружие
-    localRuntime "maven.modrinth:mowzies-mobs:1.8.2"       // GeckoLib-модели
-    localRuntime "team-twilight:twilightforest:4.6.3028:universal" // составные мобы: нага, гидра
+    // -PnoCompat — запуск без чужих модов: MoonDark обязан работать и без них (правки 2, п. 14)
+    if (!project.hasProperty('noCompat')) {
+        localRuntime "maven.modrinth:guard-villagers:2.4.12"   // ванильная модель человека, броня и оружие
+        localRuntime "maven.modrinth:mowzies-mobs:1.8.2"       // GeckoLib-модели
+        localRuntime "team-twilight:twilightforest:4.6.3028:universal" // составные мобы: нага, гидра
+        localRuntime "maven.modrinth:iceandfire-ce:o6K8vx54"  // драконы: дыхание, огромная модель, свой лут
+        localRuntime "maven.modrinth:uranus:1YdU56pR"  // id версии: у 2.4.1 есть и Fabric-сборка
+        localRuntime "maven.modrinth:jupiter:Jpcw76rq"
+    }
 }
 
 // Съёмке не нужно окно доступности и пауза при потере фокуса

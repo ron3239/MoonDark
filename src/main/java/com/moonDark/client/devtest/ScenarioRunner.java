@@ -46,7 +46,8 @@ public final class ScenarioRunner {
     private static final Map<String, Consumer<ScenarioRunner>> SCENARIOS = Map.of(
             "dungeon", DungeonScenario::build,
             "monarch", MonarchScenario::build,
-            "hack", HackScenario::build);
+            "hack", HackScenario::build,
+            "army", ArmyScenario::build);
 
     private interface Step {
         /** @return true, когда шаг закончен */
@@ -74,10 +75,29 @@ public final class ScenarioRunner {
         if (!SCENARIO.isEmpty() && !titleSeen && event.getNewScreen() instanceof TitleScreen) titleSeen = true;
     }
 
+    private static boolean windowHidden;
+
+    /**
+     * Окно сценария уходит за пределы экрана и не забирает фокус: проверка идёт в фоне
+     * и не мешает работать, а случайный клик или клавиша не сбивают её (слот хотбара, пауза).
+     * Рендер и снимки продолжаются. {@code -Dmoondark.visible=true} — оставить окно на экране.
+     */
+    private static void hideWindow(Minecraft mc) {
+        if (Boolean.getBoolean("moondark.visible")) return;
+        long window = mc.getWindow().getWindow();
+        org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_FOCUS_ON_SHOW, org.lwjgl.glfw.GLFW.GLFW_FALSE);
+        org.lwjgl.glfw.GLFW.glfwSetWindowPos(window, -20000, 200);
+        mc.options.pauseOnLostFocus = false;
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (SCENARIO.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
+        if (!windowHidden) {
+            windowHidden = true;
+            hideWindow(mc);
+        }
         if (titleSeen && !worldRequested) {
             worldRequested = true;
             mc.options.pauseOnLostFocus = false;
@@ -187,6 +207,11 @@ public final class ScenarioRunner {
             action.accept(mc);
             return true;
         }));
+    }
+
+    /** Сколько тиков идёт текущий шаг. */
+    int ticks() {
+        return ticksInStep;
     }
 
     void waitTicks(int ticks) {
