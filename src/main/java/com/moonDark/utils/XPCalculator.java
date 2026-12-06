@@ -338,6 +338,17 @@ public class XPCalculator {
      * @param rank номер ранга (0-10)
      * @return цветное название с Minecraft кодами
      */
+    /**
+     * Название ранга на языке игрока: цвет ранга + перевод {@code rank.moon_dark.warrior.N}.
+     * {@link #getRankName} остаётся для имён над головой, которые ставит сервер.
+     */
+    public static net.minecraft.network.chat.Component rankComponent(int rank) {
+        String name = getRankName(rank);
+        int split = name.lastIndexOf('§') + 2; // цвет и жирность из getRankName
+        return net.minecraft.network.chat.Component.literal(name.substring(0, split))
+                .append(net.minecraft.network.chat.Component.translatable("rank.moon_dark.warrior." + Math.max(0, Math.min(10, rank))));
+    }
+
     public static String getRankName(int rank) {
         return switch (rank) {
             case 10 -> "§5§lАбсолют";

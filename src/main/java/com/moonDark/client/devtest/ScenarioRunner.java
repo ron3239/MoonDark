@@ -83,7 +83,8 @@ public final class ScenarioRunner {
      * Рендер и снимки продолжаются. {@code -Dmoondark.visible=true} — оставить окно на экране.
      */
     private static void hideWindow(Minecraft mc) {
-        if (Boolean.getBoolean("moondark.visible")) return;
+        // По умолчанию окно обычное; за край экрана — только с -Pvisible=false
+        if (!"false".equals(System.getProperty("moondark.visible"))) return;
         long window = mc.getWindow().getWindow();
         org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_FOCUS_ON_SHOW, org.lwjgl.glfw.GLFW.GLFW_FALSE);
         org.lwjgl.glfw.GLFW.glfwSetWindowPos(window, -20000, 200);

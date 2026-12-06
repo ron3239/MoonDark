@@ -120,7 +120,7 @@ neoForge {
             client()
             gameDirectory = project.file('run-scenario')
             systemProperty 'moondark.scenario', (project.findProperty('scenario') ?: 'dungeon').toString()
-            systemProperty 'moondark.visible', (project.findProperty('visible') ?: 'false').toString()
+            systemProperty 'moondark.visible', (project.findProperty('visible') ?: 'true').toString()
         }
 
         // ЭКСПЕРИМЕНТ (этап 3а): автоматическая съёмка взломанных мобов, см. VisualTestHarness
