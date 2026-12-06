@@ -88,6 +88,11 @@ public class PlayerTreeScreen extends Screen {
     }
 
     /** Для сценариев проверки. */
+    /** Центр узла в координатах интерфейса (для сценария: навести мышь и снять подсказку). */
+    public double[] nodeCenter(PlayerTreeNode node) {
+        return new double[]{layout.x(boxX(node) + NODE / 2F), layout.y(boxY(node) + NODE / 2F)};
+    }
+
     public MonarchStats stats() {
         return stats;
     }

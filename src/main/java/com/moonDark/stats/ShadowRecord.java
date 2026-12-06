@@ -20,6 +20,8 @@ public class ShadowRecord {
     // === ИДЕНТИФИКАЦИЯ ===
     private String id;              // Уникальный ID (например, "zombie_1", "skeleton_elite")
     private String name;            // Имя моба для отображения в GUI (можно переименовать)
+    /** Имя не задано игроком: показывается название типа моба на языке клиента (правки 7). */
+    private boolean autoName;
     private WarriorType warriorType;    // Шаблон воина (мечник или маг)
     private com.moonDark.entity.ShadowRole role = com.moonDark.entity.ShadowRole.SWORDSMAN; // Класс воина
     /** Тип исходного моба ("minecraft:skeleton") и снимок его облика; null — шаблон MoonDark. */
@@ -77,6 +79,7 @@ public class ShadowRecord {
     public ShadowRecord(LivingEntity original, String id) {
         this.id = id;
         this.name = original.getName().getString();
+        this.autoName = !original.hasCustomName();
         this.warriorType = determineWarriorType(original);
         this.role = com.moonDark.utils.ShadowRoles.determine(original);
         this.boss = com.moonDark.player.MonarchLeveling.isBoss(original);
@@ -134,10 +137,17 @@ public class ShadowRecord {
     public ShadowRecord(CompoundTag tag) {
         this.id = tag.getString("Id");
         this.name = tag.getString("Name");
+        this.autoName = tag.getBoolean("AutoName");
         String typeName = tag.getString("warriorType");
         this.warriorType = WarriorType.byName(typeName);
         if (tag.contains("SourceType")) this.sourceType = tag.getString("SourceType");
         if (tag.contains("SourceNbt")) this.sourceNbt = tag.getCompound("SourceNbt");
+        if (!tag.contains("AutoName") && sourceType != null) {
+            // Записи до правок 7: имя совпадает с названием типа — значит, его не задавали
+            this.autoName = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(
+                            net.minecraft.resources.ResourceLocation.tryParse(sourceType))
+                    .map(t -> t.getDescription().getString().equals(name)).orElse(false);
+        }
         if (tag.contains("Equipment")) this.equipment = tag.getCompound("Equipment");
         else moveEquipmentOutOfSnapshot(); // записи до появления снаряжения
         // Старые записи без роли: маг остаётся магом, остальные — мечники
@@ -188,6 +198,7 @@ public class ShadowRecord {
 
         tag.putString("Id", id);
         tag.putString("Name", name);
+        tag.putBoolean("AutoName", autoName);
         tag.putString("warriorType", warriorType.getName());
         tag.putString("ShadowRole", role.id());
         tag.putBoolean("Boss", boss);
@@ -297,6 +308,20 @@ public class ShadowRecord {
      */
     public void rename(String newName) {
         this.name = newName;
+        this.autoName = false;
+    }
+
+    /**
+     * Имя для показа: заданное игроком (или именем моба) — как есть, иначе название типа моба,
+     * которое клиент переводит на свой язык. Сохранённое {@link #getName()} — английское с сервера.
+     */
+    public net.minecraft.network.chat.Component displayName() {
+        if (autoName && sourceType != null) {
+            var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(
+                    net.minecraft.resources.ResourceLocation.tryParse(sourceType));
+            if (type.isPresent()) return type.get().getDescription();
+        }
+        return net.minecraft.network.chat.Component.literal(name);
     }
 
 

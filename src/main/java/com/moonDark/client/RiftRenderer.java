@@ -57,12 +57,14 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
         float width = RiftEntity.crackWidth(stage, exit) * breathe;
         // Занятая трещина схлопнута до тонкой линии
         if (rift.state() == RiftEntity.State.BUSY) width *= 0.25F;
-        // Колыхание: Кастелан почти не дрожит (геометрия), Малхор рвётся сильнее всех
+        // Колыхание: Кастелан почти не дрожит (геометрия), Малхор чуть живее остальных.
+        // Ширина уже растёт со стадией, поэтому стадия добавляет немного (было ×(1 + стадия) —
+        // у Бездны Малхора края гуляли на полтора блока, правки 7)
         float wobble = switch (theme) {
-            case CASTELLAN -> 0.006F;
-            case ASKADAR -> 0.05F;
-            case MALKHOR -> 0.09F;
-        } * (1 + tier) * width;
+            case CASTELLAN -> 0.004F;
+            case ASKADAR -> 0.02F;
+            case MALKHOR -> 0.03F;
+        } * (1 + 0.25F * tier) * width;
 
         pose.pushPose();
         pose.translate(0, 0.05, 0);

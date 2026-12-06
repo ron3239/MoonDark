@@ -117,7 +117,7 @@ public final class WarriorCombat {
         if (record.getCurrentRank() > oldRank) {
             ShadowConversion.applyStats(warrior, owner, record);
             owner.sendSystemMessage(Component.translatable("message.moon_dark.warrior.rank_up",
-                    record.getName(), com.moonDark.utils.XPCalculator.rankComponent(record.getCurrentRank())));
+                    record.displayName(), com.moonDark.utils.XPCalculator.rankComponent(record.getCurrentRank())));
         }
     }
 

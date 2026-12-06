@@ -77,6 +77,21 @@ final class GrowthScenario {
     }
 
     /** Сообщение над хотбаром (там пишет призыв). */
+    /** Поставить курсор в точку интерфейса (координаты GUI), не двигая системный курсор. */
+    static void cursor(Minecraft mc, double guiX, double guiY) {
+        try {
+            double k = mc.getWindow().getGuiScale();
+            java.lang.reflect.Field x = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field y = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            x.setAccessible(true);
+            y.setAccessible(true);
+            x.setDouble(mc.mouseHandler, guiX * k);
+            y.setDouble(mc.mouseHandler, guiY * k);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static String actionBar(Minecraft mc) {
         try {
             Field f = net.minecraft.client.gui.Gui.class.getDeclaredField("overlayMessageString");
@@ -293,7 +308,37 @@ final class GrowthScenario {
         r.client("развитие, ru", mc -> mc.setScreen(new PlayerTreeScreen()));
         r.waitTicks(10);
         r.shot("tree_ru");
+        // Подсказки узлов: самая длинная — у запертого узла с требованием
+        for (PlayerTreeNode node : new PlayerTreeNode[]{PlayerTreeNode.EXECUTION, PlayerTreeNode.LEGION_SIZE, PlayerTreeNode.DEEP_AURA}) {
+            r.client("подсказка " + node.id(), mc -> {
+                if (mc.screen instanceof PlayerTreeScreen screen) {
+                    double[] c = screen.nodeCenter(node);
+                    cursor(mc, c[0], c[1]);
+                }
+            });
+            r.waitTicks(5);
+            r.shot("tree_ru_tip_" + node.id());
+        }
+        r.client("HUD, ru", mc -> {
+            mc.setScreen(null);
+            cursor(mc, 0, 0);
+        });
+        r.waitTicks(10);
+        r.shot("hud_ru");
+        r.client("радиальное меню, ru", mc -> mc.setScreen(new com.moonDark.client.gui.ArmyRadialScreen()));
+        r.waitTicks(5);
+        r.client("навести на приказ", mc -> cursor(mc, mc.getWindow().getGuiScaledWidth() / 2.0 + 90, mc.getWindow().getGuiScaledHeight() / 2.0));
+        r.waitTicks(5);
+        r.shot("radial_ru");
+        r.client("снаряжение, ru", mc -> {
+            CollectionScreen screen = new CollectionScreen(recordId);
+            mc.setScreen(screen);
+            screen.openEquipment();
+        });
+        r.waitTicks(20);
+        r.shot("equipment_ru");
         r.client("английский язык", mc -> {
+            mc.player.closeContainer();
             mc.setScreen(null);
             mc.getLanguageManager().setSelected("en_us");
             mc.reloadResourcePacks();

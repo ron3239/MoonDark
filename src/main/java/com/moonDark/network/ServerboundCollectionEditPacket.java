@@ -54,7 +54,7 @@ public record ServerboundCollectionEditPacket(Action action, String recordId, St
                     }
                     com.moonDark.army.WarriorEquipment.giveBack(record, player); // снаряжение не пропадает
                     army.deleteRecord(packet.recordId());
-                    player.sendSystemMessage(Component.translatable("message.moon_dark.collection.released", record.getName()));
+                    player.sendSystemMessage(Component.translatable("message.moon_dark.collection.released", record.displayName()));
                 }
                 case RENAME -> {
                     String name = packet.name().strip();
@@ -65,7 +65,7 @@ public record ServerboundCollectionEditPacket(Action action, String recordId, St
                 }
                 case OPEN_EQUIPMENT -> player.openMenu(new net.minecraft.world.SimpleMenuProvider(
                                 (id, inventory, p) -> new com.moonDark.menu.WarriorEquipmentMenu(id, inventory, packet.recordId()),
-                                Component.literal(record.getName())),
+                                record.displayName()),
                         buf -> buf.writeUtf(packet.recordId()));
             }
             ArmyManager.syncToClient(player);

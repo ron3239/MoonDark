@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 public class WarriorEquipmentScreen extends AbstractContainerScreen<WarriorEquipmentMenu> {
 
     private final WarriorPreview previews = new WarriorPreview();
+    private int backWidth = 58;
     @Nullable
     private ShadowRecord record;
 
@@ -51,8 +52,11 @@ public class WarriorEquipmentScreen extends AbstractContainerScreen<WarriorEquip
     protected void init() {
         super.init();
         record = ArmyManager.getClientArmy(Minecraft.getInstance().player).getFromCollection(menu.recordId());
-        addRenderableWidget(Button.builder(Component.translatable("gui.moon_dark.equipment.back"), b -> onClose())
-                .bounds(leftPos + imageWidth - 62, topPos + 3, 58, 12).build());
+        // Ширина кнопки — по подписи с полями: «Коллекция» на русском вплотную упиралась в края (правки 7)
+        Component back = Component.translatable("gui.moon_dark.equipment.back");
+        backWidth = font.width(back) + 12;
+        addRenderableWidget(Button.builder(back, b -> onClose())
+                .bounds(leftPos + imageWidth - 4 - backWidth, topPos + 3, backWidth, 12).build());
     }
 
     @Override
@@ -84,7 +88,12 @@ public class WarriorEquipmentScreen extends AbstractContainerScreen<WarriorEquip
 
     @Override
     protected void renderLabels(@NotNull GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, titleLabelX, titleLabelY, 0xFFE0C8FF, false);
+        // Имя не заходит под кнопку: длинное — с многоточием
+        int room = imageWidth - 4 - backWidth - 3 - titleLabelX;
+        Component name = record != null ? record.displayName() : title;
+        String text = font.width(name) <= room ? name.getString()
+                : font.plainSubstrByWidth(name.getString(), room - font.width("…")) + "…";
+        graphics.drawString(font, text, titleLabelX, titleLabelY, 0xFFE0C8FF, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFB8A8D0, false);
     }
 

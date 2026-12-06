@@ -139,7 +139,7 @@ public class CollectionScreen extends Screen {
         };
         renameField.setMaxLength(ServerboundCollectionEditPacket.MAX_NAME);
         renameField.setBordered(false);
-        if (selected() != null) renameField.setValue(selected().getName());
+        if (selected() != null) renameField.setValue(displayName(selected()));
         renameField.setEditable(selected() != null);
         addRenderableWidget(renameField);
     }
@@ -333,7 +333,7 @@ public class CollectionScreen extends Screen {
     }
 
     static String displayName(ShadowRecord record) {
-        return record.getName().replaceAll(".*\\.", "").replace("_", " ");
+        return record.displayName().getString().replaceAll(".*\\.", "").replace("_", " ");
     }
 
     @Nullable
@@ -352,7 +352,7 @@ public class CollectionScreen extends Screen {
         selectedIndex = index;
         currentPage = index / ITEMS_PER_PAGE;
         releaseArmedUntil = -1;
-        if (renameField != null) renameField.setValue(records.get(index).getName());
+        if (renameField != null) renameField.setValue(displayName(records.get(index)));
     }
 
     /** Переименование уходит на сервер: там хранится коллекция (клиентская копия — только для показа). */
@@ -360,7 +360,7 @@ public class CollectionScreen extends Screen {
         ShadowRecord selected = selected();
         if (selected == null) return;
         String newName = renameField.getValue().strip();
-        if (!newName.isEmpty() && !newName.equals(selected.getName())) {
+        if (!newName.isEmpty() && !newName.equals(displayName(selected))) {
             selected.rename(newName); // сразу в окне, сервер подтвердит синхронизацией
             send(ServerboundCollectionEditPacket.Action.RENAME, selected.getId(), newName);
         }

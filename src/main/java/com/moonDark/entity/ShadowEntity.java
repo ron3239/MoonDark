@@ -173,7 +173,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
     public void updateStatsFromRecord(ShadowRecord record) {
         StatsCalculator.applyStats(this);
         String rankPrefix = "§7[" + record.getRankName() + "§7] ";
-        this.setCustomName(Component.literal(rankPrefix + record.getName()));
+        this.setCustomName(Component.literal(rankPrefix).append(record.displayName()));
         spawnRankUpParticles();
     }
 

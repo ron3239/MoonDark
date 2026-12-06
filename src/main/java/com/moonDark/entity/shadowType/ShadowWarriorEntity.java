@@ -68,7 +68,7 @@ public class ShadowWarriorEntity extends ShadowEntity {
         StatsCalculator.applyStats(warrior);
 
         String rankPrefix = "§7[" + record.getRankName() + "§7] ";
-        warrior.setCustomName(Component.literal(rankPrefix + record.getName()));
+        warrior.setCustomName(Component.literal(rankPrefix).append(record.displayName()));
         warrior.setCustomNameVisible(true);
 
         return warrior;
