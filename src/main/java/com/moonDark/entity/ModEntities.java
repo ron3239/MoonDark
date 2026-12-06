@@ -53,6 +53,16 @@ public class ModEntities {
                             .build("shadow_rift")
             );
 
+    /** Разлом — трещина в реальности (этап 4). */
+    public static final Supplier<EntityType<com.moonDark.rift.RiftEntity>> RIFT =
+            ENTITIES.register("rift",
+                    () -> EntityType.Builder.<com.moonDark.rift.RiftEntity>of(com.moonDark.rift.RiftEntity::new, MobCategory.MISC)
+                            .sized(1.2f, 3.0f)
+                            .clientTrackingRange(16)
+                            .updateInterval(20)
+                            .fireImmune()
+                            .build("rift"));
+
     public static final Supplier<EntityType<EnergySphereProjectile>> ENERGY_SPHERE =
             ENTITIES.register("energy_sphere",
                     () -> EntityType.Builder.<EnergySphereProjectile>of(

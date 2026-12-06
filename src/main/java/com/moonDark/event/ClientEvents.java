@@ -44,6 +44,7 @@ public class ClientEvents {
         event.registerEntityRenderer(ModEntities.ARENA_QUEEN.get(), ArenaRookRenderer::new);
         event.registerEntityRenderer(ModEntities.TRIAL_SHADOW.get(), TrialPhantomRenderer::shadow);
         event.registerEntityRenderer(ModEntities.TRIAL_ECHO.get(), TrialPhantomRenderer::echo);
+        event.registerEntityRenderer(ModEntities.RIFT.get(), com.moonDark.client.RiftRenderer::new);
 
 
     }

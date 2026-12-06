@@ -25,6 +25,17 @@ public class ModDimensions {
             ResourceLocation.parse(MoonDark.MOD_ID + ":dungeon")
     );
 
+    /** Измерение разломов (В36): одно на все разломы, экземпляры через {@code rifts.slotSpacing} блоков. */
+    public static final ResourceKey<Level> RIFT_LEVEL = ResourceKey.create(
+            Registries.DIMENSION,
+            ResourceLocation.parse(MoonDark.MOD_ID + ":rift")
+    );
+
+    public static final ResourceKey<DimensionType> RIFT_TYPE = ResourceKey.create(
+            Registries.DIMENSION_TYPE,
+            ResourceLocation.parse(MoonDark.MOD_ID + ":rift")
+    );
+
     // ===== РЕГИСТРАЦИЯ =====
     public static final DeferredRegister<LevelStem> LEVEL_STEMS =
             DeferredRegister.create(Registries.LEVEL_STEM, MoonDark.MOD_ID);

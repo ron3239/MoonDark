@@ -39,6 +39,7 @@ import java.util.Arrays;
  * /md dream get [игрок]
  * /md dream day &lt;игрок&gt; &lt;день&gt;      (OP)
  * /md dungeon enter|exit &lt;игрок&gt;     (OP)
+ * /md rift spawn &lt;тема&gt; &lt;стадия&gt; &lt;глубина&gt; | list | closeall   (OP)
  * </pre>
  */
 public final class MoonDarkCommand {
@@ -123,6 +124,7 @@ public final class MoonDarkCommand {
                                                                     Component.translatable("trial.moon_dark." + trial.id())), true);
                                                             return 1;
                                                         })))))
+                        .then(RiftCommand.build())
                         // ЭКСПЕРИМЕНТ (этап 3а): пометить мобов взломанными, чтобы сравнить вид
                         .then(Commands.literal("shadowmark")
                                 .requires(src -> src.hasPermission(2))

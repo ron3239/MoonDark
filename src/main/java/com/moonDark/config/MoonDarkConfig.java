@@ -82,6 +82,21 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue CASTLING_COOLDOWN_TICKS;
     public static final ModConfigSpec.DoubleValue CASTLING_MAX_DISTANCE;
 
+    // ===== Разломы =====
+    public static final ModConfigSpec.IntValue RIFT_SLOT_SPACING;
+    public static final ModConfigSpec.IntValue RIFT_OFFLINE_WAIT_TICKS;
+    public static final ModConfigSpec.IntValue RIFT_COUNTDOWN_TICKS;
+    public static final ModConfigSpec.IntValue RIFT_LIFETIME_TICKS;
+    public static final ModConfigSpec.IntValue RIFT_GROUP_SIZE;
+    public static final ModConfigSpec.IntValue RIFT_BED_DISTANCE;
+    public static final ModConfigSpec.BooleanValue RIFT_NATURAL;
+    public static final ModConfigSpec.IntValue RIFT_SPAWN_INTERVAL_TICKS;
+    public static final ModConfigSpec.DoubleValue RIFT_SPAWN_CHANCE;
+    public static final ModConfigSpec.IntValue RIFT_SPAWN_MIN_DISTANCE;
+    public static final ModConfigSpec.IntValue RIFT_SPAWN_MAX_DISTANCE;
+    public static final ModConfigSpec.IntValue RIFT_SPAWN_SEPARATION;
+    public static final ModConfigSpec.IntValue RIFT_MAX_NEAR_PLAYER;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
@@ -253,6 +268,50 @@ public final class MoonDarkConfig {
         CASTLING_MAX_DISTANCE = b
                 .comment("Максимальная дальность рокировки, блоки. TODO(balance)")
                 .defineInRange("maxDistance", 64.0, 1.0, 512.0);
+        b.pop();
+
+        b.comment("Разломы: трещины в реальности и измерение moon_dark:rift (геймкарта, раздел 4)").push("rifts");
+        RIFT_SLOT_SPACING = b
+                .comment("Расстояние между экземплярами разломов в измерении, блоки (В36)")
+                .defineInRange("slotSpacing", 2000, 256, 1 << 20);
+        RIFT_OFFLINE_WAIT_TICKS = b
+                .comment("Сколько ждать отключившегося участника, прежде чем выбросить его из разлома, тики (В38: 5 минут)")
+                .defineInRange("offlineWaitTicks", 6000, 0, 20 * 60 * 60);
+        RIFT_COUNTDOWN_TICKS = b
+                .comment("Отсчёт после первого вступления в группу, тики")
+                .defineInRange("countdownTicks", 200, 20, 20 * 120);
+        RIFT_LIFETIME_TICKS = b
+                .comment("Сколько живёт нетронутая трещина, тики. TODO(balance)")
+                .defineInRange("lifetimeTicks", 24000, 200, 20 * 60 * 60 * 10);
+        RIFT_GROUP_SIZE = b
+                .comment("Наибольший размер группы")
+                .defineInRange("groupSize", 4, 1, 16);
+        RIFT_BED_DISTANCE = b
+                .comment("Трещина не появляется ближе этого к кровати игрока, блоки (В37)")
+                .defineInRange("bedDistance", 100, 0, 10000);
+        b.comment("Естественное появление").push("natural");
+        RIFT_NATURAL = b
+                .comment("Появляются ли разломы сами")
+                .define("enabled", true);
+        RIFT_SPAWN_INTERVAL_TICKS = b
+                .comment("Как часто бросается попытка появления у каждого игрока, тики. TODO(balance)")
+                .defineInRange("intervalTicks", 1200, 20, 20 * 60 * 60);
+        RIFT_SPAWN_CHANCE = b
+                .comment("Шанс появления за попытку (В37: разломы частые). TODO(balance)")
+                .defineInRange("chance", 0.25, 0.0, 1.0);
+        RIFT_SPAWN_MIN_DISTANCE = b
+                .comment("Ближайшее расстояние от игрока, блоки")
+                .defineInRange("minDistance", 24, 4, 512);
+        RIFT_SPAWN_MAX_DISTANCE = b
+                .comment("Дальнее расстояние от игрока, блоки")
+                .defineInRange("maxDistance", 64, 8, 1024);
+        RIFT_SPAWN_SEPARATION = b
+                .comment("Разломы не появляются ближе этого друг к другу, блоки (В37)")
+                .defineInRange("separation", 96, 0, 4096);
+        RIFT_MAX_NEAR_PLAYER = b
+                .comment("Сколько трещин может быть вокруг игрока (в радиусе 128 блоков)")
+                .defineInRange("maxNearPlayer", 3, 1, 32);
+        b.pop();
         b.pop();
 
         SPEC = b.build();
