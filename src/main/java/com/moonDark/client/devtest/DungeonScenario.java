@@ -113,6 +113,7 @@ final class DungeonScenario {
 
         // ---------- «Расчёт»: фигуры копятся, игрок каждый раунд встаёт на безопасную клетку ----------
         ChessArenaController chess = ChessArenaController.getInstance();
+        r.client("замер фигур на клиенте", mc -> FigureMotion.start());
         r.expect("«Расчёт» запущен", 200, chess::isInArena, p -> chess.debugState(p));
         int[] lastCount = {0};
         for (int round = 1; round <= CalculationRounds.count(); round++) {
@@ -132,6 +133,14 @@ final class DungeonScenario {
         }
         r.expect("«Расчёт» пройден, дальше «Тень»", 400, p -> session(p).getTrial() == DungeonTrial.SHADOW
                 && session(p).getFuel() == 3, DungeonScenario::state);
+        r.client("пешки падают один раз, фигуры идут плавно", mc -> {
+            FigureMotion.stop();
+            if (FigureMotion.rises == 0 && FigureMotion.stalls * 10 <= FigureMotion.movingTicks) {
+                r.ok("пешки падают один раз, фигуры идут плавно", FigureMotion.report());
+            } else {
+                r.fail("пешки падают один раз, фигуры идут плавно", FigureMotion.report());
+            }
+        });
 
         // ---------- «Тень», первая попытка ----------
         r.server("к «Тени»", p -> DungeonManager.getInstance().jumpToTrial(p, DungeonTrial.SHADOW));

@@ -20,7 +20,10 @@ import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animatable.instance.SingletonAnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 
-public class ArenaPawnEntity extends Entity implements GeoEntity {
+public class ArenaPawnEntity extends ArenaFigureEntity implements GeoEntity {
+
+    /** Событие сущности: сервер сообщает клиенту о приземлении (эффекты удара). */
+    private static final byte EVENT_LANDED = 60;
 
     private static final EntityDataAccessor<Boolean> IS_DISAPPEARING =
             SynchedEntityData.defineId(ArenaPawnEntity.class, EntityDataSerializers.BOOLEAN);
@@ -78,6 +81,22 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
         super.tick();
 
         if (!isInitialized) return;
+
+        // Падение считает только сервер. Раньше клиент ронял пешку сам, а потом позиция с сервера
+        // возвращала её вверх — пешка падала дважды (правки 2, п. 2). Клиент лишь догоняет позицию.
+        if (this.level().isClientSide) {
+            clientLerpTick();
+            if (hasLanded) return;
+            if (this.getY() < this.yo - 0.05) {
+                this.level().addParticle(ParticleTypes.DRAGON_BREATH, this.getX(), this.getY(), this.getZ(), 0, 0, 0);
+            } else if (tickCount % 10 == 0) {
+                this.level().addParticle(ParticleTypes.DRAGON_BREATH,
+                        this.getX() + (this.random.nextDouble() - 0.5) * 1.5, this.getY() + this.random.nextDouble() * 1.5,
+                        this.getZ() + (this.random.nextDouble() - 0.5) * 1.5,
+                        (this.random.nextDouble() - 0.5) * 0.1, -0.05, (this.random.nextDouble() - 0.5) * 0.1);
+            }
+            return;
+        }
 
         boolean isDisappearing = this.entityData.get(IS_DISAPPEARING);
 
@@ -139,9 +158,27 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
         this.hasLanded = true;
         this.fallTicks = 0;
         this.setDeltaMovement(Vec3.ZERO);
+        this.level().broadcastEntityEvent(this, EVENT_LANDED);
 
-        // Эффекты
-        if (this.level().isClientSide) {
+        //Урон
+        if (!damageDealt && !level().isClientSide) {
+            damageDealt = true;
+            dealAoeDamage();
+        }
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id == EVENT_LANDED) {
+            hasLanded = true;
+            landEffects();
+            return;
+        }
+        super.handleEntityEvent(id);
+    }
+
+    /** Клиент: удар о землю. */
+    private void landEffects() {
             for (int i = 0; i < 50; i++) {
                 double angle = this.random.nextDouble() * Math.PI * 2;
                 double radius = this.random.nextDouble() * 3.0;
@@ -166,15 +203,6 @@ public class ArenaPawnEntity extends Entity implements GeoEntity {
                         (this.random.nextDouble() - 0.5) * 1.0
                 );
             }
-        }
-
-        //this.playSound(SoundEvents.GENERIC_EXPLODE, 2.0f, 0.7f);
-
-        //Урон
-        if (!damageDealt && !level().isClientSide) {
-            damageDealt = true;
-            dealAoeDamage();
-        }
     }
 
     private void dealAoeDamage() {

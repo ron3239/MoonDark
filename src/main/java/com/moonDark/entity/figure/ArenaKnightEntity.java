@@ -21,7 +21,7 @@ import software.bernie.geckolib.animation.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ArenaKnightEntity extends Entity implements GeoEntity {
+public class ArenaKnightEntity extends ArenaFigureEntity implements GeoEntity {
 
     // ===== СИНХРОНИЗИРУЕМЫЕ ДАННЫЕ =====
     private static final EntityDataAccessor<Boolean> IS_MOVING =
@@ -119,6 +119,11 @@ public class ArenaKnightEntity extends Entity implements GeoEntity {
     @Override
     public void tick() {
         super.tick();
+        // Путь считает сервер; клиент только плавно догоняет позицию (иначе двойное движение и рывки)
+        if (level().isClientSide) {
+            clientLerpTick();
+            return;
+        }
 
         if (isMovingPath && !movePath.isEmpty()) {
             moveTicks++;

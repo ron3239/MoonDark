@@ -23,7 +23,7 @@ import software.bernie.geckolib.animation.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ArenaRookEntity extends Entity implements GeoEntity {
+public class ArenaRookEntity extends ArenaFigureEntity implements GeoEntity {
 
     private static final EntityDataAccessor<Boolean> IS_MOVING =
             SynchedEntityData.defineId(ArenaRookEntity.class, EntityDataSerializers.BOOLEAN);
@@ -77,6 +77,19 @@ public class ArenaRookEntity extends Entity implements GeoEntity {
     public void tick() {
         super.tick();
         if (!isInitialized) return;
+        // Путь считает сервер; клиент плавно догоняет позицию и рисует шлейф, пока фигура идёт
+        if (level().isClientSide) {
+            clientLerpTick();
+            if (this.entityData.get(IS_MOVING) && tickCount % 2 == 0) {
+                for (int i = 0; i < 3; i++) {
+                    this.level().addParticle(ParticleTypes.DRAGON_BREATH,
+                            this.getX() + (this.random.nextDouble() - 0.5), this.getY() + this.random.nextDouble(),
+                            this.getZ() + (this.random.nextDouble() - 0.5),
+                            (this.random.nextDouble() - 0.5) * 0.1, -0.05, (this.random.nextDouble() - 0.5) * 0.1);
+                }
+            }
+            return;
+        }
 
         if (isMovingPath && !movePath.isEmpty()) {
             moveTicks++;

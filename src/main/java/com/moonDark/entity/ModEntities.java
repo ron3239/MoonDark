@@ -79,6 +79,7 @@ public class ModEntities {
                                     MobCategory.MISC
                             )
                             .sized(5.0f, 7.0f) // Базовый размер, хитбокс масштабируется в коде
+                            .updateInterval(1) // позиция каждый тик: плавное движение фигур
                             .build("arena_pawn")
             );
     public static final Supplier<EntityType<ArenaKnightEntity>> ARENA_KNIGHT =
@@ -88,6 +89,7 @@ public class ModEntities {
                                     MobCategory.MISC
                             )
                             .sized(5.0f, 7.0f)
+                            .updateInterval(1) // позиция каждый тик: плавное движение фигур
                             .build("arena_knight")
             );
 
@@ -98,6 +100,7 @@ public class ModEntities {
                                     MobCategory.MISC
                             )
                             .sized(5.0f, 7.0f)
+                            .updateInterval(1) // позиция каждый тик: плавное движение фигур
                             .build("arena_queen")
             );
 
@@ -108,6 +111,7 @@ public class ModEntities {
                                     MobCategory.MISC
                             )
                             .sized(5.0f, 7.0f)
+                            .updateInterval(1) // позиция каждый тик: плавное движение фигур
                             .build("arena_rook")
             );
 
