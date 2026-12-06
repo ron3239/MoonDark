@@ -42,6 +42,11 @@ public class ClientEvents {
         event.registerEntityRenderer(ModEntities.ARENA_QUEEN.get(), ArenaRookRenderer::new);
         event.registerEntityRenderer(ModEntities.TRIAL_SHADOW.get(), TrialPhantomRenderer::shadow);
         event.registerEntityRenderer(ModEntities.TRIAL_ECHO.get(), TrialPhantomRenderer::echo);
+        event.registerEntityRenderer(ModEntities.KLINKOVIK.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.5F));
+        event.registerEntityRenderer(ModEntities.TOPORNIK.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.6F));
+        event.registerEntityRenderer(ModEntities.SNAYPER.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.45F));
+        event.registerEntityRenderer(ModEntities.REMONTNY_AVTOMAT.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.9F));
+        event.registerEntityRenderer(ModEntities.PORSHNEVOY_TARAN.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 1.0F));
         event.registerEntityRenderer(ModEntities.RIFT.get(), com.moonDark.client.RiftRenderer::new);
 
 

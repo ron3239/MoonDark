@@ -427,5 +427,15 @@
   "block.moon_dark.void_transmitter_rift": "Domain Transmitter: Rift Chest",
   "block.moon_dark.void_transmitter_crystal": "Domain Transmitter: Crystal",
   "block.moon_dark.void_transmitter_port": "Transmitter Port",
-  "block.moon_dark.void_pylon": "Void Pylon"
+  "block.moon_dark.void_pylon": "Void Pylon",
+  "entity.moon_dark.klinkovik": "Citadel Swordsman",
+  "item.moon_dark.klinkovik_spawn_egg": "Citadel Swordsman Spawn Egg",
+  "entity.moon_dark.topornik": "Citadel Axeman",
+  "item.moon_dark.topornik_spawn_egg": "Citadel Axeman Spawn Egg",
+  "entity.moon_dark.snayper": "Citadel Sniper",
+  "item.moon_dark.snayper_spawn_egg": "Citadel Sniper Spawn Egg",
+  "entity.moon_dark.remontny_avtomat": "Repair Automaton",
+  "item.moon_dark.remontny_avtomat_spawn_egg": "Repair Automaton Spawn Egg",
+  "entity.moon_dark.porshnevoy_taran": "Piston Ram",
+  "item.moon_dark.porshnevoy_taran_spawn_egg": "Piston Ram Spawn Egg"
 }

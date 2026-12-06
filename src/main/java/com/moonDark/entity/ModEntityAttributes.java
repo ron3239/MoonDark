@@ -22,7 +22,23 @@ public class ModEntityAttributes {
         event.put(ModEntities.REAPER_KNIGHT.get(), ReaperKnightEntity.createAttributes().build());
         event.put(ModEntities.TRIAL_SHADOW.get(), TrialPhantomEntity.createAttributes().build());
         event.put(ModEntities.TRIAL_ECHO.get(), TrialPhantomEntity.createAttributes().build());
+        event.put(ModEntities.KLINKOVIK.get(), com.moonDark.rift.castellan.Klinkovik.createAttributes().build());
+        event.put(ModEntities.TOPORNIK.get(), com.moonDark.rift.castellan.Topornik.createAttributes().build());
+        event.put(ModEntities.SNAYPER.get(), com.moonDark.rift.castellan.Snayper.createAttributes().build());
+        event.put(ModEntities.REMONTNY_AVTOMAT.get(), com.moonDark.rift.castellan.RemontnyAvtomat.createAttributes().build());
+        event.put(ModEntities.PORSHNEVOY_TARAN.get(), com.moonDark.rift.castellan.PorshnevoyTaran.createAttributes().build());
         //event.put(ARENA_PAWN.get(), ArenaPawnEntity.createAttributes().build());
 
+    }
+
+    /** Яйца призыва конструктов Цитадели — во вкладке яиц призыва. */
+    @SubscribeEvent
+    public static void creativeTabs(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() != net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) return;
+        event.accept(com.moonDark.item.Items.KLINKOVIK_SPAWN_EGG.get());
+        event.accept(com.moonDark.item.Items.TOPORNIK_SPAWN_EGG.get());
+        event.accept(com.moonDark.item.Items.SNAYPER_SPAWN_EGG.get());
+        event.accept(com.moonDark.item.Items.REMONTNY_AVTOMAT_SPAWN_EGG.get());
+        event.accept(com.moonDark.item.Items.PORSHNEVOY_TARAN_SPAWN_EGG.get());
     }
 }

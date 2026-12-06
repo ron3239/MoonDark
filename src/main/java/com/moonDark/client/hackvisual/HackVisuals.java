@@ -44,7 +44,7 @@ public final class HackVisuals {
     /** Источник буферов для отрисовки сущности: подменяется только у взломанных. */
     public static MultiBufferSource apply(Entity entity, MultiBufferSource buffers) {
         pending = null;
-        if (!isShadow(entity)) return buffers;
+        if (!isShadow(entity) || entity instanceof com.moonDark.hackvisual.OwnShadowLook) return buffers;
         MultiBufferSource wrapped = active.wrap(entity, buffers);
         if (wrapped instanceof ShadowPass pass) pending = pass;
         return wrapped;

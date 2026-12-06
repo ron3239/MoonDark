@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": []
+  "values": [
+    "moon_dark:remontny_avtomat",
+    "moon_dark:porshnevoy_taran"
+  ]
 }

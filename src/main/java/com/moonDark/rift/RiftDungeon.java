@@ -95,13 +95,43 @@ public final class RiftDungeon {
         };
     }
 
-    /** Рядовые мобы темы (ванильные заместители до этапа 4.3). */
+    /** Рядовые мобы темы: у Кастелана свои (этап 4.3, см. {@link #squad}), у остальных — ванильные заместители. */
     static List<EntityType<? extends Mob>> mobs(RiftTheme theme) {
         return switch (theme) {
-            case CASTELLAN -> List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.VINDICATOR);
+            case CASTELLAN -> List.of(com.moonDark.entity.ModEntities.KLINKOVIK.get(), com.moonDark.entity.ModEntities.TOPORNIK.get());
             case ASKADAR -> List.of(EntityType.HUSK, EntityType.BLAZE, EntityType.PILLAGER);
             case MALKHOR -> List.of(EntityType.SPIDER, EntityType.ENDERMITE, EntityType.WITCH);
         };
+    }
+
+    /**
+     * Состав отряда комнаты. Кастелан (геймкарта, «Мобы Кастелана»): мобы собираются в связки —
+     * клинковики и топорники давят числом (их на 3 больше обычного счёта: поодиночке слабые),
+     * снайпер с 4 мобов (второй с 8), тяжёлый — ремонтный автомат или таран — с 5 мобов, чаще на
+     * глубине, второй тяжёлый с 9. Остальные темы — случайные заместители. TODO(balance)
+     */
+    public static List<EntityType<? extends Mob>> squad(RiftTheme theme, int count, int depth, RandomSource random) {
+        List<EntityType<? extends Mob>> out = new ArrayList<>();
+        if (theme != RiftTheme.CASTELLAN) {
+            List<EntityType<? extends Mob>> types = mobs(theme);
+            for (int i = 0; i < count; i++) out.add(types.get(random.nextInt(types.size())));
+            return out;
+        }
+        int total = count + 3;
+        if (count >= 5 && random.nextFloat() < 0.35F + 0.08F * depth) {
+            boolean ram = random.nextBoolean();
+            out.add(ram ? com.moonDark.entity.ModEntities.PORSHNEVOY_TARAN.get() : com.moonDark.entity.ModEntities.REMONTNY_AVTOMAT.get());
+            if (count >= 9 && random.nextFloat() < 0.4F) {
+                out.add(ram ? com.moonDark.entity.ModEntities.REMONTNY_AVTOMAT.get() : com.moonDark.entity.ModEntities.PORSHNEVOY_TARAN.get());
+            }
+        }
+        int snipers = count >= 8 ? 2 : count >= 4 ? 1 : 0;
+        for (int i = 0; i < snipers; i++) out.add(com.moonDark.entity.ModEntities.SNAYPER.get());
+        int rest = Math.max(0, total - out.size());
+        int axes = Math.round(rest * 0.3F);
+        for (int i = 0; i < axes; i++) out.add(com.moonDark.entity.ModEntities.TOPORNIK.get());
+        while (out.size() < total) out.add(com.moonDark.entity.ModEntities.KLINKOVIK.get());
+        return out;
     }
 
     /** Босс темы (заместитель до этапа 4.4). */
@@ -416,7 +446,8 @@ public final class RiftDungeon {
             int count = MoonDarkConfig.RIFT_MOBS_PER_ROOM.get() + instance.depth / 2 + 2 * (players - 1);
             // Большой зал — на пару мобов больше
             if (room.spawns.size() >= 10) count += 2;
-            for (int i = 0; i < count; i++) spawnInRoom(level, instance, room, spots, i, types.get(random.nextInt(types.size())), random);
+            List<EntityType<? extends Mob>> squad = squad(instance.theme, count, instance.depth, random);
+            for (int i = 0; i < squad.size(); i++) spawnInRoom(level, instance, room, spots, i, squad.get(i), random);
             tell(server, instance, Component.translatable("message.moon_dark.rift.room", instance.cleared + 1, instance.rooms));
         }
         if (level.getDifficulty() == Difficulty.PEACEFUL) tell(server, instance, Component.translatable("message.moon_dark.rift.peaceful"));

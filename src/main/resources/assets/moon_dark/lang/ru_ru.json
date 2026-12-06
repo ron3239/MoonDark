@@ -427,5 +427,15 @@
   "block.moon_dark.void_transmitter_rift": "Передатчик Владений: сундук-разлом",
   "block.moon_dark.void_transmitter_crystal": "Передатчик Владений: кристалл",
   "block.moon_dark.void_transmitter_port": "Порт Передатчика",
-  "block.moon_dark.void_pylon": "Пилон Пустоты"
+  "block.moon_dark.void_pylon": "Пилон Пустоты",
+  "entity.moon_dark.klinkovik": "Клинковик",
+  "item.moon_dark.klinkovik_spawn_egg": "Яйцо призыва: Клинковик",
+  "entity.moon_dark.topornik": "Топорник",
+  "item.moon_dark.topornik_spawn_egg": "Яйцо призыва: Топорник",
+  "entity.moon_dark.snayper": "Снайпер Цитадели",
+  "item.moon_dark.snayper_spawn_egg": "Яйцо призыва: Снайпер Цитадели",
+  "entity.moon_dark.remontny_avtomat": "Ремонтный автомат",
+  "item.moon_dark.remontny_avtomat_spawn_egg": "Яйцо призыва: Ремонтный автомат",
+  "entity.moon_dark.porshnevoy_taran": "Поршневой таран",
+  "item.moon_dark.porshnevoy_taran_spawn_egg": "Яйцо призыва: Поршневой таран"
 }

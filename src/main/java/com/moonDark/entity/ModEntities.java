@@ -132,4 +132,40 @@ public class ModEntities {
                             .noSummon()
                             .build("trial_echo"));
 
+    // Конструкты Цитадели — мобы разлома Кастелана (этап 4.3)
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.Klinkovik>> KLINKOVIK =
+            ENTITIES.register("klinkovik",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.Klinkovik>of(com.moonDark.rift.castellan.Klinkovik::new, MobCategory.MONSTER)
+                            .sized(0.7f, 2.1f)
+                            .clientTrackingRange(10)
+                            .build("klinkovik"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.Topornik>> TOPORNIK =
+            ENTITIES.register("topornik",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.Topornik>of(com.moonDark.rift.castellan.Topornik::new, MobCategory.MONSTER)
+                            .sized(0.9f, 2.2f)
+                            .clientTrackingRange(10)
+                            .build("topornik"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.Snayper>> SNAYPER =
+            ENTITIES.register("snayper",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.Snayper>of(com.moonDark.rift.castellan.Snayper::new, MobCategory.MONSTER)
+                            .sized(0.6f, 2.25f)
+                            .clientTrackingRange(10)
+                            .build("snayper"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.RemontnyAvtomat>> REMONTNY_AVTOMAT =
+            ENTITIES.register("remontny_avtomat",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.RemontnyAvtomat>of(com.moonDark.rift.castellan.RemontnyAvtomat::new, MobCategory.MONSTER)
+                            .sized(1.4f, 1.85f)
+                            .clientTrackingRange(10)
+                            .build("remontny_avtomat"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.PorshnevoyTaran>> PORSHNEVOY_TARAN =
+            ENTITIES.register("porshnevoy_taran",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.PorshnevoyTaran>of(com.moonDark.rift.castellan.PorshnevoyTaran::new, MobCategory.MONSTER)
+                            .sized(1.5f, 1.45f)
+                            .clientTrackingRange(10)
+                            .build("porshnevoy_taran"));
+
 }

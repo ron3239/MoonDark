@@ -22,6 +22,21 @@ public class Items {
     public static final DeferredItem<SpawnEggItem> REAPER_KNIGHT_SPAWN_EGG = ITEMS.register("reaper_knight_spawn_egg",
             () -> new SpawnEggItem(ModEntities.REAPER_KNIGHT.get(), 0x232833, 0x391019, new Item.Properties()));
 
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> KLINKOVIK_SPAWN_EGG = ITEMS.register("klinkovik_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.KLINKOVIK, 0xE8E6E0, 0x5AD8F0, new Item.Properties()));
+
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> TOPORNIK_SPAWN_EGG = ITEMS.register("topornik_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.TOPORNIK, 0xE8E6E0, 0xD4A840, new Item.Properties()));
+
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> SNAYPER_SPAWN_EGG = ITEMS.register("snayper_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.SNAYPER, 0xF0EEE8, 0x3A8FE0, new Item.Properties()));
+
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> REMONTNY_AVTOMAT_SPAWN_EGG = ITEMS.register("remontny_avtomat_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.REMONTNY_AVTOMAT, 0xD4A840, 0x5AD8F0, new Item.Properties()));
+
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> PORSHNEVOY_TARAN_SPAWN_EGG = ITEMS.register("porshnevoy_taran_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.PORSHNEVOY_TARAN, 0xC8C4BC, 0xD4A840, new Item.Properties()));
+
     /** Пыль Малхора: вход в данж 40-го дня через сон. */
     public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
             MalhorDustItem::new);

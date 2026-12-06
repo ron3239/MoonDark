@@ -50,7 +50,8 @@ public final class ScenarioRunner {
             "army", ArmyScenario::build,
             "growth", GrowthScenario::build,
             "rift", RiftScenario::build,
-            "domain", DomainScenario::build);
+            "domain", DomainScenario::build,
+            "castellan", CastellanScenario::build);
 
     private interface Step {
         /** @return true, когда шаг закончен */
@@ -250,10 +251,20 @@ public final class ScenarioRunner {
         }));
     }
 
+    private int restoredAt = -1;
+
     /** Снимок экрана в папку сценария. */
     void shot(String name) {
         steps.add(new Entry("снимок " + name, (mc, server, t) -> {
-            if (t < 2) return false;
+            // Свёрнутое окно даёт снимок 1 × 1: развернуть и дать кадрам прорисоваться
+            long window = mc.getWindow().getWindow();
+            if (org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) != 0) {
+                org.lwjgl.glfw.GLFW.glfwRestoreWindow(window);
+                restoredAt = t;
+                return false;
+            }
+            if (t < 2 || t - restoredAt < 20 && restoredAt >= 0) return false;
+            restoredAt = -1;
             Screenshot.grab(mc.gameDirectory, "../scenario/" + SCENARIO + "/" + name + ".png",
                     mc.getMainRenderTarget(), msg -> {
                     });
