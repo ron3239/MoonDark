@@ -67,6 +67,8 @@ public class RiftEntity extends Entity {
     public RiftEntity(EntityType<? extends RiftEntity> type, Level level) {
         super(type, level);
         this.noPhysics = true;
+        // Размер по стадии по умолчанию: значение Царапины не приходит обновлением данных
+        refreshDimensions();
     }
 
     public static RiftEntity create(Level level, RiftTheme theme, RiftStage stage, int depth) {
@@ -276,21 +278,23 @@ public class RiftEntity extends Entity {
         // Искры по краям: со стадии «Трещина» и чаще с каждой ступенью
         if (stage >= 1 && random.nextInt(8 - stage) == 0) {
             level().addParticle(new DustParticleOptions(random.nextBoolean() ? edge : accent, 0.8F),
-                    getX() + (random.nextDouble() - 0.5) * 0.6, getY() + random.nextDouble() * height,
-                    getZ() + (random.nextDouble() - 0.5) * 0.6, 0, 0.02, 0);
+                    getX() + (random.nextDouble() - 0.5) * crackWidth(stage(), isExit()), getY() + random.nextDouble() * height,
+                    getZ() + (random.nextDouble() - 0.5) * crackWidth(stage(), isExit()), 0, 0.02, 0);
         }
         // Кольцо рун над трещиной: зажжено столько, какова глубина; во время отсчёта вспыхивают
         if (!isExit() && tickCount % 3 == 0) {
             int depth = depth();
             boolean flare = state() == State.COUNTDOWN;
+            double ring = 0.6 + crackWidth(stage(), false) * 0.4;
             for (int i = 0; i < 5; i++) {
                 double angle = Math.PI * 2 * i / 5 + tickCount * 0.02;
                 boolean lit = i < depth;
                 if (!lit && tickCount % 12 != 0) continue;
                 level().addParticle(new DustParticleOptions(lit ? edge : new Vector3f(0.25F, 0.22F, 0.3F), lit && flare ? 1.6F : 0.9F),
-                        getX() + Math.cos(angle) * 0.9, getY() + height + 0.6, getZ() + Math.sin(angle) * 0.9, 0, 0, 0);
+                        getX() + Math.cos(angle) * ring, getY() + height + 0.6, getZ() + Math.sin(angle) * ring, 0, 0, 0);
             }
         }
+        themeParticles(theme, stage, height);
         // Бездна: столб света в небо, виден издалека
         if (stage() == RiftStage.ABYSS && tickCount % 2 == 0) {
             level().addAlwaysVisibleParticle(ParticleTypes.END_ROD, true, getX(), getY() + height + random.nextDouble() * 40,
@@ -307,17 +311,53 @@ public class RiftEntity extends Entity {
         }
     }
 
+    /** Частицы темы: Кастелан — руны чертежа, Аскадар — тлеющие искры и звёзды, Малхор — дым и порталы. */
+    private void themeParticles(RiftTheme theme, int stage, float height) {
+        double spread = crackWidth(stage(), isExit()) * 0.6;
+        if (random.nextInt(Math.max(1, 6 - stage)) != 0) return;
+        double x = getX() + (random.nextDouble() - 0.5) * spread * 2;
+        double y = getY() + random.nextDouble() * height;
+        double z = getZ() + (random.nextDouble() - 0.5) * spread * 2;
+        switch (theme) {
+            case CASTELLAN -> level().addParticle(ParticleTypes.ENCHANT, x, y, z,
+                    (random.nextDouble() - 0.5) * 1.5, 0.3, (random.nextDouble() - 0.5) * 1.5);
+            case ASKADAR -> {
+                level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, 0, 0.02, 0);
+                if (random.nextInt(3) == 0) level().addParticle(ParticleTypes.WAX_OFF, x, y, z, 0, 0.05, 0);
+            }
+            case MALKHOR -> {
+                level().addParticle(ParticleTypes.PORTAL, x, y, z, (random.nextDouble() - 0.5) * 2, -0.3, (random.nextDouble() - 0.5) * 2);
+                if (random.nextInt(3) == 0) level().addParticle(ParticleTypes.LARGE_SMOKE, x, getY() + 0.2, z, 0, 0.01, 0);
+            }
+        }
+    }
+
     private static Vector3f rgb(int color) {
         return new Vector3f((color >> 16 & 0xFF) / 255F, (color >> 8 & 0xFF) / 255F, (color & 0xFF) / 255F);
     }
 
-    /** Высота трещины в блоках: растёт со стадией (Царапина — тонкая малая, Бездна — огромный разрыв). */
+    /** Высота трещины в блоках: растёт со стадией (Царапина 3,2 — Бездна 8,0). */
     public static float crackHeight(RiftStage stage, boolean exit) {
-        return exit ? 2.4F : 2.2F + stage.ordinal() * 0.55F;
+        return exit ? 3.0F : 3.2F + stage.ordinal() * 1.2F;
     }
 
+    /** Ширина трещины в блоках (Царапина 1,1 — Бездна 3,5). */
     public static float crackWidth(RiftStage stage, boolean exit) {
-        return exit ? 1.0F : 0.5F + stage.ordinal() * 0.3F;
+        return exit ? 1.4F : 1.1F + stage.ordinal() * 0.6F;
+    }
+
+    /** Хитбокс по размеру трещины: по ней проще попасть, и она не «висит» над маленькой рамкой. */
+    @Override
+    public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        if (entityData == null) return super.getDimensions(pose); // ещё в конструкторе
+        return net.minecraft.world.entity.EntityDimensions.scalable(
+                Math.max(1.2F, crackWidth(stage(), isExit()) * 0.7F), crackHeight(stage(), isExit()));
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (STAGE.equals(key) || EXIT.equals(key)) refreshDimensions();
     }
 
     // ===== Прочее =====

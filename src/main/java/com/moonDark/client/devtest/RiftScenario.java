@@ -97,18 +97,21 @@ final class RiftScenario {
         r.server("пять стадий", p -> {
             for (RiftStage stage : RiftStage.values()) {
                 RiftEntity rift = RiftEntity.create(p.serverLevel(), RiftTheme.CASTELLAN, stage, stage.ordinal() + 1);
-                rift.moveTo(9.5, -60, -7.5 + stage.ordinal() * 4, 0, 0);
+                rift.moveTo(17.5, -60, -12.5 + stage.ordinal() * 6, 0, 0);
                 p.serverLevel().addFreshEntity(rift);
             }
         });
         r.waitTicks(30);
+        r.expect("хитбокс растёт со стадией", 5, p -> rifts(p).stream().allMatch(e ->
+                        Math.abs(e.getBbHeight() - RiftEntity.crackHeight(e.stage(), false)) < 0.01),
+                p -> rifts(p).stream().map(e -> e.stage().id() + "=" + String.format("%.1f", e.getBbHeight())).toList().toString());
         r.shot("stages");
         r.server("убрать", RiftScenario::clearRifts);
         r.server("три темы", p -> {
             int i = 0;
             for (RiftTheme theme : RiftTheme.values()) {
-                RiftEntity rift = RiftEntity.create(p.serverLevel(), theme, RiftStage.CLEFT, 3);
-                rift.moveTo(7.5, -60, -3.5 + i++ * 4, 0, 0);
+                RiftEntity rift = RiftEntity.create(p.serverLevel(), theme, RiftStage.CHASM, 3);
+                rift.moveTo(13.5, -60, -6.5 + i++ * 7, 0, 0);
                 p.serverLevel().addFreshEntity(rift);
             }
         });
