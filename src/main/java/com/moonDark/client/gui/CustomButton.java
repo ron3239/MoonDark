@@ -29,6 +29,8 @@ public class CustomButton extends Button {
     private final int sliceSize;
 
     private ResourceLocation currentTexture;
+    /** Масштаб подписи: у крупных окон текст растёт вместе с кнопкой. */
+    private float textScale = 1.0F;
 
     public CustomButton(int x, int y, int width, int height, Component message, OnPress onPress) {
         this(x, y, width, height, message, onPress, null);
@@ -99,16 +101,18 @@ public class CustomButton extends Button {
         Font font = Minecraft.getInstance().font;
         int textColor = this.active ? 0xFFFFFF : 0x888888;
 
-        int textX = getX() + (getWidth() - font.width(this.getMessage())) / 2;
-        int textY = getY() + (getHeight() - 8) / 2;
-graphics.drawString(
-                font,
-                this.getMessage(),
-                textX,
-                textY,
-                textColor,
-                false
-        );
+        // Подпись не шире кнопки
+        float scale = Math.min(textScale, (getWidth() - 4) / (float) Math.max(1, font.width(this.getMessage())));
+        graphics.pose().pushPose();
+        graphics.pose().translate(getX() + (getWidth() - font.width(this.getMessage()) * scale) / 2,
+                getY() + (getHeight() - 8 * scale) / 2, 0);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.drawString(font, this.getMessage(), 0, 0, textColor, false);
+        graphics.pose().popPose();
+    }
+
+    public void setTextScale(float textScale) {
+        this.textScale = textScale;
     }
 
     public static CustomBuilder customBuilder(Component message, OnPress onPress) {

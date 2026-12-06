@@ -121,7 +121,7 @@ final class HackScenario {
         });
         r.waitTicks(10);
         r.client("открыть коллекцию", mc -> {
-            mc.options.guiScale().set(1); // окно коллекции рассчитано на масштаб 1
+            mc.options.guiScale().set(0); // окно подстраивается под масштаб интерфейса
             mc.resizeDisplay();
             var screen = new com.moonDark.client.gui.CollectionScreen();
             mc.setScreen(screen);
@@ -129,6 +129,12 @@ final class HackScenario {
         });
         r.waitTicks(40);
         r.shot("collection");
+        r.client("коллекция при масштабе 1", mc -> {
+            mc.options.guiScale().set(1);
+            mc.resizeDisplay();
+        });
+        r.waitTicks(10);
+        r.shot("collection_gui1");
         r.client("открыть меню приказов", mc -> {
             mc.options.guiScale().set(0);
             mc.resizeDisplay();

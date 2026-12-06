@@ -46,20 +46,37 @@ public class CollectionScreen extends Screen {
     private static final ResourceLocation TEXTURE =
             ResourceLocation.parse(MoonDark.MOD_ID + ":textures/gui/collection_gui.png");
 
-    private final int imageWidth = 223;
-    private final int imageHeight = 118;
+    /*
+     * Вся раскладка задана в пикселях текстуры (223×118) и умножается на общий масштаб окна.
+     * Раньше рамка была растянута в 4,5 раза, а текст и кнопки стояли в экранных координатах
+     * обычного размера: надписи выходили мелкими и наезжали на рамку, а при масштабе интерфейса
+     * больше 1 окно не помещалось на экран.
+     */
+    private static final int IMAGE_WIDTH = 223;
+    private static final int IMAGE_HEIGHT = 118;
+    private static final float MAX_SCALE = 6.0F;
+
+    // Левая панель (характеристики)
+    private static final float LEFT_X = 5, LEFT_W = 56, LEFT_BODY_Y = 19;
+    // Поле имени и центральная рамка с моделью
+    private static final float NAME_X = 74, NAME_Y = 3, NAME_W = 76, NAME_H = 11;
+    private static final int FRAME_X0 = 72, FRAME_Y0 = 20, FRAME_X1 = 151, FRAME_Y1 = 96;
+    private static final float MODEL_X = 111.5F, MODEL_FEET_Y = 79, MODEL_SIZE = 22;
+    // Правая панель (список)
+    private static final float RIGHT_X = 158, RIGHT_W = 61, ROW_Y = 18, ROW_H = 10, ROW_TEXT_X = 170;
+    private static final int ITEMS_PER_PAGE = 8;
+
+    // Размер текста относительно масштаба окна
+    private static final float TITLE_TEXT = 0.45F;
+    private static final float BODY_TEXT = 0.45F;
+    private static final float LIST_TEXT = 0.4F;
+    private static final float SMALL_TEXT = 0.32F;
+
     private int leftPos;
     private int topPos;
+    /** Экранных единиц на пиксель текстуры: подбирается под размер окна игры. */
+    private float scale = 4.5F;
 
-    private final float scale = 4.5F;
-    private final float textScale = 2.0F;
-
-    // Список воинов
-    private int scrollOffset = 0;
-    private static final int VISIBLE_ROWS = 10;
-    private static final int ROW_HEIGHT = 40;
-
-    private LivingEntity cachedEntity;
     List<ShadowRecord> records;
     private final Map<String, LivingEntity> entityCache = new HashMap<>();
 
@@ -69,37 +86,32 @@ public class CollectionScreen extends Screen {
     private int normalLimit;
     private int bossLimit;
     private EditBox renameField;
-    private List<Button> selectionButtons = new ArrayList<>();
+    private CustomButton releaseButton;
+    private CustomButton prevPageButton;
+    private CustomButton nextPageButton;
 
-    private int currentPage = 0;                      // Текущая страница
-    private static final int ITEMS_PER_PAGE = 10;     // Воинов на одной странице
-    private Button prevPageButton;                    // Кнопка "Назад"
-    private Button nextPageButton;                    // Кнопка "Вперёд"
-
+    private int currentPage = 0;
 
     public CollectionScreen() {
         super(TITLE);
-
     }
 
     @Override
     protected void init() {
         super.init();
 
-        int scaledWidth = (int) (this.imageWidth * scale);
-        int scaledHeight = (int) (this.imageHeight * scale);
-        this.leftPos = (this.width - scaledWidth) / 2;
-        this.topPos = (this.height - scaledHeight) / 2;
+        float fit = Math.min((this.width - 8) / (float) IMAGE_WIDTH, (this.height - 8) / (float) IMAGE_HEIGHT);
+        this.scale = Math.max(1.0F, Math.min(MAX_SCALE, (float) Math.floor(fit * 4) / 4));
+        this.leftPos = (this.width - Math.round(IMAGE_WIDTH * scale)) / 2;
+        this.topPos = (this.height - Math.round(IMAGE_HEIGHT * scale)) / 2;
 
         Player player = Minecraft.getInstance().player;
-        this.records = new ArrayList<>();
+        if (this.records == null) this.records = new ArrayList<>();
         reloadRecords(player, player.getPersistentData().getCompound("ShadowArmy"));
 
-        int centerX = this.width / 2 - 174;
-        int centerY = this.height / 2 - 245;
-
         // ===== Поле для ввода имени =====
-        renameField = new EditBox(font, centerX, centerY, 348, 40, Component.literal("Новое имя")) {
+        float nameText = BODY_TEXT * scale;
+        renameField = new EditBox(font, gx(NAME_X), gy(NAME_Y), size(NAME_W), size(NAME_H), Component.literal("Новое имя")) {
             @Override
             public void setFocused(boolean focused) {
                 boolean wasFocused = this.isFocused();
@@ -110,365 +122,308 @@ public class CollectionScreen extends Screen {
             }
 
             @Override
+            public void onClick(double mouseX, double mouseY) {
+                // Текст нарисован крупнее шрифта: переводим точку клика в его масштаб
+                super.onClick(this.getX() + (mouseX - this.getX()) / nameText, mouseY);
+            }
+
+            @Override
             public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-                String text = this.getValue();
-                if (text.isEmpty() && !this.isFocused()) {
-                    text = this.getMessage().getString().replaceAll(".*\\.", "").replace("_", "");
-                    graphics.drawString(font, text, this.getX(), this.getY() + (this.getHeight() - 8) / 2, 0x888888, false);
-                } else if (!text.isEmpty()) {
-                    graphics.drawString(font, text, this.getX(), this.getY() + (this.getHeight() - 8) / 2, 0x9B30FF, false);
-                }
+                String value = this.getValue();
+                boolean hasSelection = selected() != null;
+                String shown = value.isEmpty() && !this.isFocused()
+                        ? (hasSelection ? "Новое имя" : "Выберите воина в списке")
+                        : value;
+                int color = value.isEmpty() && !this.isFocused() ? 0x888888 : 0xB070FF;
+                float textY = this.getY() + (this.getHeight() - 8 * nameText) / 2;
+                drawScaled(graphics, shown, this.getX(), textY, nameText, color);
 
                 if (this.isFocused() && (System.currentTimeMillis() / 500 % 2 == 0)) {
-                    int cursorX = this.getX() + font.width(this.getValue().substring(0, this.getCursorPosition()));
-                    graphics.fill(cursorX, this.getY() + 4, cursorX + 1, this.getY() + this.getHeight() - 4, 0xFF9B30FF);
+                    int cursorX = this.getX() + Math.round(font.width(value.substring(0, this.getCursorPosition())) * nameText);
+                    graphics.fill(cursorX, Math.round(textY) - 1, cursorX + Math.max(1, Math.round(nameText)),
+                            Math.round(textY + 8 * nameText), 0xFFB070FF);
                 }
             }
         };
         renameField.setMaxLength(32);
-        renameField.setEditable(true);
-        renameField.setVisible(true);
         renameField.setBordered(false);
-        renameField.setTextColor(0x9B30FF);
-        renameField.setResponder(text -> {});
+        renameField.setTextColor(0xB070FF);
+        if (selected() != null) renameField.setValue(selected().getName()); // после смены размера окна
         addRenderableWidget(renameField);
 
-
-        // ===== КНОПКИ ПАГИНАЦИИ (СНИЗУ ПОД СПИСКОМ ВОИНОВ) =====
-        int listStartX = this.leftPos + (int) (this.imageWidth * scale) - 270;
-        int listStartY = this.topPos + 80;
-        int listHeight = 10 * ROW_HEIGHT;
-        int paginationY = listStartY + listHeight + 45;
-
-// ===== Кнопка ОТПУСТИТЬ =====
-        CustomButton releaseButton = CustomButton.customBuilder(
-                        Component.literal("§cОТПУСТИТЬ"),
-                        btn -> {releaseWarrior();
-                        }
-                )
-                .bounds(centerX + 250, (int) (this.height / 1.3f), 80, 40)
+        // ===== «Отпустить» — под центральной рамкой =====
+        releaseButton = CustomButton.customBuilder(Component.literal("§cОТПУСТИТЬ"), btn -> releaseWarrior())
+                .bounds(gx(88), gy(100), size(47), size(13))
                 .textureSize(32, 19)
                 .build();
+        releaseButton.setTextScale(BODY_TEXT * scale);
         addRenderableWidget(releaseButton);
 
-// ===== Кнопка НАЗАД (<<) =====
-        CustomButton prevPageButton = CustomButton.customBuilder(
-                        Component.literal("<<"),
-                        btn -> {
-                            if (currentPage > 0) {
-                                currentPage--;
-                                selectedIndex = -1;
-                            }
-                        }
-                )
-                .bounds(listStartX - 20, paginationY, 40, 20)
+        // ===== Страницы списка — внизу правой панели =====
+        prevPageButton = CustomButton.customBuilder(Component.literal("<<"), btn -> {
+                    if (currentPage > 0) currentPage--;
+                })
+                .bounds(gx(RIGHT_X + 1), gy(101), size(13), size(10))
                 .textureSize(32, 19)
                 .build();
+        prevPageButton.setTextScale(LIST_TEXT * scale);
         addRenderableWidget(prevPageButton);
 
-// ===== Кнопка ВПЕРЁД (>>) =====
-        CustomButton nextPageButton = CustomButton.customBuilder(
-                        Component.literal(">>"),
-                        btn -> {
-                            int maxPage = getMaxPage();
-                            if (currentPage < maxPage) {
-                                currentPage++;
-                                selectedIndex = -1;
-                            }
-                        }
-                )
-                .bounds(listStartX + 220, paginationY, 40, 20)
+        nextPageButton = CustomButton.customBuilder(Component.literal(">>"), btn -> {
+                    if (currentPage < getMaxPage()) currentPage++;
+                })
+                .bounds(gx(RIGHT_X + RIGHT_W - 14), gy(101), size(13), size(10))
                 .textureSize(32, 19)
                 .build();
+        nextPageButton.setTextScale(LIST_TEXT * scale);
         addRenderableWidget(nextPageButton);
+        updateWidgets();
+    }
+
+    // ===== Перевод из пикселей текстуры в экранные единицы =====
+
+    private int gx(float texX) {
+        return this.leftPos + Math.round(texX * scale);
+    }
+
+    private int gy(float texY) {
+        return this.topPos + Math.round(texY * scale);
+    }
+
+    private int size(float tex) {
+        return Math.round(tex * scale);
+    }
+
+    private void drawScaled(GuiGraphics graphics, String text, float x, float y, float textScale, int color) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(textScale, textScale, 1.0F);
+        graphics.drawString(font, text, 0, 0, color, false);
+        graphics.pose().popPose();
+    }
+
+    /**
+     * Строка в пикселях текстуры: не выходит за {@code maxWidth} — сначала чуть ужимается,
+     * а если и так не влезает, обрезается многоточием.
+     */
+    private void text(GuiGraphics graphics, String text, float texX, float texY, float relScale, float maxWidth, int color) {
+        float textScale = relScale * scale;
+        float max = maxWidth * scale;
+        int width = font.width(text);
+        if (width * textScale > max) {
+            textScale = Math.max(textScale * 0.8F, max / width);
+            if (width * textScale > max) {
+                text = font.plainSubstrByWidth(text, (int) (max / textScale) - font.width("…")) + "…";
+            }
+        }
+        drawScaled(graphics, text, leftPos + texX * scale, topPos + texY * scale, textScale, color);
+    }
+
+    private void centered(GuiGraphics graphics, String text, float centerTexX, float texY, float relScale, int color) {
+        float textScale = relScale * scale;
+        drawScaled(graphics, text, leftPos + centerTexX * scale - font.width(text) * textScale / 2,
+                topPos + texY * scale, textScale, color);
+    }
+
+    @Nullable
+    private ShadowRecord selected() {
+        return records != null && selectedIndex >= 0 && selectedIndex < records.size() ? records.get(selectedIndex) : null;
+    }
+
+    /** Кнопки и поле имени доступны только при выбранном воине / нужной странице. */
+    private void updateWidgets() {
+        boolean hasSelection = selected() != null;
+        releaseButton.active = hasSelection;
+        renameField.setEditable(hasSelection);
+        prevPageButton.visible = nextPageButton.visible = getMaxPage() > 0;
+        prevPageButton.active = currentPage > 0;
+        nextPageButton.active = currentPage < getMaxPage();
     }
 
     @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        // 1. Рисуем стандартное затемнение заднего фона игрового мира
         this.renderBackground(graphics, mouseX, mouseY, partialTicks);
+        updateWidgets();
 
-        // 2. РЕНДЕР ГЛАВНОЙ ТЕКСТУРЫ ОКНА (с фиксом размытия)
         graphics.pose().pushPose();
         graphics.pose().translate(this.leftPos, this.topPos, 0);
         graphics.pose().scale(scale, scale, 1.0F);
-
-
-        graphics.blit(TEXTURE, 0, 0, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        graphics.blit(TEXTURE, 0, 0, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT, 256, 256);
         graphics.pose().popPose();
 
-        // 3. ОТРИСОВКА ТОЛЬКО ВИДЖЕТОВ (Твой EditBox и кнопки)
-        // Рендерим их строго ПОСЛЕ фона, чтобы их было видно, но ДО кастомных списков
         for (net.minecraft.client.gui.components.Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTicks);
         }
 
-
-        // 5. РЕНДЕР ТЕКСТА ЗАГОЛОВКОВ (в push/pop pose для масштабирования)
-        graphics.pose().pushPose();
-        graphics.pose().scale(textScale, textScale, 1.0F);
-        graphics.drawString(font, "§7§lХАРАКТЕРИСТИКА", (int) ((this.leftPos + 53) / textScale), (int) ((this.topPos + 32) / textScale), 0xFFFFFF, false);
-        graphics.drawString(font, "§7§lАРМИЯ", (int) ((this.leftPos + (int) (this.imageWidth * scale) - 180) / textScale), (int) ((this.topPos + 30) / textScale), 0xFFFFFF, false);
-        graphics.pose().popPose();
-
+        // Заголовки панелей — в шапках над разделителями
+        centered(graphics, "§7§lХАРАКТЕРИСТИКА", 33, 6.5F, TITLE_TEXT, 0xFFFFFF);
+        centered(graphics, "§7§lАРМИЯ", RIGHT_X + RIGHT_W / 2, 3, TITLE_TEXT, 0xFFFFFF);
         // Лимиты коллекции: обычные воины и боссы отдельно (правки 2, п. 13)
         long bosses = records.stream().filter(ShadowRecord::isBoss).count();
-        graphics.drawString(font, Component.translatable("gui.moon_dark.collection.limits",
-                        records.size() - bosses, normalLimit, bosses, bossLimit),
-                this.leftPos + (int) (this.imageWidth * scale) - 270, this.topPos + 62, 0xFFB8A8D0, false);
+        String limits = Component.translatable("gui.moon_dark.collection.limits",
+                records.size() - bosses, normalLimit, bosses, bossLimit).getString();
+        centered(graphics, limits, RIGHT_X + RIGHT_W / 2, 9.5F, SMALL_TEXT, 0xFFB8A8D0);
 
-        // 6. ТВОЯ КАСТОМНАЯ ОТРИСОВКА
-        // Список воинов (строки)
-        renderWarriorList(graphics);
-
-        // Левая панель с подробными характеристиками
+        renderWarriorList(graphics, mouseX, mouseY);
         renderWarriorStatistics(graphics);
-
-        // 7. ЦЕНТРАЛЬНАЯ 3D МОДЬ СУЩЕСТВА (Рендерится в самом конце поверх всего интерфейса)
         renderWarriorCenter(graphics);
-
-        // 8. ОТРИСОВКА ТУЛТИПОВ (ПОДСКАЗОК)
-        // Рендерим всплывающие подсказки в самый последний момент, чтобы они не перекрывались
         renderPagination(graphics);
     }
 
-    private void renderWarriorList(GuiGraphics graphics) {
+    private void renderWarriorList(GuiGraphics graphics, int mouseX, int mouseY) {
         if (records == null || records.isEmpty()) {
-            graphics.drawString(
-                    font,
-                    "§7Коллекция пуста",
-                    this.leftPos + (int) (this.imageWidth * scale) - 180,
-                    this.topPos + 90,
-                    0xAAAAAA,
-                    false
-            );
+            centered(graphics, "§7Коллекция пуста", RIGHT_X + RIGHT_W / 2, ROW_Y + 4, LIST_TEXT, 0xAAAAAA);
             return;
         }
 
-        // ===== ИСПОЛЬЗУЕМ ПАГИНАЦИЮ =====
         List<ShadowRecord> pageRecords = getCurrentPageRecords();
-        if (pageRecords.isEmpty()) {
-            currentPage = getMaxPage();
-            pageRecords = getCurrentPageRecords();
-        }
-
         Player player = Minecraft.getInstance().player;
-        int startX = this.leftPos + (int) (this.imageWidth * scale) - 270;
-        int startY = this.topPos + 80;
+        float lineGap = 10 * LIST_TEXT;
 
         for (int i = 0; i < pageRecords.size(); i++) {
             ShadowRecord record = pageRecords.get(i);
-            int y = startY + i * ROW_HEIGHT;
+            float rowY = ROW_Y + i * ROW_H;
+            int x0 = gx(RIGHT_X), y0 = gy(rowY), x1 = gx(RIGHT_X + RIGHT_W), y1 = gy(rowY + ROW_H);
 
-            int blockX = startX;
-            int blockY = y;
-            int blockWidth = 260;
-            int blockHeight = ROW_HEIGHT;
+            // Подсветка выбранной строки и строки под курсором
+            if (currentPage * ITEMS_PER_PAGE + i == selectedIndex) {
+                graphics.fill(x0, y0, x1, y1, 0x509B30FF);
+            } else if (mouseX >= x0 && mouseX < x1 && mouseY >= y0 && mouseY < y1) {
+                graphics.fill(x0, y0, x1, y1, 0x20FFFFFF);
+            }
 
-            // Центрирование текста по вертикали
-            int textCenterY = blockY + (blockHeight - 8) / 2;
-
-            // 3D МОДЕЛЬ
+            // Модель — в своей ячейке слева
             LivingEntity previewEntity = createEntityFromRecord(record);
-            if (previewEntity != null) graphics.enableScissor(startX - 20, blockY, startX + 26, blockY + ROW_HEIGHT);
-            if (previewEntity != null) InventoryScreen.renderEntityInInventory(
-                    graphics,
-                    startX,
-                    blockY + 40,
-                    fitScale(previewEntity, ROW_HEIGHT - 25),
-                    new Vector3f(0, 0, 0),
-                    new Quaternionf().rotateY((float) Math.toRadians(30)).rotateX((float) Math.toRadians(180F)),
-                    null,
-                    previewEntity
-            );
-            if (previewEntity != null) graphics.disableScissor();
+            if (previewEntity != null) {
+                graphics.enableScissor(x0, y0, gx(ROW_TEXT_X - 1), y1);
+                InventoryScreen.renderEntityInInventory(
+                        graphics,
+                        gx(RIGHT_X + 5.5F),
+                        gy(rowY + ROW_H - 0.7F),
+                        fitScale(previewEntity, 4.7F * scale),
+                        new Vector3f(0, 0, 0),
+                        new Quaternionf().rotateY((float) Math.toRadians(30)).rotateX((float) Math.toRadians(180F)),
+                        null,
+                        previewEntity
+                );
+                graphics.disableScissor();
+            }
 
-            // Имя
+            // Строка 1 — имя, строка 2 — здоровье, урон и перезарядка
+            float textTop = rowY + (ROW_H - lineGap - 8 * LIST_TEXT) / 2;
             String status = record.isReady() ? "§a" : "§c";
-            String name = status + record.getName().replaceAll(".*\\.", "").replace("_", "");
-            graphics.drawString(font, name, startX + 30, textCenterY, 0xFFFFFF, false);
+            text(graphics, status + displayName(record), ROW_TEXT_X, textTop, LIST_TEXT, RIGHT_X + RIGHT_W - ROW_TEXT_X, 0xFFFFFF);
 
-            // Здоровье
-            double finalHealth;
-            if (player != null) {
-                finalHealth = StatsCalculator.calculateHealthForRecord(record, player);
-            } else {
-                finalHealth = record.getTotalHealth();
-            }
-            graphics.drawString(font, "§c❤ " + (int) finalHealth, startX + 140, textCenterY, 0xFFFFFF, false);
-
-            // Урон
-            double finalDamage;
-            if (player != null) {
-                finalDamage = StatsCalculator.calculateDamageForRecord(record, player);
-            } else {
-                finalDamage = record.getAttackDamage() * (1 + record.getBonusDamage());
-            }
-            graphics.drawString(font, "§6⚔ " + (int) finalDamage, startX + 170, textCenterY, 0xFFFFFF, false);
-
-            // КД
-            if (!record.isReady()) {
-                graphics.drawString(font, "§7⏱ " + record.getCooldownSeconds() + "с", startX + 220, textCenterY, 0xAAAAAA, false);
-            }
+            double finalHealth = player != null ? StatsCalculator.calculateHealthForRecord(record, player) : record.getTotalHealth();
+            double finalDamage = player != null ? StatsCalculator.calculateDamageForRecord(record, player)
+                    : record.getAttackDamage() * (1 + record.getBonusDamage());
+            String stats = "§c❤" + (int) finalHealth + " §6⚔" + (int) finalDamage
+                    + (record.isReady() ? "" : " §7⏱" + record.getCooldownSeconds() + "с");
+            text(graphics, stats, ROW_TEXT_X, textTop + lineGap, LIST_TEXT, RIGHT_X + RIGHT_W - ROW_TEXT_X, 0xFFFFFF);
         }
     }
 
+    private static String displayName(ShadowRecord record) {
+        return record.getName().replaceAll(".*\\.", "").replace("_", " ");
+    }
 
     private void renderWarriorStatistics(GuiGraphics graphics) {
-        // ========== ЛЕВАЯ ПАНЕЛЬ (ДЕТАЛЬНАЯ ИНФОРМАЦИЯ) ==========
-        if (selectedIndex >= 0 && selectedIndex < records.size()) {
-            ShadowRecord selected = records.get(selectedIndex);
-            Player player = Minecraft.getInstance().player;
-
-            int leftX = this.leftPos + 20;
-            int leftY = this.topPos + 90;
-            int lineHeight = 20;
-            int y = leftY;
-
-            // Имя воина (крупно)
-            graphics.drawString(font, "§5§l" + selected.getName().replaceAll(".*\\.", "").replace("_", " "), leftX, y, 0xFFFFFF, false);
-            y += lineHeight + 5;
-
-            // ========== РАНГ ВОИНА И XP ==========
-            String rankName = selected.getRankName();
-            int currentXP = selected.getCurrentXP();
-            int xpForNext = selected.getXPForNextRank();
-            float progress = selected.getRankProgress();
-
-            // Ранг воина
-            graphics.drawString(font, "§7Ранг воина: §5" + rankName, leftX, y, 0xFFFFFF, false);
-            y += lineHeight;
-
-            // XP воина и прогресс-бар
-            if (xpForNext != -1) {
-                graphics.drawString(font, "§7XP воина: §f" + currentXP + "§7/§f" + xpForNext, leftX, y, 0xFFFFFF, false);
-                y += lineHeight - 5;
-
-                // Прогресс-бар XP
-                int barWidth = 150;
-                int filledWidth = (int) (barWidth * progress);
-                graphics.fill(leftX, y, leftX + barWidth, y + 5, 0xFF333333);
-                graphics.fill(leftX, y, leftX + filledWidth, y + 5, 0xFF9B30FF);
-                y += lineHeight;
-            } else {
-                graphics.drawString(font, "§7XP воина: §f" + currentXP + " §6§l(MAX)", leftX, y, 0xFFFFFF, false);
-                y += lineHeight;
-            }
-
-
-            // ========== БОНУС ОТ РАНГА ВОИНА ==========
-            double warriorBonusDamage = selected.getBonusDamage();
-            double warriorBonusHealth = selected.getBonusHealth();
-
-            graphics.drawString(font, "§7Бонус ранга: §a+" + (int) (warriorBonusDamage * 100) + "% урон / +" + (int) (warriorBonusHealth * 100) + "% здоровье", leftX, y, 0xFFFFFF, false);
-            y += lineHeight + 5;
-
-            // ========== БОНУС ОТ МОНАРХА ==========
-            if (player != null) {
-                // Сохраняем текущее значение y в финальную переменную для лямбды
-                final int currentY = y;
-
-                MonarchStats monarch = MonarchManager.getClientStats(player);
-                int monarchLevel = monarch.getLevel();
-                double monarchBonusDamage = monarch.getDamageBonus();
-                double monarchBonusHealth = monarch.getHealthBonus();
-
-                graphics.drawString(font, "§7Уровень Монарха: §5" + monarchLevel, leftX, currentY, 0xFFFFFF, false);
-
-                int y2 = currentY + lineHeight;
-                graphics.drawString(font, "§7Бонус Монарха: §a+" + (int) (monarchBonusDamage * 100) + "% урон / +" + (int) (monarchBonusHealth * 100) + "% здоровье", leftX, y2, 0xFFFFFF, false);
-
-                int y3 = y2 + lineHeight + 5;
-
-                // Итоговые характеристики
-                double finalDamage = selected.getAttackDamage() * (1 + warriorBonusDamage) * (1 + monarchBonusDamage);
-                double finalHealth = selected.getMaxHealth() * (1 + warriorBonusHealth) * (1 + monarchBonusHealth);
-                double totalBonus = (1 + warriorBonusDamage) * (1 + monarchBonusDamage) - 1;
-
-                graphics.drawString(font, "§7Итоговый бонус: §d+" + (int) (totalBonus * 100) + "%", leftX, y3, 0xFFFFFF, false);
-
-                int y4 = y3 + lineHeight + 5;
-                graphics.drawString(font, "§7Итоговое здоровье: §c❤ " + String.format("%.1f", finalHealth), leftX, y4, 0xFFFFFF, false);
-
-                int y5 = y4 + lineHeight;
-                graphics.drawString(font, "§7Итоговый урон: §6⚔ " + String.format("%.1f", finalDamage), leftX, y5, 0xFFFFFF, false);
-
-                int y6 = y5 + lineHeight + 5;
-                graphics.drawString(font, "§8База здоровья: §7" + (int) selected.getMaxHealth(), leftX, y6, 0xFFFFFF, false);
-
-                int y7 = y6 + lineHeight;
-                graphics.drawString(font, "§8База урона: §7" + String.format("%.1f", selected.getAttackDamage()), leftX, y7, 0xFFFFFF, false);
-
-                // Обновляем внешнюю переменную y
-                // Для этого нужно вынести код или использовать изменяемый контейнер
-
-                // Обновляем y после лямбды (приблизительно)
-                y += 9 * lineHeight + 15;
-            } else {
-                // Если игрока нет - показываем только базовые
-                graphics.drawString(font, "§7Здоровье: §c❤ " + (int) selected.getTotalHealth(), leftX, y, 0xFFFFFF, false);
-                y += lineHeight;
-                graphics.drawString(font, "§7Урон: §6⚔ " + String.format("%.1f", selected.getAttackDamage()), leftX, y, 0xFFFFFF, false);
-                y += lineHeight;
-            }
-
-            // ========== ОСТАЛЬНЫЕ ХАРАКТЕРИСТИКИ ==========
-            graphics.drawString(font, "§7Скорость: §b" + String.format("%.1f", selected.getMovementSpeed()), leftX, y, 0xFFFFFF, false);
-            y += lineHeight;
-            graphics.drawString(font, "§7Броня: §8" + (int) selected.getArmor(), leftX, y, 0xFFFFFF, false);
-            y += lineHeight + 5;
-
-            // ========== СТАТИСТИКА ==========
-            graphics.drawString(font, "§7Призывов: §f" + selected.getSummonCount(), leftX, y, 0xFFFFFF, false);
-            y += lineHeight;
-            graphics.drawString(font, "§7Убийств: §f" + selected.getTotalKills(), leftX, y, 0xFFFFFF, false);
-            y += lineHeight;
-            graphics.drawString(font, "§7Урона нанесено: §f" + selected.getTotalDamage(), leftX, y, 0xFFFFFF, false);
-            y += lineHeight + 5;
-
-            // ========== СТАТУС ==========
-            if (selected.isReady()) {
-                graphics.drawString(font, "§a§lГОТОВ", leftX, y, 0xFFFFFF, false);
-            } else {
-                graphics.drawString(font, "§c§lПЕРЕЗАРЯДКА: §f" + selected.getCooldownSeconds() + "с", leftX, y, 0xFFFFFF, false);
-            }
+        ShadowRecord selected = selected();
+        if (selected == null) {
+            text(graphics, "§8Выберите воина", LEFT_X, LEFT_BODY_Y + 2, BODY_TEXT, LEFT_W, 0xFFFFFF);
+            return;
         }
+        Player player = Minecraft.getInstance().player;
+        float line = 10 * BODY_TEXT;
+        float gap = 2;
+        float y = LEFT_BODY_Y + 1;
+
+        text(graphics, "§5§l" + displayName(selected), LEFT_X, y, TITLE_TEXT, LEFT_W, 0xFFFFFF);
+        y += 10 * TITLE_TEXT + gap;
+
+        // Ранг и опыт
+        text(graphics, "§7Ранг: §5" + selected.getRankName(), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        int xpForNext = selected.getXPForNextRank();
+        if (xpForNext != -1) {
+            text(graphics, "§7Опыт: §f" + selected.getCurrentXP() + "§7/§f" + xpForNext, LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+            y += line;
+            int barX = gx(LEFT_X), barY = gy(y), barW = size(LEFT_W), barH = Math.max(2, size(1.2F));
+            graphics.fill(barX, barY, barX + barW, barY + barH, 0xFF333333);
+            graphics.fill(barX, barY, barX + (int) (barW * selected.getRankProgress()), barY + barH, 0xFF9B30FF);
+            y += 2.2F;
+        } else {
+            text(graphics, "§7Опыт: §f" + selected.getCurrentXP() + " §6§l(MAX)", LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+            y += line;
+        }
+        y += gap;
+
+        // Итоговые характеристики
+        double warriorBonusDamage = selected.getBonusDamage();
+        double warriorBonusHealth = selected.getBonusHealth();
+        MonarchStats monarch = player != null ? MonarchManager.getClientStats(player) : null;
+        double monarchBonusDamage = monarch != null ? monarch.getDamageBonus() : 0;
+        double monarchBonusHealth = monarch != null ? monarch.getHealthBonus() : 0;
+        double finalDamage = selected.getAttackDamage() * (1 + warriorBonusDamage) * (1 + monarchBonusDamage);
+        double finalHealth = selected.getMaxHealth() * (1 + warriorBonusHealth) * (1 + monarchBonusHealth);
+        double totalBonus = (1 + warriorBonusDamage) * (1 + monarchBonusDamage) - 1;
+
+        text(graphics, "§7Здоровье: §c❤ " + String.format("%.1f", finalHealth), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        text(graphics, "§7Урон: §6⚔ " + String.format("%.1f", finalDamage), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        text(graphics, "§7Скорость: §b" + String.format("%.1f", selected.getMovementSpeed())
+                + "  §7Броня: §f" + (int) selected.getArmor(), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line + gap;
+
+        // Откуда бонусы
+        text(graphics, "§7Ранг: §a+" + (int) (warriorBonusDamage * 100) + "% ⚔ +" + (int) (warriorBonusHealth * 100) + "% ❤",
+                LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        if (monarch != null) {
+            text(graphics, "§7Монарх: §a+" + (int) (monarchBonusDamage * 100) + "% ⚔ +"
+                    + (int) (monarchBonusHealth * 100) + "% ❤", LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+            y += line;
+        }
+        text(graphics, "§7Итого к урону: §d+" + (int) (totalBonus * 100) + "%", LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        text(graphics, "§8База: ❤ " + (int) selected.getMaxHealth() + "  ⚔ " + String.format("%.1f", selected.getAttackDamage()),
+                LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line + gap;
+
+        // Статистика
+        text(graphics, "§7Призывов: §f" + selected.getSummonCount(), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        text(graphics, "§7Убийств: §f" + selected.getTotalKills(), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line;
+        text(graphics, "§7Урона нанесено: §f" + selected.getTotalDamage(), LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
+        y += line + gap;
+
+        // Статус
+        String status = selected.isReady() ? "§a§lГОТОВ" : "§c§lПЕРЕЗАРЯДКА: §f" + selected.getCooldownSeconds() + "с";
+        text(graphics, status, LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFF);
     }
 
     private void renderWarriorCenter(GuiGraphics graphics) {
-        // ========== ЦЕНТРАЛЬНЫЙ БЛОК (3D МОДЕЛЬ) ==========
-        if (selectedIndex >= 0 && selectedIndex < records.size()) {
-            ShadowRecord selected = records.get(selectedIndex);
+        ShadowRecord selected = selected();
+        if (selected == null) return;
+        LivingEntity previewEntity = createEntityFromRecord(selected);
+        if (previewEntity == null) return;
 
-            int scaledWidth = (int) (this.imageWidth * scale);
-            int scaledHeight = (int) (this.imageHeight * scale);
-            int modelSize = 100;
-
-            int centerX = this.leftPos + (scaledWidth - modelSize) / 2;
-            int centerY = this.topPos + (scaledHeight - modelSize) / 2 + 40;
-            // размер модели
-
-            // Создаём сущность для рендера
-            LivingEntity previewEntity = createEntityFromRecord(selected);
-            if (previewEntity == null) return;
-
-            // Отрисовка 3D модели — только внутри центральной рамки (текстура 72..151 × 20..96),
-            // даже если модель мода больше своего хитбокса
-            graphics.enableScissor(this.leftPos + (int) (72 * scale), this.topPos + (int) (20 * scale),
-                    this.leftPos + (int) (151 * scale), this.topPos + (int) (96 * scale));
-            //TODO слежка за мышью использовать renderEntityInInventoryFollowsMouse
-            InventoryScreen.renderEntityInInventory(
-                    graphics,
-                    centerX + modelSize / 2,
-                    centerY + modelSize,
-                    fitScale(previewEntity, modelSize),
-                    new Vector3f(0, 0, 0),
-                    new Quaternionf().rotateY((float) Math.toRadians(45)).rotateX((float) Math.toRadians(180F)),
-                    null,
-                    previewEntity
-            );
-            graphics.disableScissor();
-        }
+        // Модель — только внутри центральной рамки, даже если модель мода больше своего хитбокса
+        graphics.enableScissor(gx(FRAME_X0), gy(FRAME_Y0), gx(FRAME_X1), gy(FRAME_Y1));
+        //TODO слежка за мышью использовать renderEntityInInventoryFollowsMouse
+        InventoryScreen.renderEntityInInventory(
+                graphics,
+                gx(MODEL_X),
+                gy(MODEL_FEET_Y),
+                fitScale(previewEntity, MODEL_SIZE * scale),
+                new Vector3f(0, 0, 0),
+                new Quaternionf().rotateY((float) Math.toRadians(45)).rotateX((float) Math.toRadians(180F)),
+                null,
+                previewEntity
+        );
+        graphics.disableScissor();
     }
 
     /**
@@ -512,7 +467,7 @@ public class CollectionScreen extends Screen {
      * Размер модели по её габаритам: гаст и равагер помещаются в ту же рамку, что и зомби,
      * а курица и чешуйница — заметно крупнее, но не во всю рамку.
      */
-    private static float fitScale(LivingEntity entity, int size) {
+    private static float fitScale(LivingEntity entity, float size) {
         // Модель бывает больше хитбокса (драконы): учитываем и рамку отсечения рендера
         var cull = entity.getBoundingBoxForCulling();
         float extent = (float) Math.max(Math.max(entity.getBbHeight(), entity.getBbWidth()),
@@ -528,19 +483,11 @@ public class CollectionScreen extends Screen {
 
     /** Выбрать воина (для сценариев проверки). */
     public void select(int index) {
-        if (records != null && index >= 0 && index < records.size()) selectedIndex = index;
-    }
-
-    private void clearEntityCache() {
-        entityCache.clear();
-    }
-
-    // Вызывай при обновлении records
-    private void updateRecords(List<ShadowRecord> newRecords) {
-        this.records = newRecords;
-        clearEntityCache();
-        currentPage = 0;      // ← Сброс на первую страницу
-        selectedIndex = -1;   // ← Сброс выбора
+        if (records != null && index >= 0 && index < records.size()) {
+            selectedIndex = index;
+            currentPage = index / ITEMS_PER_PAGE;
+            if (renameField != null) renameField.setValue(records.get(index).getName());
+        }
     }
 
     /** Переименование уходит на сервер: там хранится коллекция (клиентская копия — только для показа). */
@@ -558,26 +505,16 @@ public class CollectionScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // ===== ИСПОЛЬЗУЕМ ПАГИНАЦИЮ =====
         List<ShadowRecord> pageRecords = getCurrentPageRecords();
-        int startX = this.leftPos + (int) (this.imageWidth * scale) - 270;
-        int startY = this.topPos + 80;
-        int blockWidth = 260;
-
         for (int i = 0; i < pageRecords.size(); i++) {
-            int y = startY + i * ROW_HEIGHT;
-
-            if (mouseX >= startX && mouseX <= startX + blockWidth &&
-                    mouseY >= y && mouseY <= y + ROW_HEIGHT) {
-
+            float rowY = ROW_Y + i * ROW_H;
+            if (mouseX >= gx(RIGHT_X) && mouseX < gx(RIGHT_X + RIGHT_W) && mouseY >= gy(rowY) && mouseY < gy(rowY + ROW_H)) {
                 saveNameFromField();
                 selectedIndex = currentPage * ITEMS_PER_PAGE + i;
                 renameField.setValue(pageRecords.get(i).getName());
-
                 return true;
             }
         }
-
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -623,35 +560,6 @@ public class CollectionScreen extends Screen {
         entityCache.keySet().removeIf(id -> army.getFromCollection(id) == null);
     }
 
-    private void createSelectionButtons() {
-        // Удаляем старые кнопки
-        for (Button btn : selectionButtons) {
-            this.removeWidget(btn);
-        }
-        selectionButtons.clear();
-
-        if (records == null || records.isEmpty()) return;
-
-        int startX = this.leftPos + (int) (this.imageWidth * scale) - 280;
-        int startY = this.topPos + 80;
-
-        for (int i = 0; i < records.size(); i++) {
-            ShadowRecord record = records.get(i);
-            int y = startY + i * ROW_HEIGHT;
-            int finalI = i;
-            ShadowRecord finalRecord = record;
-
-            Button invisibleButton = Button.builder(Component.literal(""), btn -> {
-                saveNameFromField();
-                selectedIndex = finalI;
-                renameField.setValue(finalRecord.getName());
-            }).bounds(startX, y, 260, ROW_HEIGHT).build();
-
-            selectionButtons.add(invisibleButton);
-            addRenderableWidget(invisibleButton);
-        }
-    }
-
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -688,22 +596,9 @@ public class CollectionScreen extends Screen {
         return records.subList(start, end);
     }
 
-    /**
-     * Отрисовка информации о пагинации
-     */
+    /** Номер страницы между кнопками «<<» и «>>». */
     private void renderPagination(GuiGraphics graphics) {
-        if (records == null || records.isEmpty()) return;
-
-        int totalPages = getMaxPage() + 1;
-        String pageText = (currentPage + 1) + " / " + totalPages;
-
-        int listStartX = this.leftPos + (int) (this.imageWidth * scale) - 270;
-        int listStartY = this.topPos + 80;
-        int listHeight = 10 * ROW_HEIGHT;
-        int paginationY = listStartY + listHeight + 14;
-
-        int paginationX = listStartX + 90;
-
-        graphics.drawString(font, pageText, paginationX, paginationY, 0xAAAAAA, false);
+        if (getMaxPage() == 0) return;
+        centered(graphics, (currentPage + 1) + " / " + (getMaxPage() + 1), RIGHT_X + RIGHT_W / 2, 104.5F, LIST_TEXT, 0xAAAAAA);
     }
 }
