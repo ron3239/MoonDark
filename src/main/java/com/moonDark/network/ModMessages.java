@@ -34,6 +34,12 @@ public class ModMessages {
                 ServerboundCollectionEditPacket.CODEC,
                 ServerboundCollectionEditPacket::handle
         );
+        // Владения Монарха: войти или выйти
+        registrar.playToServer(
+                ServerboundDomainPacket.TYPE,
+                ServerboundDomainPacket.CODEC,
+                ServerboundDomainPacket::handle
+        );
         // Дерево развития игрока: вложить очки или сбросить
         registrar.playToServer(
                 ServerboundPlayerTreePacket.TYPE,

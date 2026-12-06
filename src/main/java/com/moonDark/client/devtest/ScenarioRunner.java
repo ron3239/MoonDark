@@ -49,7 +49,8 @@ public final class ScenarioRunner {
             "hack", HackScenario::build,
             "army", ArmyScenario::build,
             "growth", GrowthScenario::build,
-            "rift", RiftScenario::build);
+            "rift", RiftScenario::build,
+            "domain", DomainScenario::build);
 
     private interface Step {
         /** @return true, когда шаг закончен */

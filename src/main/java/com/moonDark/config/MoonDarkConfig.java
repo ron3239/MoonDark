@@ -103,6 +103,9 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue RIFT_SPAWN_SEPARATION;
     public static final ModConfigSpec.IntValue RIFT_MAX_NEAR_PLAYER;
     public static final ModConfigSpec.IntValue RIFT_ROOMS_BASE;
+    public static final ModConfigSpec.IntValue DOMAIN_UNLOCK_LEVEL;
+    public static final ModConfigSpec.IntValue DOMAIN_PLOT_SPACING;
+    public static final ModConfigSpec.IntValue DOMAIN_PLOT_RADIUS;
     public static final ModConfigSpec.IntValue RIFT_MOBS_PER_ROOM;
     public static final ModConfigSpec.DoubleValue RIFT_HEALTH_PER_STAGE;
     public static final ModConfigSpec.DoubleValue RIFT_DAMAGE_PER_STAGE;
@@ -366,6 +369,15 @@ public final class MoonDarkConfig {
                 .comment("Сколько трещин может быть вокруг игрока (в радиусе 128 блоков)")
                 .defineInRange("maxNearPlayer", 3, 1, 32);
         b.pop();
+        b.pop();
+
+        b.comment("Владения Монарха: личное измерение moon_dark:domain (геймкарта, раздел 8)").push("domain");
+        DOMAIN_UNLOCK_LEVEL = b.comment("С какого уровня Монарха открываются владения и Замок")
+                .defineInRange("unlockLevel", 10, 1, 1000);
+        DOMAIN_PLOT_SPACING = b.comment("Расстояние между участками Монархов в измерении, блоки")
+                .defineInRange("plotSpacing", 1024, 128, 1 << 20);
+        DOMAIN_PLOT_RADIUS = b.comment("Радиус острова участка, блоки (размер базы растёт с Замком — позже)")
+                .defineInRange("plotRadius", 24, 12, 60);
         b.pop();
 
         SPEC = b.build();

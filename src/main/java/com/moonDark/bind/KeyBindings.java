@@ -67,8 +67,16 @@ public class KeyBindings {
             "key.categories.moon_dark"
     );
 
+    // H - владения Монарха (войти / выйти)
+    public static final KeyMapping DOMAIN = new KeyMapping(
+            "key.moon_dark.domain",
+            InputConstants.KEY_H,
+            "key.categories.moon_dark"
+    );
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(DOMAIN);
         event.register(PLAYER_TREE);
         event.register(ARMY_MENU);
         event.register(SUMMON_ALL);

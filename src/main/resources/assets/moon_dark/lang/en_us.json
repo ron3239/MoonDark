@@ -267,5 +267,12 @@
   "message.moon_dark.rift.boss_defeated": "Boss defeated! Loot is in the hall, the rift collapses in %s s",
   "message.moon_dark.rift.closing": "The rift collapses in %s s",
   "message.moon_dark.rift.pearls": "Void Pearls: +%s",
-  "message.moon_dark.rift.peaceful": "Peaceful mode: no monsters — and no reward"
+  "message.moon_dark.rift.peaceful": "Peaceful mode: no monsters — and no reward",
+  "key.moon_dark.domain": "Monarch's Domain",
+  "message.moon_dark.domain.only_monarch": "Only the Monarch has a domain",
+  "message.moon_dark.domain.locked": "The domain opens at Monarch level %s",
+  "message.moon_dark.domain.from_rift": "You cannot leave a rift for your domain",
+  "message.moon_dark.domain.entered": "Monarch's Domain — press again to return",
+  "message.moon_dark.domain.castle": "A plot in Malkhor's domain is yours. Your Castle stands at its heart",
+  "message.moon_dark.domain.no_bed": "You cannot sleep in the domain"
 }

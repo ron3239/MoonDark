@@ -267,5 +267,12 @@
   "message.moon_dark.rift.boss_defeated": "Босс повержен! Награда в зале, разлом схлопнется через %s с",
   "message.moon_dark.rift.closing": "Разлом схлопнется через %s с",
   "message.moon_dark.rift.pearls": "Жемчужины Пустоты: +%s",
-  "message.moon_dark.rift.peaceful": "Мирный режим: мобов нет — и награды не будет"
+  "message.moon_dark.rift.peaceful": "Мирный режим: мобов нет — и награды не будет",
+  "key.moon_dark.domain": "Владения Монарха",
+  "message.moon_dark.domain.only_monarch": "Владения есть только у Монарха",
+  "message.moon_dark.domain.locked": "Владения откроются на %s уровне Монарха",
+  "message.moon_dark.domain.from_rift": "Из разлома во владения не уйти",
+  "message.moon_dark.domain.entered": "Владения Монарха — нажми ещё раз, чтобы вернуться",
+  "message.moon_dark.domain.castle": "Тебе отведён участок во владениях Малхора. В его центре — твой Замок",
+  "message.moon_dark.domain.no_bed": "Во владениях не уснуть"
 }

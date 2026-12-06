@@ -36,6 +36,17 @@ public class ModDimensions {
             ResourceLocation.parse(MoonDark.MOD_ID + ":rift")
     );
 
+    /** Владения Монарха (этап 5): одно измерение, у каждого Монарха свой участок через {@code domain.plotSpacing}. */
+    public static final ResourceKey<Level> DOMAIN_LEVEL = ResourceKey.create(
+            Registries.DIMENSION,
+            ResourceLocation.parse(MoonDark.MOD_ID + ":domain")
+    );
+
+    public static final ResourceKey<DimensionType> DOMAIN_TYPE = ResourceKey.create(
+            Registries.DIMENSION_TYPE,
+            ResourceLocation.parse(MoonDark.MOD_ID + ":domain")
+    );
+
     // ===== РЕГИСТРАЦИЯ =====
     public static final DeferredRegister<LevelStem> LEVEL_STEMS =
             DeferredRegister.create(Registries.LEVEL_STEM, MoonDark.MOD_ID);

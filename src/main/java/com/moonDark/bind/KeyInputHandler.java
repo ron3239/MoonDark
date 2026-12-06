@@ -38,6 +38,13 @@ public class KeyInputHandler {
             return;
         }
 
+        // H - владения Монарха: войти или выйти (уровень и прочие условия проверяет сервер)
+        if (KeyBindings.DOMAIN.consumeClick() && Minecraft.getInstance().screen == null
+                && com.moonDark.playerclass.PlayerClasses.getClient(player) == com.moonDark.playerclass.PlayerClass.MONARCH) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(com.moonDark.network.ServerboundDomainPacket.INSTANCE);
+            return;
+        }
+
         // B - созвать всех воинов
         if (KeyBindings.SUMMON_ALL.isDown() && !summonPressed) {
             summonPressed = true;
