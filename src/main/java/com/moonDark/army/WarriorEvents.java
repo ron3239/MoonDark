@@ -34,7 +34,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 public final class WarriorEvents {
 
     private static final double ENEMY_RANGE = 16.0;
-    private static final double FOLLOW_DISTANCE = 5.0;
+    private static final double SLOT_LEFT = 3.0;
 
     private WarriorEvents() {
     }
@@ -70,11 +70,36 @@ public final class WarriorEvents {
         }
     }
 
+    /**
+     * Когда погиб воин: через {@link #CORPSE_TICKS} тело убирается. Ванильные мобы исчезают сами,
+     * а некоторые моды оставляют тушу, которую можно разделать на ресурсы (дракон Ice and Fire) —
+     * так воин ронял лут в обход {@link LivingDropsEvent}.
+     */
+    private static final java.util.Map<Mob, Long> DIED_AT = new java.util.WeakHashMap<>();
+    private static final int CORPSE_TICKS = 20;
+
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Mob mob) || !isBonded(mob) || mob.level().isClientSide) return;
+        DIED_AT.put(mob, mob.level().getGameTime());
         Player owner = Warriors.ownerPlayer(mob);
         if (owner != null) ArmyManager.getArmy(owner).onWarriorDeath(mob);
+    }
+
+    /** Тушу погибшего воина нельзя разделать или обыскать. */
+    @SubscribeEvent
+    public static void onInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if (isDeadWarrior(event.getTarget())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onInteractAt(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific event) {
+        if (isDeadWarrior(event.getTarget())) event.setCanceled(true);
+    }
+
+    private static boolean isDeadWarrior(net.minecraft.world.entity.Entity entity) {
+        net.minecraft.world.entity.Entity body = entity instanceof net.neoforged.neoforge.entity.PartEntity<?> part ? part.getParent() : entity;
+        return body instanceof LivingEntity living && living.isDeadOrDying() && isBonded(living);
     }
 
     @SubscribeEvent
@@ -92,6 +117,12 @@ public final class WarriorEvents {
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide) return;
         ShadowBond bond = Warriors.bond(mob);
         if (bond == null || mob instanceof ShadowEntity) return;
+        if (mob.isDeadOrDying()) {
+            Long died = DIED_AT.get(mob);
+            if (died == null) DIED_AT.put(mob, mob.level().getGameTime());
+            else if (mob.level().getGameTime() - died >= CORPSE_TICKS) mob.discard();
+            return;
+        }
         // Устаревшая или запрещённая цель (побеждена, стала своей, игрок) сбрасывается сразу:
         // иначе, например, крипер-воин взорвётся рядом со своими
         LivingEntity current = mob.getTarget();
@@ -138,9 +169,12 @@ public final class WarriorEvents {
                 target = enemy;
             }
         }
-        if (target == null && bond.order != ArmyOrder.HOLD && mob.distanceTo(owner) > FOLLOW_DISTANCE
+        if (target == null && bond.order != ArmyOrder.HOLD
                 && brain.checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)) {
-            brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(owner, 1.1F, 3));
+            net.minecraft.world.phys.Vec3 slot = Formation.slot(mob, owner, bond.order == ArmyOrder.GATHER);
+            if (mob.distanceToSqr(slot.x, mob.getY(), slot.z) > SLOT_LEFT * SLOT_LEFT) {
+                brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(slot, 1.1F, 1));
+            }
         }
     }
 }

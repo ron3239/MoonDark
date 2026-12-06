@@ -77,7 +77,10 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         boolean result = super.hurtEnemy(stack, target, attacker);
 
         // Бонусы меча и взлом работают только у Теневого Монарха
-        if (!attacker.level().isClientSide && attacker instanceof Player player && PlayerClasses.isMonarch(player)) {
+        // По своим воинам бонусы, взлом и приказ «атаковать» не срабатывают: удар меча их только
+        // восстанавливает при добивании (WarriorCombat)
+        if (!attacker.level().isClientSide && attacker instanceof Player player && PlayerClasses.isMonarch(player)
+                && !com.moonDark.army.WarriorCombat.isOwnWarrior(player, target)) {
             Level level = attacker.level();
 
             // Доп. урон Монарха по уровню (та же формула, что в подсказке)

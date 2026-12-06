@@ -29,7 +29,7 @@ public class ShadowAbilitiesSword {
 
     public static void onKill(Player player, LivingEntity target) {
         // Шанс по уровню Монарха (геймкарта: 0,2% → 97%), без счётчика неудач.
-        // Боссы и чёрный список moon_dark:hack_blacklist не взламываются
+        // Чёрный список moon_dark:hack_blacklist и воины армии не взламываются
         if (!MonarchLeveling.canBeHacked(target)) return;
         MonarchStats stats = MonarchManager.get(player);
         if (player.getRandom().nextDouble() < stats.getHackChance()) {
@@ -57,7 +57,8 @@ public class ShadowAbilitiesSword {
         }
         target.discard();
 
-        AbillitiesEffects.spawnTransformEffects(target);
+        AbillitiesEffects.spawnTransformEffects(target, com.moonDark.army.Warriors.role(shadow),
+                com.moonDark.player.MonarchLeveling.isBoss(target));
     }
 
     // ===== ОБМЕН МЕСТАМИ =====

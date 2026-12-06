@@ -28,6 +28,12 @@ public class ModMessages {
                 ServerboundArmyOrderPacket.CODEC,
                 ServerboundArmyOrderPacket::handle
         );
+        // Окно коллекции: отпустить или переименовать воина
+        registrar.playToServer(
+                ServerboundCollectionEditPacket.TYPE,
+                ServerboundCollectionEditPacket.CODEC,
+                ServerboundCollectionEditPacket::handle
+        );
         // Пакет для подсветки
         registrar.playToServer(
                 ServerboundGlowPacket.TYPE,

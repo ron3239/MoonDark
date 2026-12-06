@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#c:bosses",
+    "minecraft:warden",
+    "minecraft:elder_guardian",
+    "minecraft:wither",
+    "minecraft:ender_dragon"
+  ]
+}

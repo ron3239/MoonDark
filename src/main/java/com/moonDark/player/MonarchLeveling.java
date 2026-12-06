@@ -27,9 +27,15 @@ public final class MonarchLeveling {
     public static final int MIN_LEVEL = 1;
     public static final int MAX_LEVEL = 100;
 
-    /** Боссы: больше опыта, не взламываются (кроме элитного мечника — позже, тегом). */
+    /** Боссы из общего тега модов. */
     public static final TagKey<EntityType<?>> BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("c", "bosses"));
+    /**
+     * Элита: больше опыта Монарху и отдельный лимит коллекции. Включает {@code #c:bosses},
+     * а также варден и древний страж, которые в общий тег боссов не входят.
+     */
+    public static final TagKey<EntityType<?>> ELITE =
+            TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("moon_dark", "elite"));
     /** Мобы, которых нельзя взломать. */
     public static final TagKey<EntityType<?>> HACK_BLACKLIST =
             TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("moon_dark", "hack_blacklist"));
@@ -71,14 +77,34 @@ public final class MonarchLeveling {
         return min + (max - min) * Math.pow(t, cfg(MoonDarkConfig.HACK_CHANCE_EXPONENT));
     }
 
+    /** Босс или элитный моб (тег {@code moon_dark:elite}). */
     public static boolean isBoss(LivingEntity entity) {
-        return entity.getType().is(BOSSES);
+        return entity.getType().is(ELITE) || entity.getType().is(BOSSES);
     }
 
-    /** Можно ли взломать моба: не игрок, не босс, не в чёрном списке. */
+    /** Можно ли взломать моба: не игрок, не воин армии, не в чёрном списке. */
     public static boolean canBeHacked(LivingEntity entity) {
-        return !entity.getType().is(HACK_BLACKLIST) && !isBoss(entity)
-                && !(entity instanceof net.minecraft.world.entity.player.Player);
+        // Свой или чужой воин армии не взламывается повторно — иначе убитая тень «воскресает»
+        // Боссы взламываются (правки 2, п. 7) и занимают отдельный лимит коллекции
+        return !entity.getType().is(HACK_BLACKLIST)
+                && !(entity instanceof net.minecraft.world.entity.player.Player)
+                && !com.moonDark.army.Warriors.isWarrior(entity)
+                && !(entity instanceof com.moonDark.entity.ShadowEntity);
+    }
+
+    /** Лимит боссов в коллекции на уровне: base + уровень / perLevels. */
+    public static int bossLimit(int level) {
+        int base = cfgInt(MoonDarkConfig.ARMY_BOSS_LIMIT_BASE);
+        int per = cfgInt(MoonDarkConfig.ARMY_BOSS_LIMIT_PER_LEVELS);
+        return base + (per > 0 ? level / per : 0);
+    }
+
+    private static int cfgInt(net.neoforged.neoforge.common.ModConfigSpec.IntValue value) {
+        try {
+            return value.get();
+        } catch (IllegalStateException notLoaded) {
+            return value.getDefault();
+        }
     }
 
     /** Опыт Монарху за убийство моба. */

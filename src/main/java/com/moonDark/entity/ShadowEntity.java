@@ -157,6 +157,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
         if (record != null) {
             int oldRank = record.getCurrentRank();
             record.addDamage(damage, isKill, isBoss);
+            army.markDirty(); // опыт виден в коллекции
 
             int newRank = record.getCurrentRank();
             if (newRank > oldRank) {

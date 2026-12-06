@@ -53,6 +53,8 @@ public class ShadowArmy {
      * Не сохраняется: считается заново при каждом обращении к армии.
      */
     private int levelCollectionLimit = 5;
+    /** Лимит боссов (элиты) в коллекции от уровня — отдельный от обычных воинов. */
+    private int levelBossLimit = 1;
 
     /** Дополнительные слоты коллекции (награды, команды); сохраняются. */
     private int bonusCollectionSlots = 0;
@@ -68,6 +70,7 @@ public class ShadowArmy {
     // ==================== DIRTY FLAG ====================
 
     public boolean isDirty() { return dirty; }
+    public void markDirty() { dirty = true; }
     public void markClean() { dirty = false; }
 
     // ==================== КОНСТРУКТОРЫ ====================
@@ -89,7 +92,7 @@ public class ShadowArmy {
      * Сохраняет моба в коллекцию.
      */
     public boolean saveToCollection(LivingEntity original) {
-        if (isCollectionFull()) {
+        if (isCollectionFullFor(original)) {
             return false;
         }
 
@@ -129,8 +132,10 @@ public class ShadowArmy {
             return false;
         }
 
-        if (isCollectionFull()) {
-            player.sendSystemMessage(Component.literal("§cКоллекция полна! Максимум " + getMaxCollectionSize() + " воинов."));
+        if (isCollectionFullFor(warrior)) {
+            boolean boss = com.moonDark.player.MonarchLeveling.isBoss(warrior);
+            player.sendSystemMessage(Component.translatable(boss ? "message.moon_dark.collection.full_boss"
+                    : "message.moon_dark.collection.full", boss ? getMaxBossCollectionSize() : getMaxCollectionSize()));
             return false;
         }
 
@@ -444,6 +449,7 @@ public class ShadowArmy {
                 ShadowRecord record = collection.get(recordId);
                 if (record != null) {
                     record.startCooldown(deathCooldownTicks);
+                    dirty = true; // клиент должен увидеть КД в коллекции
                     //System.out.println("DEBUG: Элитный воин умер, КД " + deathCooldownTicks + " тиков");
                 }
             }
@@ -461,7 +467,9 @@ public class ShadowArmy {
     public void tick() {
         // Обновляем перезарядку в коллекции
         for (ShadowRecord record : collection.values()) {
+            boolean wasOnCooldown = record.isOnCooldown();
             record.tickCooldown();
+            if (wasOnCooldown && !record.isOnCooldown()) dirty = true; // воин снова готов
         }
 
         // Проверка на случай, если воин умер без вызова die() (редко)
@@ -639,8 +647,32 @@ public class ShadowArmy {
         return (int) collection.values().stream().filter(ShadowRecord::isReady).count();
     }
 
+    /** Заняты ли слоты обычных воинов (боссы считаются отдельно). */
     public boolean isCollectionFull() {
-        return collection.size() >= getMaxCollectionSize();
+        return getNormalCount() >= getMaxCollectionSize();
+    }
+
+    /** Заняты ли слоты того вида, к которому относится моб: босс — элита, остальные — воины. */
+    public boolean isCollectionFullFor(LivingEntity entity) {
+        return com.moonDark.player.MonarchLeveling.isBoss(entity)
+                ? getBossCount() >= getMaxBossCollectionSize()
+                : isCollectionFull();
+    }
+
+    public int getBossCount() {
+        return (int) collection.values().stream().filter(ShadowRecord::isBoss).count();
+    }
+
+    public int getNormalCount() {
+        return collection.size() - getBossCount();
+    }
+
+    public int getMaxBossCollectionSize() {
+        return levelBossLimit;
+    }
+
+    public void setLevelBossLimit(int limit) {
+        this.levelBossLimit = Math.max(0, limit);
     }
 
     public boolean isEliteSlotAvailable() {

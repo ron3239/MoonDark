@@ -17,6 +17,8 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
+import com.moonDark.network.ServerboundCollectionEditPacket;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.resources.ResourceLocation;
 import com.moonDark.hackvisual.ShadowMark;
 import net.minecraft.world.entity.Entity;
@@ -62,6 +64,10 @@ public class CollectionScreen extends Screen {
     private final Map<String, LivingEntity> entityCache = new HashMap<>();
 
     private int selectedIndex = -1;
+    /** Тег коллекции, из которого построен список: новый тег — пришла синхронизация. */
+    private net.minecraft.nbt.CompoundTag loadedArmy;
+    private int normalLimit;
+    private int bossLimit;
     private EditBox renameField;
     private List<Button> selectionButtons = new ArrayList<>();
 
@@ -86,8 +92,8 @@ public class CollectionScreen extends Screen {
         this.topPos = (this.height - scaledHeight) / 2;
 
         Player player = Minecraft.getInstance().player;
-        ShadowArmy army = ArmyManager.getClientArmy(player);
-        this.records = army.getRecordsAsList();
+        this.records = new ArrayList<>();
+        reloadRecords(player, player.getPersistentData().getCompound("ShadowArmy"));
 
         int centerX = this.width / 2 - 174;
         int centerY = this.height / 2 - 245;
@@ -205,6 +211,12 @@ public class CollectionScreen extends Screen {
         graphics.drawString(font, "§7§lАРМИЯ", (int) ((this.leftPos + (int) (this.imageWidth * scale) - 180) / textScale), (int) ((this.topPos + 30) / textScale), 0xFFFFFF, false);
         graphics.pose().popPose();
 
+        // Лимиты коллекции: обычные воины и боссы отдельно (правки 2, п. 13)
+        long bosses = records.stream().filter(ShadowRecord::isBoss).count();
+        graphics.drawString(font, Component.translatable("gui.moon_dark.collection.limits",
+                        records.size() - bosses, normalLimit, bosses, bossLimit),
+                this.leftPos + (int) (this.imageWidth * scale) - 270, this.topPos + 62, 0xFFB8A8D0, false);
+
         // 6. ТВОЯ КАСТОМНАЯ ОТРИСОВКА
         // Список воинов (строки)
         renderWarriorList(graphics);
@@ -258,6 +270,7 @@ public class CollectionScreen extends Screen {
 
             // 3D МОДЕЛЬ
             LivingEntity previewEntity = createEntityFromRecord(record);
+            if (previewEntity != null) graphics.enableScissor(startX - 20, blockY, startX + 26, blockY + ROW_HEIGHT);
             if (previewEntity != null) InventoryScreen.renderEntityInInventory(
                     graphics,
                     startX,
@@ -268,6 +281,7 @@ public class CollectionScreen extends Screen {
                     null,
                     previewEntity
             );
+            if (previewEntity != null) graphics.disableScissor();
 
             // Имя
             String status = record.isReady() ? "§a" : "§c";
@@ -438,7 +452,10 @@ public class CollectionScreen extends Screen {
             LivingEntity previewEntity = createEntityFromRecord(selected);
             if (previewEntity == null) return;
 
-            // Отрисовка 3D модели
+            // Отрисовка 3D модели — только внутри центральной рамки (текстура 72..151 × 20..96),
+            // даже если модель мода больше своего хитбокса
+            graphics.enableScissor(this.leftPos + (int) (72 * scale), this.topPos + (int) (20 * scale),
+                    this.leftPos + (int) (151 * scale), this.topPos + (int) (96 * scale));
             //TODO слежка за мышью использовать renderEntityInInventoryFollowsMouse
             InventoryScreen.renderEntityInInventory(
                     graphics,
@@ -450,7 +467,7 @@ public class CollectionScreen extends Screen {
                     null,
                     previewEntity
             );
-
+            graphics.disableScissor();
         }
     }
 
@@ -481,6 +498,8 @@ public class CollectionScreen extends Screen {
             Entity entity = type.get().create(level);
             if (!(entity instanceof LivingEntity living)) return null;
             living.load(record.getSourceNbt().copy());
+            // Размер мог зависеть от загруженных данных (возраст дракона): хитбокс по ним
+            living.refreshDimensions();
             living.setData(ShadowMark.MARK, true);
             return living;
         } catch (RuntimeException e) {
@@ -494,9 +513,17 @@ public class CollectionScreen extends Screen {
      * а курица и чешуйница — заметно крупнее, но не во всю рамку.
      */
     private static float fitScale(LivingEntity entity, int size) {
-        float extent = Math.max(entity.getBbHeight(), entity.getBbWidth());
+        // Модель бывает больше хитбокса (драконы): учитываем и рамку отсечения рендера
+        var cull = entity.getBoundingBoxForCulling();
+        float extent = (float) Math.max(Math.max(entity.getBbHeight(), entity.getBbWidth()),
+                Math.max(cull.getYsize(), Math.max(cull.getXsize(), cull.getZsize())));
         float factor = 1.8F / Math.max(extent, 0.1F);
-        return size * Math.max(0.15F, Math.min(1.6F, factor));
+        if (extent > 3.0F) factor *= 0.75F; // у крупных мобов модель обычно длиннее хитбокса (хвосты, крылья)
+        return size * Math.max(0.02F, Math.min(1.6F, factor));
+    }
+
+    public int recordCount() {
+        return records == null ? 0 : records.size();
     }
 
     /** Выбрать воина (для сценариев проверки). */
@@ -516,20 +543,15 @@ public class CollectionScreen extends Screen {
         selectedIndex = -1;   // ← Сброс выбора
     }
 
+    /** Переименование уходит на сервер: там хранится коллекция (клиентская копия — только для показа). */
     private void saveNameFromField() {
         if (selectedIndex >= 0 && selectedIndex < records.size()) {
-            String newName = renameField.getValue();
+            String newName = renameField.getValue().strip();
             ShadowRecord selected = records.get(selectedIndex);
-            if (!newName.isEmpty() && selected.getName() != newName) {
-                selected.rename(newName);
-
-                // Очищаем поле
-                renameField.setValue("");
-
-                // Сообщение игроку
-                Minecraft.getInstance().player.sendSystemMessage(
-                        Component.literal("§aВоин переименован в §f" + newName)
-                );
+            if (!newName.isEmpty() && !newName.equals(selected.getName())) {
+                selected.rename(newName); // сразу в окне, сервер подтвердит синхронизацией
+                PacketDistributor.sendToServer(new ServerboundCollectionEditPacket(
+                        ServerboundCollectionEditPacket.Action.RENAME, selected.getId(), newName));
             }
         }
     }
@@ -559,33 +581,46 @@ public class CollectionScreen extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    /** Отпустить воина навсегда: запись удаляет сервер, окно обновится по синхронизации. */
     private void releaseWarrior() {
         if (selectedIndex >= 0 && selectedIndex < records.size()) {
             ShadowRecord selected = records.get(selectedIndex);
-            String id = selected.getId();
-
-            // Удаляем из коллекции
-            ShadowArmy army = ArmyManager.getClientArmy(Minecraft.getInstance().player);
-            army.deleteRecord(id);
-
-            // Обновляем список
-            this.records = army.getRecordsAsList();
-
-            // Сбрасываем выбор
+            PacketDistributor.sendToServer(new ServerboundCollectionEditPacket(
+                    ServerboundCollectionEditPacket.Action.RELEASE, selected.getId(), ""));
+            renameField.setValue("");
             selectedIndex = -1;
-
-            // Очищаем кэш сущностей
-            clearEntityCache();
-
-            //Кнопка
-            //refreshSelectionButtons();
-
-
-            // Сообщение игроку
-            Minecraft.getInstance().player.sendSystemMessage(
-                    Component.literal("§cВоин §f" + selected.getName() + " §cотпущен навсегда!")
-            );
         }
+    }
+
+    /**
+     * Перезарядка идёт и при открытом окне: между синхронизациями тикаем клиентскую копию,
+     * а новая коллекция с сервера (КД, опыт, отпущенный воин) подхватывается сразу.
+     */
+    @Override
+    public void tick() {
+        super.tick();
+        Player player = Minecraft.getInstance().player;
+        if (player == null) return;
+        net.minecraft.nbt.CompoundTag tag = player.getPersistentData().getCompound("ShadowArmy");
+        if (tag != loadedArmy) {
+            reloadRecords(player, tag);
+        } else if (records != null) {
+            records.forEach(ShadowRecord::tickCooldown);
+        }
+    }
+
+    private void reloadRecords(Player player, net.minecraft.nbt.CompoundTag tag) {
+        String selectedId = selectedIndex >= 0 && selectedIndex < records.size() ? records.get(selectedIndex).getId() : null;
+        ShadowArmy army = ArmyManager.getClientArmy(player);
+        loadedArmy = tag;
+        bossLimit = army.getMaxBossCollectionSize();
+        normalLimit = army.getMaxCollectionSize();
+        records = army.getRecordsAsList();
+        selectedIndex = -1;
+        for (int i = 0; selectedId != null && i < records.size(); i++) {
+            if (records.get(i).getId().equals(selectedId)) selectedIndex = i;
+        }
+        entityCache.keySet().removeIf(id -> army.getFromCollection(id) == null);
     }
 
     private void createSelectionButtons() {

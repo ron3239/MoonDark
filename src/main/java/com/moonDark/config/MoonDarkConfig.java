@@ -32,6 +32,8 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_MAX;
     public static final ModConfigSpec.DoubleValue HACK_CHANCE_EXPONENT;
     public static final ModConfigSpec.IntValue ARMY_FIELD_LIMIT;
+    public static final ModConfigSpec.IntValue ARMY_BOSS_LIMIT_BASE;
+    public static final ModConfigSpec.IntValue ARMY_BOSS_LIMIT_PER_LEVELS;
     public static final ModConfigSpec.DoubleValue DEFENSE_ARMOR_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue DEFENSE_HEALTH_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue DEFENSE_REGEN_PER_LEVEL;
@@ -112,7 +114,7 @@ public final class MoonDarkConfig {
         XP_WARRIOR_SHARE = b.comment("Доля опыта Монарху за убийство его воином. TODO(balance)")
                 .defineInRange("warriorShare", 0.5, 0.0, 1.0);
         b.pop();
-        b.comment("Шанс взлома: min + (max − min) × (уровень/100)^exponent. Боссы и тег moon_dark:hack_blacklist не взламываются")
+        b.comment("Шанс взлома: min + (max − min) × (уровень/100)^exponent. Тег moon_dark:hack_blacklist не взламывается")
                 .push("hack");
         HACK_CHANCE_MIN = b.defineInRange("chanceMin", 0.002, 0.0, 1.0);
         HACK_CHANCE_MAX = b.defineInRange("chanceMax", 0.97, 0.0, 1.0);
@@ -121,6 +123,11 @@ public final class MoonDarkConfig {
         b.comment("Армия").push("army");
         ARMY_FIELD_LIMIT = b.comment("Сколько коллекционных воинов может быть на поле; 0 — без лимита (геймкарта: «не ограничено»)")
                 .defineInRange("fieldLimit", 0, 0, 10000);
+        b.comment("Боссы (тег c:bosses) — элита коллекции со своим лимитом: base + уровень / perLevels").push("bossCollection");
+        ARMY_BOSS_LIMIT_BASE = b.comment("Слотов боссов на 1 уровне. TODO(balance)").defineInRange("base", 1, 0, 1000);
+        ARMY_BOSS_LIMIT_PER_LEVELS = b.comment("+1 слот каждые N уровней; 0 — не растёт. TODO(balance)")
+                .defineInRange("perLevels", 20, 0, 100);
+        b.pop();
         b.comment("Класс воина «по мобу» (В33): тег moon_dark:shadow_role/<роль> важнее этих правил").push("roles");
         CRAFTSMAN_CHANCE = b.comment("Шанс, что взломанный житель станет ремесленником. TODO(balance)")
                 .defineInRange("craftsmanChance", 0.5, 0.0, 1.0);

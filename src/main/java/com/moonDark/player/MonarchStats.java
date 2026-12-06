@@ -61,6 +61,11 @@ public class MonarchStats {
         return 5 + level / 4;
     }
 
+    /** Лимит боссов в коллекции: свой, растёт медленнее обычного (правки 2, п. 13). */
+    public int getBossLimit() {
+        return MonarchLeveling.bossLimit(level);
+    }
+
     /** Шанс взлома на текущем уровне, 0…1. */
     public double getHackChance() {
         return MonarchLeveling.hackChance(level);

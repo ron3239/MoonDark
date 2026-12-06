@@ -233,7 +233,8 @@ public final class MonarchDefense {
         return pay + Math.max(0, rest);
     }
 
-    private static boolean hasAmulet(Player player) {
+    /** Надет ли амулет (Кандалы смирения) в слот Curios. Работает и на клиенте: Curios синхронизирует слоты. */
+    public static boolean hasAmulet(Player player) {
         return CuriosApi.getCuriosInventory(player)
                 .map(h -> h.isEquipped(Items.SHACKLES_OF_HUMILITY.asItem()))
                 .orElse(false);

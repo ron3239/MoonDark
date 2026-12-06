@@ -53,8 +53,11 @@ public final class MonarchHudOverlay {
         line(g, mc, auraLine, x, y, auraCd > 0 ? 0xFF8C7A99 : 0xFFC9A6FF);
 
         int amuletLevel = cfgAmuletLevel();
+        // Амулет работает, только когда надет в слот Curios: без него HUD не должен писать «готов»
         Component amulet = level < amuletLevel
                 ? Component.translatable("hud.moon_dark.amulet_locked", amuletLevel)
+                : !com.moonDark.player.MonarchDefense.hasAmulet(player)
+                ? Component.translatable("hud.moon_dark.amulet_missing")
                 : ClientHooks.hudAmuletCooldown() > 0
                 ? Component.translatable("hud.moon_dark.amulet_cooldown", (ClientHooks.hudAmuletCooldown() + 19) / 20)
                 : Component.translatable("hud.moon_dark.amulet_ready");

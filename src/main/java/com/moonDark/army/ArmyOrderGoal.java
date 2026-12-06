@@ -15,8 +15,8 @@ import java.util.EnumSet;
  */
 public class ArmyOrderGoal extends Goal {
 
-    /** Ближе этого воин за владельцем не идёт. */
-    private static final double FOLLOW_MIN = 4.0;
+    /** Воин на своём месте в строю ({@link Formation}), если ближе этого. */
+    private static final double SLOT_REACHED = 0.9;
     /** Дальше этого — телепорт к владельцу (как у прирученных волков). */
     private static final double TELEPORT_DISTANCE = 32.0;
     /** В режиме удержания воин бьёт только тех, кто ближе этого к точке. */
@@ -29,13 +29,17 @@ public class ArmyOrderGoal extends Goal {
         this.setFlags(EnumSet.of(Flag.MOVE));
     }
 
+    /**
+     * «Следовать» и «Собраться» держат цель активной всё время, пока нет врага: воин стоит на своём
+     * месте в строю, а не бродит (случайное блуждание иначе подводит его вплотную к игроку).
+     */
     @Override
     public boolean canUse() {
         Player owner = Warriors.ownerPlayer(warrior);
         if (owner == null) return false;
         return switch (Warriors.order(warrior)) {
             case HOLD -> true;
-            case FOLLOW, GATHER -> warrior.getTarget() == null && warrior.distanceToSqr(owner) > FOLLOW_MIN * FOLLOW_MIN;
+            case FOLLOW, GATHER -> warrior.getTarget() == null;
             case ATTACK -> false;
         };
     }
@@ -43,6 +47,18 @@ public class ArmyOrderGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         return canUse();
+    }
+
+    @Override
+    public void stop() {
+        warrior.getNavigation().stop();
+    }
+
+    private double distanceToSlotSqr(Player owner) {
+        net.minecraft.world.phys.Vec3 slot = Formation.slot(warrior, owner, Warriors.order(warrior) == ArmyOrder.GATHER);
+        double dx = warrior.getX() - slot.x;
+        double dz = warrior.getZ() - slot.z;
+        return dx * dx + dz * dz;
     }
 
     @Override
@@ -72,7 +88,22 @@ public class ArmyOrderGoal extends Goal {
             warrior.getNavigation().stop();
             return;
         }
-        double speed = Warriors.order(warrior) == ArmyOrder.GATHER ? 1.6 : 1.2;
-        warrior.getNavigation().moveTo(owner, speed);
+        boolean gather = Warriors.order(warrior) == ArmyOrder.GATHER;
+        if (distanceToSlotSqr(owner) <= SLOT_REACHED * SLOT_REACHED) {
+            warrior.getNavigation().stop(); // на месте: стоит и смотрит по сторонам
+            return;
+        }
+        net.minecraft.world.phys.Vec3 slot = Formation.slot(warrior, owner, gather);
+        double speed = gather ? 1.6 : (distSq > 144 ? 1.4 : 1.15);
+        // Навигация ведёт к центру блока; последние шаги — прямо в точку места, иначе строй «плывёт»
+        if (distanceToSlotSqr(owner) < 2.5 * 2.5) {
+            warrior.getNavigation().stop();
+            warrior.getMoveControl().setWantedPosition(slot.x, warrior.getY(), slot.z, 1.0);
+            return;
+        }
+        // Путь к месту в строю пересчитывается раз в полсекунды: владелец движется, строй вместе с ним
+        if (warrior.tickCount % 10 == 0 || warrior.getNavigation().isDone()) {
+            warrior.getNavigation().moveTo(slot.x, slot.y, slot.z, speed);
+        }
     }
 }

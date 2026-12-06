@@ -25,6 +25,8 @@ public class ShadowRecord {
     /** Тип исходного моба ("minecraft:skeleton") и снимок его облика; null — шаблон MoonDark. */
     @javax.annotation.Nullable
     private String sourceType;
+    /** Босс — занимает слот элиты, а не обычного воина (правки 2, п. 13). */
+    private boolean boss;
     @javax.annotation.Nullable
     private CompoundTag sourceNbt;
 
@@ -70,6 +72,7 @@ public class ShadowRecord {
         this.name = original.getName().getString();
         this.warriorType = determineWarriorType(original);
         this.role = com.moonDark.utils.ShadowRoles.determine(original);
+        this.boss = com.moonDark.player.MonarchLeveling.isBoss(original);
         if (original instanceof net.minecraft.world.entity.Mob mob && !(original instanceof com.moonDark.entity.ShadowEntity)) {
             this.sourceType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(original.getType()).toString();
             this.sourceNbt = com.moonDark.army.ShadowConversion.snapshot(mob);
@@ -122,6 +125,7 @@ public class ShadowRecord {
         if (tag.contains("SourceType")) this.sourceType = tag.getString("SourceType");
         if (tag.contains("SourceNbt")) this.sourceNbt = tag.getCompound("SourceNbt");
         // Старые записи без роли: маг остаётся магом, остальные — мечники
+        this.boss = tag.getBoolean("Boss");
         this.role = tag.contains("ShadowRole") ? com.moonDark.entity.ShadowRole.byId(tag.getString("ShadowRole"))
                 : warriorType == WarriorType.MAGE ? com.moonDark.entity.ShadowRole.MAGE : com.moonDark.entity.ShadowRole.SWORDSMAN;
 
@@ -170,6 +174,7 @@ public class ShadowRecord {
         tag.putString("Name", name);
         tag.putString("warriorType", warriorType.getName());
         tag.putString("ShadowRole", role.id());
+        tag.putBoolean("Boss", boss);
         if (sourceType != null) tag.putString("SourceType", sourceType);
         if (sourceNbt != null) tag.put("SourceNbt", sourceNbt);
 
@@ -332,6 +337,8 @@ public class ShadowRecord {
     public com.moonDark.entity.ShadowRole getRole() { return role; }
     @javax.annotation.Nullable
     public String getSourceType() { return sourceType; }
+
+    public boolean isBoss() { return boss; }
     @javax.annotation.Nullable
     public CompoundTag getSourceNbt() { return sourceNbt; }
 

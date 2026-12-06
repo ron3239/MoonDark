@@ -16,6 +16,7 @@ public class ArmyManager {
     public static ShadowArmy getArmy(Player player) {
         ShadowArmy army = player.getData(ModAttachments.SHADOW_ARMY);
         army.setLevelCollectionLimit(com.moonDark.player.MonarchManager.get(player).getArmyLimit());
+        army.setLevelBossLimit(com.moonDark.player.MonarchManager.get(player).getBossLimit());
         return army;
     }
 
@@ -23,6 +24,7 @@ public class ArmyManager {
         ShadowArmy army = new ShadowArmy();
         army.load(player.getPersistentData().getCompound("ShadowArmy"));
         army.setLevelCollectionLimit(com.moonDark.player.MonarchManager.getClientStats(player).getArmyLimit());
+        army.setLevelBossLimit(com.moonDark.player.MonarchManager.getClientStats(player).getBossLimit());
         return army;
     }
 
