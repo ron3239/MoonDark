@@ -88,6 +88,35 @@ public class MoonDarkGameTests {
         helper.succeed();
     }
 
+    /** Ветви «Охота» и «Легион» (правки 6): места в коллекции, шанс взлома, опыт, бонусы воинов. */
+    @GameTest(template = PLATFORM)
+    public static void huntAndLegionBranchesWork(GameTestHelper helper) {
+        com.moonDark.player.MonarchStats stats = new com.moonDark.player.MonarchStats();
+        stats.setLevel(50);
+        int limit = stats.getArmyLimit();
+        double chance = stats.getHackChance();
+        double health = stats.getHealthBonus();
+        double damage = stats.getDamageBonus();
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.LEGION_SIZE, 2);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.INSTINCT, 4);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.HARVEST, 5);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.SHADOW_FLESH, 10);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.SHADOW_BLADE, 3);
+        helper.assertTrue(stats.getArmyLimit() == limit + 2, "Ширь легиона: +2 места, было " + limit + ", стало " + stats.getArmyLimit());
+        helper.assertTrue(Math.abs(stats.getHackChance() - chance * 1.2) < 1e-9, "Чутьё тени: шанс ×1,2 — " + chance + " → " + stats.getHackChance());
+        helper.assertTrue(Math.abs(stats.getXpMultiplier() - 1.2) < 1e-9, "Жатва: опыт ×1,2 — " + stats.getXpMultiplier());
+        helper.assertTrue(Math.abs(stats.getHealthBonus() - health - 0.30) < 1e-9, "Плоть тени: здоровье воинов +30%");
+        helper.assertTrue(Math.abs(stats.getDamageBonus() - damage - 0.09) < 1e-9, "Клинок тени: урон воинов +9%");
+        stats.setLevel(100);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.INSTINCT, 10);
+        helper.assertTrue(stats.getHackChance() <= 1.0, "Шанс взлома не выше 100%: " + stats.getHackChance());
+        int total = 0;
+        for (com.moonDark.player.tree.PlayerTreeNode node : com.moonDark.player.tree.PlayerTreeNode.values()) total += node.maxRank();
+        helper.assertTrue(total > com.moonDark.player.tree.PlayerTree.totalPoints(100),
+                "Всё дерево на 100 уровне не собрать — нужен выбор: узлов " + total);
+        helper.succeed();
+    }
+
     @GameTest(template = PLATFORM)
     public static void monarchCurveFollowsPlan(GameTestHelper helper) {
         long to10 = com.moonDark.player.MonarchLeveling.totalXpFor(10);

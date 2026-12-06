@@ -149,6 +149,20 @@ public final class PlayerTree {
         if (!player.level().isClientSide && player.tickCount % 20 == 5) apply(player);
     }
 
+    /** «Казнь»: удар игрока по цели, у которой меньше 35% здоровья, сильнее. */
+    @SubscribeEvent
+    public static void onIncoming(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (!(event.getSource().getEntity() instanceof Player player) || player.level().isClientSide) return;
+        if (!PlayerClasses.isMonarch(player)) return;
+        net.minecraft.world.entity.LivingEntity target = event.getEntity();
+        if (target.getHealth() > target.getMaxHealth() * EXECUTE_THRESHOLD) return;
+        double bonus = value(MonarchManager.get(player), PlayerTreeNode.EXECUTION);
+        if (bonus > 0) event.setAmount((float) (event.getAmount() * (1 + bonus)));
+    }
+
+    /** Порог «Казни»: доля здоровья цели. */
+    public static final double EXECUTE_THRESHOLD = 0.35;
+
     /** «Вампиризм»: удар в ближнем бою лечит игрока на долю нанесённого урона. */
     @SubscribeEvent
     public static void onDamage(LivingDamageEvent.Post event) {

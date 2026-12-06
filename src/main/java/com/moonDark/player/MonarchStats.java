@@ -51,17 +51,23 @@ public class MonarchStats {
     //  БОНУСЫ
     // ============================================================
 
+    /** Бонус урона воинов: 2% за уровень (макс +200%) + «Теневой клинок» дерева. */
     public double getDamageBonus() {
-        return level * 0.02;  // 2% за уровень, макс +200%
+        return level * 0.02 + treeValue(com.moonDark.player.tree.PlayerTreeNode.SHADOW_BLADE);
     }
 
+    /** Бонус здоровья воинов: 2% за уровень (макс +200%) + «Теневая плоть» дерева. */
     public double getHealthBonus() {
-        return level * 0.02;  // 2% за уровень, макс +200%
+        return level * 0.02 + treeValue(com.moonDark.player.tree.PlayerTreeNode.SHADOW_FLESH);
     }
 
-    /** Лимит коллекции (вопрос В27): 5 + уровень/4, 30 на 100 уровне. */
+    /** Лимит коллекции (вопрос В27): 5 + уровень/4, 30 на 100 уровне; + «Расширение легиона». */
     public int getArmyLimit() {
-        return 5 + level / 4;
+        return 5 + level / 4 + getTreeRank(com.moonDark.player.tree.PlayerTreeNode.LEGION_SIZE);
+    }
+
+    private double treeValue(com.moonDark.player.tree.PlayerTreeNode node) {
+        return getTreeRank(node) * node.perRank();
     }
 
     /** Лимит боссов в коллекции: свой, растёт медленнее обычного (правки 2, п. 13). */
@@ -71,7 +77,13 @@ public class MonarchStats {
 
     /** Шанс взлома на текущем уровне, 0…1. */
     public double getHackChance() {
-        return MonarchLeveling.hackChance(level);
+        // «Чутьё тени»: шанс уровня × (1 + прибавка), не выше 100%
+        return Math.min(1.0, MonarchLeveling.hackChance(level) * (1 + treeValue(com.moonDark.player.tree.PlayerTreeNode.INSTINCT)));
+    }
+
+    /** Множитель опыта Монарха («Жатва»). */
+    public double getXpMultiplier() {
+        return 1 + treeValue(com.moonDark.player.tree.PlayerTreeNode.HARVEST);
     }
 
     // ============================================================

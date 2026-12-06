@@ -45,6 +45,7 @@ public class MonarchEvents {
     private static void giveMonarchXP(Player player, int xpGain) {
         // Опыт получает только игрок с классом: без класса прокачки нет
         if (!PlayerClasses.hasClass(player) || xpGain <= 0) return;
+        xpGain = (int) Math.round(xpGain * MonarchManager.get(player).getXpMultiplier()); // «Жатва»
         boolean leveledUp = MonarchManager.addXp(player, xpGain);
 
         MonarchStats monarch = MonarchManager.get(player);

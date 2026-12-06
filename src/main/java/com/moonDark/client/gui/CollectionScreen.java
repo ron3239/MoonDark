@@ -261,22 +261,35 @@ public class CollectionScreen extends Screen {
         line(graphics, "§7" + tr("damage") + " §6⚔ " + String.format("%.1f", finalDamage)
                 + (gearDamage > 0 ? " §b(+" + fmtGear(gearDamage) + ")" : ""), y);
         y += line;
-        line(graphics, "§7" + tr("speed") + " §b" + String.format("%.2f", selected.getMovementSpeed())
-                + "  §7" + tr("armor") + " §f" + fmtGear(selected.getArmor() + gearArmor)
+        // Броня и скорость — отдельными строками: вместе с прибавкой снаряжения в ширину панели не влезали
+        line(graphics, "§7" + tr("armor") + " §f" + fmtGear(selected.getArmor() + gearArmor)
                 + (gearArmor > 0 ? " §b(+" + fmtGear(gearArmor) + ")" : ""), y);
+        y += line;
+        line(graphics, "§7" + tr("speed") + " §b" + String.format("%.2f", selected.getMovementSpeed()), y);
         y += line + gap;
 
         // Откуда бонусы
         MonarchStats monarch = MonarchManager.getClientStats(player);
-        line(graphics, "§7" + tr("rank") + " §a+" + pct(selected.getBonusDamage()) + "% ⚔ +" + pct(selected.getBonusHealth()) + "% ❤", y);
+        // Компактно: с деревом «Легион» бонус Монарха доходит до +230% и в прежнем виде не влезал
+        line(graphics, "§7" + tr("rank") + " §a⚔+" + pct(selected.getBonusDamage()) + "% ❤+" + pct(selected.getBonusHealth()) + "%", y);
         y += line;
-        line(graphics, "§7" + tr("monarch") + " §a+" + pct(monarch.getDamageBonus()) + "% ⚔ +" + pct(monarch.getHealthBonus()) + "% ❤", y);
+        if (pct(monarch.getDamageBonus()) == pct(monarch.getHealthBonus())) {
+            line(graphics, "§7" + tr("monarch") + " §a⚔❤+" + pct(monarch.getDamageBonus()) + "%", y);
+        } else {
+            // «Легион» качает урон и здоровье по-разному: строкой на каждое, иначе не влезает
+            line(graphics, "§7" + tr("monarch") + " §a⚔+" + pct(monarch.getDamageBonus()) + "%", y);
+            y += line;
+            line(graphics, "§7" + tr("monarch") + " §a❤+" + pct(monarch.getHealthBonus()) + "%", y);
+        }
         y += line;
         line(graphics, "§8" + tr("base") + " ❤ " + (int) selected.getMaxHealth() + "  ⚔ " + String.format("%.1f", selected.getAttackDamage()), y);
         y += line + gap;
 
         // Статистика и состояние
-        line(graphics, "§7" + tr("kills") + " §f" + selected.getTotalKills() + "  §7" + tr("summons") + " §f" + selected.getSummonCount(), y);
+        // Отдельными строками: по-русски «Убийств … Призывов …» в одну строку не влезали
+        line(graphics, "§7" + tr("kills") + " §f" + selected.getTotalKills(), y);
+        y += line;
+        line(graphics, "§7" + tr("summons") + " §f" + selected.getSummonCount(), y);
         y += line;
         line(graphics, "§7" + tr("damage_dealt") + " §f" + selected.getTotalDamage(), y);
         y += line + gap;

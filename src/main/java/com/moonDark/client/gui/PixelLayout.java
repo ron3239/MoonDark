@@ -49,10 +49,15 @@ public final class PixelLayout {
      * на мониторе 2K при масштабе 2 оно было огромным, при 1 — в самый раз, правки 4).
      */
     public static PixelLayout fit(int width, int height, int marginPx) {
+        return fit(width, height, marginPx, MAX_WIDTH_SHARE);
+    }
+
+    /** То же, но окно может занять долю ширины {@code widthShare} (широкие окна — чтобы текст не мельчал). */
+    public static PixelLayout fit(int width, int height, int marginPx, double widthShare) {
         Window window = Minecraft.getInstance().getWindow();
         int fbW = window.getWidth();
         int fbH = window.getHeight();
-        int byShare = (int) Math.min(fbW * MAX_WIDTH_SHARE / width, fbH * MAX_HEIGHT_SHARE / height);
+        int byShare = (int) Math.min(fbW * widthShare / width, fbH * MAX_HEIGHT_SHARE / height);
         int byScreen = Math.min((fbW - 2 * marginPx) / width, (fbH - 2 * marginPx) / height);
         int px = Math.max(1, Math.min(MAX_PIXEL, Math.min(Math.max(byShare, 2), byScreen)));
         return new PixelLayout(px, window.getGuiScale(), (fbW - width * px) / 2, (fbH - height * px) / 2, width, height);

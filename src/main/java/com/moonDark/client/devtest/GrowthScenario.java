@@ -276,6 +276,29 @@ final class GrowthScenario {
             r.waitTicks(10);
             r.shot("tree_gui" + s);
         }
+        // Русский язык: строки длиннее английских — проверить, что всё влезает
+        r.client("русский язык", mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+            mc.getLanguageManager().setSelected("ru_ru");
+            mc.reloadResourcePacks();
+        });
+        r.waitTicks(80);
+        r.client("коллекция без выбора, ru", mc -> mc.setScreen(new CollectionScreen()));
+        r.waitTicks(10);
+        r.shot("collection_ru_empty");
+        r.client("коллекция, ru", mc -> mc.setScreen(new CollectionScreen(recordId)));
+        r.waitTicks(10);
+        r.shot("collection_ru");
+        r.client("развитие, ru", mc -> mc.setScreen(new PlayerTreeScreen()));
+        r.waitTicks(10);
+        r.shot("tree_ru");
+        r.client("английский язык", mc -> {
+            mc.setScreen(null);
+            mc.getLanguageManager().setSelected("en_us");
+            mc.reloadResourcePacks();
+        });
+        r.waitTicks(80);
         r.client("масштаб авто", mc -> {
             mc.options.guiScale().set(0);
             mc.resizeDisplay();
