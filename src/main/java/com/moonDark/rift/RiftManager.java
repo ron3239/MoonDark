@@ -114,9 +114,9 @@ public final class RiftManager extends SavedData {
             instance.participants.add(player.getUUID());
             double angle = Math.PI * 2 * i / party.size();
             double r = party.size() > 1 ? 1.5 : 0;
-            // Лицом к комнатам (на юг), трещина выхода за спиной
+            // Лицом к проходу вглубь, трещина выхода за спиной
             player.teleportTo(rift, start.getX() + 0.5 + Math.cos(angle) * r, start.getY(), start.getZ() + 0.5 + Math.sin(angle) * r,
-                    0, 0);
+                    instance.startYaw, 0);
             player.sendSystemMessage(Component.translatable("message.moon_dark.rift.entered",
                     Component.translatable("rift.moon_dark.theme." + instance.theme.id()),
                     Component.translatable("rift.moon_dark.stage." + instance.stage.id()), instance.depth));

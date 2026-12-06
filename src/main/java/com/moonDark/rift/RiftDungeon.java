@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
@@ -114,29 +115,56 @@ public final class RiftDungeon {
 
     // ===== Раскладка =====
 
-    /** Комната: {@code center} — центр на уровне ног (пол ниже на 1). */
-    public record Room(int index, BlockPos center, int half, int height, boolean boss) {
-        /** Внутренность без стен: здесь участник «вошёл в комнату». */
-        public AABB inside() {
-            return new AABB(center.getX() - half + 1, center.getY(), center.getZ() - half + 1,
-                    center.getX() + half, center.getY() + height, center.getZ() + half);
-        }
-    }
-
     public static int roomCount(int depth) {
         return MoonDarkConfig.RIFT_ROOMS_BASE.get() + depth;
     }
 
-    /** Комнаты экземпляра по порядку; последняя — зал босса. */
-    public static List<Room> layout(RiftInstance instance) {
-        List<Room> list = new ArrayList<>();
-        int z = instance.start.getZ() + RiftManager.PLATFORM_RADIUS + 1; // начало первого коридора
+    /** Помещения экземпляра по порядку постройки (сохраняются вместе с ним). */
+    public static List<RiftRoom> layout(RiftInstance instance) {
+        return instance.layout;
+    }
+
+    /** Боевые комнаты (с мобами), без зала босса. */
+    public static List<RiftRoom> combatRooms(RiftInstance instance) {
+        List<RiftRoom> out = new ArrayList<>();
+        for (RiftRoom room : instance.layout) if (room.kind == RiftRoom.Kind.COMBAT || room.kind == RiftRoom.Kind.VAULT) out.add(room);
+        return out;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    public static RiftRoom bossRoom(RiftInstance instance) {
+        for (RiftRoom room : instance.layout) if (room.boss()) return room;
+        return null;
+    }
+
+    /**
+     * Линейная раскладка (темы без комнат-шаблонов и запасной вариант): площадка, коридор,
+     * комната, …, зал босса — по прямой на юг.
+     */
+    static List<RiftRoom> linearLayout(RiftInstance instance) {
+        List<RiftRoom> list = new ArrayList<>();
+        BlockPos c = instance.start;
+        int r = RiftManager.PLATFORM_RADIUS;
+        RiftRoom start = new RiftRoom(0, RiftRoom.Kind.START, new BoundingBox(c.getX() - r, c.getY() - 1, c.getZ() - r,
+                c.getX() + r, c.getY() + 1, c.getZ() + r));
+        start.exitSpot = c.offset(0, 0, -r + 1);
+        list.add(start);
+        int z = c.getZ() + r + 1;
         for (int i = 0; i <= instance.rooms; i++) {
             boolean boss = i == instance.rooms;
-            int half = boss ? BOSS_HALF : ROOM_HALF;
+            int half = boss ? BOSS_HALF : ROOM_HALF, height = boss ? BOSS_HEIGHT : ROOM_HEIGHT;
             int center = z + CORRIDOR + half;
-            list.add(new Room(i, new BlockPos(instance.start.getX(), instance.start.getY(), center), half,
-                    boss ? BOSS_HEIGHT : ROOM_HEIGHT, boss));
+            list.add(new RiftRoom(list.size(), RiftRoom.Kind.PASSAGE, new BoundingBox(c.getX() - 2, c.getY() - 1, z,
+                    c.getX() + 2, c.getY() + 4, z + CORRIDOR - 1)));
+            RiftRoom room = new RiftRoom(list.size(), boss ? RiftRoom.Kind.BOSS : RiftRoom.Kind.COMBAT,
+                    new BoundingBox(c.getX() - half, c.getY() - 1, center - half, c.getX() + half, c.getY() + height, center + half));
+            if (boss) {
+                room.bossSpot = new BlockPos(c.getX(), c.getY(), center + 3);
+                room.exitSpot = new BlockPos(c.getX(), c.getY(), center + half - 4);
+            } else {
+                room.gates.add(new RiftRoom.Gate(new BlockPos(c.getX(), c.getY(), center + half), Direction.SOUTH));
+            }
+            list.add(room);
             z = center + half + 1;
         }
         return list;
@@ -144,19 +172,56 @@ public final class RiftDungeon {
 
     // ===== Постройка и очистка =====
 
-    /** Площадка начала, коридоры, комнаты, зал босса; ворота комнат закрыты. */
+    /** Подземелье: Jigsaw-сборка из комнат темы, если они есть, иначе линейная раскладка; выходы комнат закрыты. */
     static void build(ServerLevel level, RiftInstance instance) {
-        instance.rooms = roomCount(instance.depth);
-        clear(level, instance);
+        int target = roomCount(instance.depth);
+        instance.layout.clear();
         Palette p = palette(instance.theme);
-        platform(level, instance, p);
-        int z = instance.start.getZ() + RiftManager.PLATFORM_RADIUS + 1;
-        for (Room room : layout(instance)) {
-            corridor(level, room.center().getX(), room.center().getY(), z, z + CORRIDOR - 1, p);
-            room(level, room, p);
-            if (!room.boss()) gate(level, room, p, true);
-            z = room.center().getZ() + room.half() + 1;
+        RiftJigsaw.Result result = RiftJigsaw.supports(level, instance.theme) ? RiftJigsaw.build(level, instance, instance.start, target) : null;
+        if (result != null) {
+            instance.layout.addAll(result.rooms());
+            instance.startYaw = result.startYaw();
+            instance.rooms = result.combat();
+        } else {
+            instance.rooms = target;
+            instance.layout.addAll(linearLayout(instance));
+            clear(level, instance);
+            platform(level, instance, p);
+            int z = instance.start.getZ() + RiftManager.PLATFORM_RADIUS + 1;
+            for (RiftRoom room : instance.layout) {
+                if (!room.kind.fights()) continue;
+                int half = (room.box.maxX() - room.box.minX()) / 2;
+                corridor(level, room.center().getX(), instance.start.getY(), z, z + CORRIDOR - 1, p);
+                room(level, room.center().atY(instance.start.getY()), half, room.box.maxY() - instance.start.getY(), room.boss(), p);
+                z = room.center().getZ() + half + 1;
+            }
+            instance.startYaw = 0;
         }
+        for (RiftRoom room : instance.layout) {
+            if (room.kind.fights() && !room.boss()) gates(level, room, p, true);
+            if (room.kind == RiftRoom.Kind.START && room.exitSpot != null) {
+                RiftEntity exit = RiftEntity.exit(level, instance);
+                exit.moveTo(room.exitSpot.getX() + 0.5, room.exitSpot.getY(), room.exitSpot.getZ() + 0.5, instance.startYaw, 0);
+                level.addFreshEntity(exit);
+            }
+        }
+    }
+
+    /** Для сценария проверок: собрать подземелье темы в точке, без участников; вернуть помещения. */
+    public static List<RiftRoom> debugBuild(ServerLevel level, RiftTheme theme, int depth, BlockPos start, int id) {
+        RiftInstance instance = new RiftInstance(id, 0, theme, RiftStage.values()[0], depth, 1, level.dimension(),
+                net.minecraft.world.phys.Vec3.ZERO, UUID.randomUUID(), start);
+        build(level, instance);
+        return instance.layout;
+    }
+
+    /** Для сценария проверок: убрать собранное {@link #debugBuild}. */
+    public static void debugClear(ServerLevel level, List<RiftRoom> rooms, BlockPos start) {
+        RiftInstance instance = new RiftInstance(-1, 0, RiftTheme.CASTELLAN, RiftStage.values()[0], 1, 1, level.dimension(),
+                net.minecraft.world.phys.Vec3.ZERO, UUID.randomUUID(), start);
+        instance.layout.addAll(rooms);
+        clear(level, instance);
+        for (Entity e : level.getEntitiesOfClass(RiftEntity.class, new AABB(start).inflate(200))) e.discard();
     }
 
     private static void platform(ServerLevel level, RiftInstance instance, Palette p) {
@@ -171,9 +236,6 @@ public final class RiftDungeon {
         for (int[] corner : new int[][]{{-r, -r}, {r, -r}, {-r, r}, {r, r}}) {
             set(level, c.offset(corner[0], 0, corner[1]), Blocks.SOUL_LANTERN.defaultBlockState());
         }
-        RiftEntity exit = RiftEntity.exit(level, instance);
-        exit.moveTo(c.getX() + 0.5, c.getY(), c.getZ() - r + 1.5, 0, 0);
-        level.addFreshEntity(exit);
     }
 
     private static void corridor(ServerLevel level, int x, int y, int z0, int z1, Palette p) {
@@ -187,9 +249,7 @@ public final class RiftDungeon {
         }
     }
 
-    private static void room(ServerLevel level, Room room, Palette p) {
-        BlockPos c = room.center();
-        int h = room.half(), height = room.height();
+    private static void room(ServerLevel level, BlockPos c, int h, int height, boolean boss, Palette p) {
         for (int dx = -h; dx <= h; dx++) {
             for (int dz = -h; dz <= h; dz++) {
                 boolean wall = Math.abs(dx) == h || Math.abs(dz) == h;
@@ -211,7 +271,7 @@ public final class RiftDungeon {
             }
         }
         // Колонны внутри: укрытие от стрел
-        int col = room.boss() ? 6 : 3;
+        int col = boss ? 6 : 3;
         for (int[] at : new int[][]{{-col, -col}, {col, -col}, {-col, col}, {col, col}}) {
             for (int dy = 0; dy < height; dy++) set(level, c.offset(at[0], dy, at[1]), p.pillar());
         }
@@ -219,34 +279,29 @@ public final class RiftDungeon {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = 0; dy <= 2; dy++) {
                 set(level, c.offset(dx, dy, -h), Blocks.AIR.defaultBlockState());
-                if (!room.boss()) set(level, c.offset(dx, dy, h), Blocks.AIR.defaultBlockState());
+                if (!boss) set(level, c.offset(dx, dy, h), Blocks.AIR.defaultBlockState());
             }
         }
     }
 
-    /** Ворота выхода комнаты: закрыть (решётка) или открыть (воздух). */
-    static void gate(ServerLevel level, Room room, Palette p, boolean closed) {
-        BlockPos c = room.center();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = 0; dy <= 2; dy++) {
-                level.setBlock(c.offset(dx, dy, room.half()), closed ? p.gate() : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-            }
+    /** Выходы комнаты вглубь: закрыть (решётка) или открыть (воздух). */
+    static void gates(ServerLevel level, RiftRoom room, Palette p, boolean closed) {
+        for (RiftRoom.Gate gate : room.gates) {
+            for (BlockPos pos : gate.opening()) level.setBlock(pos, closed ? p.gate() : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
     }
 
     /** Убрать всё построенное (и содержимое сундуков — чтобы не высыпалось на пол). */
     static void clear(ServerLevel level, RiftInstance instance) {
-        BlockPos c = instance.start;
-        List<Room> rooms = layout(instance);
-        Room last = rooms.get(rooms.size() - 1);
-        int r = Math.max(BOSS_HALF, RiftManager.PLATFORM_RADIUS) + 2;
-        int maxZ = last.center().getZ() + last.half() + 2;
-        for (BlockPos pos : BlockPos.betweenClosed(c.getX() - r, c.getY() - 2, c.getZ() - RiftManager.PLATFORM_RADIUS - 2,
-                c.getX() + r, c.getY() + BOSS_HEIGHT + 2, maxZ)) {
-            if (level.getBlockState(pos).isAir()) continue;
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof Container container) container.clearContent();
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        List<RiftRoom> rooms = instance.layout.isEmpty() ? linearLayout(instance) : instance.layout;
+        for (RiftRoom room : rooms) {
+            BoundingBox b = room.box;
+            for (BlockPos pos : BlockPos.betweenClosed(b.minX() - 1, b.minY() - 1, b.minZ() - 1, b.maxX() + 1, b.maxY() + 1, b.maxZ() + 1)) {
+                if (level.getBlockState(pos).isAir()) continue;
+                BlockEntity be = level.getBlockEntity(pos);
+                if (be instanceof Container container) container.clearContent();
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
         }
     }
 
@@ -258,34 +313,39 @@ public final class RiftDungeon {
 
     static void tick(MinecraftServer server, ServerLevel level, RiftManager manager, RiftInstance instance, long now) {
         if (instance.rooms <= 0) return; // разлом, начатый до появления комнат
-        List<Room> rooms = layout(instance);
-        // Текущая комната: все её мобы мертвы — ворота открываются; в зале босса — смерть босса
-        if (instance.activated >= 0 && instance.activated == instance.cleared && !instance.bossDefeated) {
-            Room room = rooms.get(instance.activated);
-            instance.roomMobs.removeIf(uuid -> {
-                Entity e = level.getEntity(uuid);
-                return e == null || !e.isAlive() || Warriors.owner(e) != null;
-            });
-            if (room.boss()) {
-                Entity boss = instance.boss == null ? null : level.getEntity(instance.boss);
-                if (boss == null || !boss.isAlive() || Warriors.owner(boss) != null) defeatBoss(server, level, manager, instance, room, now);
-            } else if (instance.roomMobs.isEmpty()) {
-                instance.cleared++;
-                gate(level, room, palette(instance.theme), false);
-                level.playSound(null, room.center().offset(0, 1, room.half()), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0F, 0.6F);
-                tell(server, instance, Component.translatable("message.moon_dark.rift.room_cleared"));
-            }
-            manager.setDirty();
-        }
-        // Следующая комната: участник вошёл — появляются мобы
-        if (instance.activated < instance.cleared && instance.cleared <= instance.rooms) {
-            Room next = rooms.get(instance.cleared);
-            for (UUID uuid : instance.participants) {
-                ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-                if (player != null && player.level() == level && player.isAlive() && next.inside().contains(player.position())) {
-                    activate(server, level, instance, next);
-                    manager.setDirty();
-                    break;
+        if (instance.layout.isEmpty()) migrate(instance);
+        Palette p = palette(instance.theme);
+        for (RiftRoom room : instance.layout) {
+            if (!room.kind.fights()) continue;
+            if (room.state == RiftRoom.ACTIVE) {
+                room.mobs.removeIf(uuid -> {
+                    Entity e = level.getEntity(uuid);
+                    return e == null || !e.isAlive() || Warriors.owner(e) != null;
+                });
+                if (room.boss()) {
+                    Entity boss = instance.boss == null ? null : level.getEntity(instance.boss);
+                    if (!instance.bossDefeated && (boss == null || !boss.isAlive() || Warriors.owner(boss) != null)) {
+                        defeatBoss(server, level, manager, instance, room, now);
+                    }
+                } else if (room.mobs.isEmpty()) {
+                    room.state = RiftRoom.CLEARED;
+                    instance.cleared++;
+                    gates(level, room, p, false);
+                    if (room.kind == RiftRoom.Kind.VAULT && level.getDifficulty() != Difficulty.PEACEFUL) vaultChests(level, instance, room);
+                    BlockPos at = room.gates.isEmpty() ? room.center() : room.gates.get(0).base();
+                    level.playSound(null, at, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0F, 0.6F);
+                    tell(server, instance, Component.translatable("message.moon_dark.rift.room_cleared"));
+                }
+                manager.setDirty();
+            } else if (room.state == RiftRoom.IDLE && !instance.bossDefeated) {
+                // Участник вошёл — появляются мобы, выходы закрыты
+                for (UUID uuid : instance.participants) {
+                    ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+                    if (player != null && player.level() == level && player.isAlive() && room.inside().contains(player.position())) {
+                        activate(server, level, instance, room);
+                        manager.setDirty();
+                        break;
+                    }
                 }
             }
         }
@@ -304,6 +364,22 @@ public final class RiftDungeon {
         }
     }
 
+    /** Разлом из сохранения до правок 7: восстановить линейную раскладку и ход по номерам комнат. */
+    private static void migrate(RiftInstance instance) {
+        instance.layout.addAll(linearLayout(instance));
+        int n = 0;
+        for (RiftRoom room : instance.layout) {
+            if (!room.kind.fights()) continue;
+            if (n < instance.cleared) room.state = RiftRoom.CLEARED;
+            else if (n == instance.activated) {
+                room.state = RiftRoom.ACTIVE;
+                room.mobs.addAll(instance.roomMobs);
+            }
+            n++;
+        }
+        instance.roomMobs.clear();
+    }
+
     /** Множитель здоровья мобов: стадия и игроки группы на старте (один раз). */
     public static double healthMultiplier(RiftInstance instance, boolean boss) {
         double mult = 1 + MoonDarkConfig.RIFT_HEALTH_PER_STAGE.get() * instance.stage.ordinal()
@@ -315,37 +391,57 @@ public final class RiftDungeon {
         return 1 + MoonDarkConfig.RIFT_DAMAGE_PER_STAGE.get() * instance.stage.ordinal();
     }
 
-    static void activate(MinecraftServer server, ServerLevel level, RiftInstance instance, Room room) {
+    static void activate(MinecraftServer server, ServerLevel level, RiftInstance instance, RiftRoom room) {
         instance.activated = room.index();
-        instance.roomMobs.clear();
+        room.state = RiftRoom.ACTIVE;
+        room.mobs.clear();
         RandomSource random = level.random;
         int players = Math.max(1, instance.startPlayers);
+        List<EntityType<? extends Mob>> types = mobs(instance.theme);
+        // Точки появления из шаблона, вперемешку; не хватает — по кругу
+        List<BlockPos> spots = new ArrayList<>(room.spawns);
+        java.util.Collections.shuffle(spots, new java.util.Random(random.nextLong()));
         if (room.boss()) {
-            Mob boss = spawn(level, instance, boss(instance.theme), room.center().offset(0, 0, 3), true);
+            BlockPos at = room.bossSpot != null ? room.bossSpot : room.center().offset(0, 0, 3);
+            Mob boss = spawn(level, instance, boss(instance.theme), at, true);
             if (boss != null) {
                 instance.boss = boss.getUUID();
+                room.mobs.add(boss.getUUID());
                 boss.setCustomName(Component.translatable("rift.moon_dark.boss", boss.getType().getDescription()));
             }
             int minions = 1 + players;
-            List<EntityType<? extends Mob>> types = mobs(instance.theme);
-            for (int i = 0; i < minions; i++) spawnInRoom(level, instance, room, types.get(random.nextInt(types.size())), random);
+            for (int i = 0; i < minions; i++) spawnInRoom(level, instance, room, spots, i, types.get(random.nextInt(types.size())), random);
             tell(server, instance, Component.translatable("message.moon_dark.rift.boss_room"));
         } else {
             int count = MoonDarkConfig.RIFT_MOBS_PER_ROOM.get() + instance.depth / 2 + 2 * (players - 1);
-            List<EntityType<? extends Mob>> types = mobs(instance.theme);
-            for (int i = 0; i < count; i++) spawnInRoom(level, instance, room, types.get(random.nextInt(types.size())), random);
-            tell(server, instance, Component.translatable("message.moon_dark.rift.room", room.index() + 1, instance.rooms));
+            // Большой зал — на пару мобов больше
+            if (room.spawns.size() >= 10) count += 2;
+            for (int i = 0; i < count; i++) spawnInRoom(level, instance, room, spots, i, types.get(random.nextInt(types.size())), random);
+            tell(server, instance, Component.translatable("message.moon_dark.rift.room", instance.cleared + 1, instance.rooms));
         }
         if (level.getDifficulty() == Difficulty.PEACEFUL) tell(server, instance, Component.translatable("message.moon_dark.rift.peaceful"));
     }
 
-    private static void spawnInRoom(ServerLevel level, RiftInstance instance, Room room, EntityType<? extends Mob> type, RandomSource random) {
-        int h = room.half();
+    private static void spawnInRoom(ServerLevel level, RiftInstance instance, RiftRoom room, List<BlockPos> spots, int n,
+                                    EntityType<? extends Mob> type, RandomSource random) {
+        if (!spots.isEmpty()) {
+            BlockPos at = spots.get(n % spots.size());
+            // Повтор точки — со сдвигом на клетку, чтобы не стоять друг в друге
+            if (n >= spots.size()) at = at.offset(random.nextInt(3) - 1, 0, random.nextInt(3) - 1);
+            if (!level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) at = spots.get(n % spots.size());
+            Mob mob = spawn(level, instance, type, at, false);
+            if (mob != null) room.mobs.add(mob.getUUID());
+            return;
+        }
+        BoundingBox b = room.box;
+        int y = room.center().getY();
         for (int attempt = 0; attempt < 10; attempt++) {
-            // Дальние две трети комнаты: не прямо у входа
-            BlockPos pos = room.center().offset(random.nextInt(2 * h - 3) - h + 2, 0, random.nextInt(h + 1) - h / 3);
+            // Дальние две трети комнаты: не прямо у входа (линейная раскладка — вход с севера)
+            int w = b.maxX() - b.minX() - 3, d = (b.maxZ() - b.minZ()) * 2 / 3 - 2;
+            BlockPos pos = new BlockPos(b.minX() + 2 + random.nextInt(Math.max(1, w)), y, b.maxZ() - 2 - random.nextInt(Math.max(1, d)));
             if (level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()) {
-                spawn(level, instance, type, pos, false);
+                Mob mob = spawn(level, instance, type, pos, false);
+                if (mob != null) room.mobs.add(mob.getUUID());
                 return;
             }
         }
@@ -371,14 +467,14 @@ public final class RiftDungeon {
         mob.getPersistentData().putInt(TAG_RIFT, instance.id);
         mob.getPersistentData().putDouble(TAG_DAMAGE, damageMultiplier(instance));
         if (!level.addFreshEntity(mob)) return null;
-        instance.roomMobs.add(mob.getUUID());
         return mob;
     }
 
     // ===== Победа =====
 
-    private static void defeatBoss(MinecraftServer server, ServerLevel level, RiftManager manager, RiftInstance instance, Room room, long now) {
+    private static void defeatBoss(MinecraftServer server, ServerLevel level, RiftManager manager, RiftInstance instance, RiftRoom room, long now) {
         instance.bossDefeated = true;
+        room.state = RiftRoom.CLEARED;
         instance.cleared = instance.rooms + 1;
         instance.closeAt = now + MoonDarkConfig.RIFT_CLOSE_AFTER_BOSS_TICKS.get();
         ServerBossEvent bar = BOSS_BARS.remove(instance.id);
@@ -387,8 +483,9 @@ public final class RiftDungeon {
         tell(server, instance, Component.translatable("message.moon_dark.rift.boss_defeated", seconds));
         level.playSound(null, room.center(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
         // Трещина выхода в зале: забрать воина и лут и уйти, не дожидаясь таймера
+        BlockPos at = room.exitSpot != null ? room.exitSpot : room.center();
         RiftEntity exit = RiftEntity.exit(level, instance);
-        exit.moveTo(room.center().getX() + 0.5, room.center().getY(), room.center().getZ() + room.half() - 3.5, 0, 0);
+        exit.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         level.addFreshEntity(exit);
         // В мирном режиме мобов нет — и награды нет
         if (level.getDifficulty() == Difficulty.PEACEFUL) return;
@@ -404,16 +501,30 @@ public final class RiftDungeon {
         }
     }
 
+    private static ResourceKey<net.minecraft.world.level.storage.loot.LootTable> lootTable(RiftInstance instance) {
+        return ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "chests/rift/" + instance.stage.id()));
+    }
+
+    private static void chest(ServerLevel level, RiftInstance instance, BlockPos pos, Direction facing) {
+        level.setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing), Block.UPDATE_ALL);
+        if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) chest.setLootTable(lootTable(instance), level.random.nextLong());
+    }
+
     /** Общий лут: сундуков 1 + (глубина − 1) / 2, содержимое — лут-таблица стадии из датапака. */
-    private static void placeChests(ServerLevel level, RiftInstance instance, Room room) {
+    private static void placeChests(ServerLevel level, RiftInstance instance, RiftRoom room) {
         int chests = 1 + (instance.depth - 1) / 2;
-        ResourceKey<net.minecraft.world.level.storage.loot.LootTable> table = ResourceKey.create(Registries.LOOT_TABLE,
-                ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "chests/rift/" + instance.stage.id()));
-        for (int i = 0; i < chests; i++) {
-            BlockPos pos = room.center().offset((i - (chests - 1) / 2) * 2 - ((chests - 1) % 2), 0, -1);
-            level.setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH), Block.UPDATE_ALL);
-            if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) chest.setLootTable(table, level.random.nextLong());
+        if (!room.chests.isEmpty()) {
+            for (int i = 0; i < Math.min(chests, room.chests.size()); i++) chest(level, instance, room.chests.get(i), Direction.SOUTH);
+            return;
         }
+        for (int i = 0; i < chests; i++) {
+            chest(level, instance, room.center().offset((i - (chests - 1) / 2) * 2 - ((chests - 1) % 2), 0, -1), Direction.NORTH);
+        }
+    }
+
+    /** Сокровищница-ответвление: после зачистки — по сундуку на каждую метку. */
+    private static void vaultChests(ServerLevel level, RiftInstance instance, RiftRoom room) {
+        for (BlockPos pos : room.chests) chest(level, instance, pos, Direction.SOUTH);
     }
 
     /** Бросков — глубина, шанс растёт со стадией; минимум одна. */

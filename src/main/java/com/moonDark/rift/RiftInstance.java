@@ -44,8 +44,12 @@ public final class RiftInstance {
     int activated = -1;
     /** Сколько комнат зачищено: ворота их выхода открыты. */
     int cleared;
-    /** Живые мобы текущей комнаты (вместе с боссом). */
+    /** Живые мобы старых сохранений (до раскладки по помещениям); теперь мобы хранятся в помещениях. */
     final Set<UUID> roomMobs = new LinkedHashSet<>();
+    /** Помещения подземелья по порядку постройки (правки 7: Jigsaw-сборка или линейная раскладка). */
+    final java.util.List<RiftRoom> layout = new java.util.ArrayList<>();
+    /** Куда смотрят вошедшие: на проход из начала. */
+    float startYaw;
     @org.jetbrains.annotations.Nullable
     UUID boss;
     boolean bossDefeated;
@@ -111,8 +115,19 @@ public final class RiftInstance {
         return closeAt;
     }
 
+    /** Живые мобы всех комнат, где сейчас бой. */
     public Set<UUID> roomMobs() {
-        return roomMobs;
+        Set<UUID> out = new LinkedHashSet<>(roomMobs);
+        for (RiftRoom room : layout) if (room.state == RiftRoom.ACTIVE) out.addAll(room.mobs);
+        return out;
+    }
+
+    public java.util.List<RiftRoom> layout() {
+        return layout;
+    }
+
+    public float startYaw() {
+        return startYaw;
     }
 
     public int startPlayers() {
@@ -164,6 +179,10 @@ public final class RiftInstance {
         if (boss != null) tag.putUUID("Boss", boss);
         tag.putBoolean("BossDefeated", bossDefeated);
         tag.putLong("CloseAt", closeAt);
+        ListTag rooms = new ListTag();
+        for (RiftRoom room : layout) rooms.add(room.save());
+        tag.put("Layout", rooms);
+        tag.putFloat("StartYaw", startYaw);
         return tag;
     }
 
@@ -184,6 +203,8 @@ public final class RiftInstance {
         if (tag.hasUUID("Boss")) instance.boss = tag.getUUID("Boss");
         instance.bossDefeated = tag.getBoolean("BossDefeated");
         instance.closeAt = tag.getLong("CloseAt");
+        for (Tag t : tag.getList("Layout", Tag.TAG_COMPOUND)) instance.layout.add(RiftRoom.load((CompoundTag) t));
+        instance.startYaw = tag.getFloat("StartYaw");
         return instance;
     }
 }

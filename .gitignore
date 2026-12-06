@@ -42,3 +42,5 @@ repo/
 !**/src/**/repo/
 run-visualtest/
 run-scenario/
+
+__pycache__/
