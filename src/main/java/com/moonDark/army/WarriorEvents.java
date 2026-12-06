@@ -46,6 +46,20 @@ public final class WarriorEvents {
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide && event.getEntity() instanceof Mob mob && isBonded(mob)) {
+            // Воин коллекции из сохранённого чанка, когда эта запись уже призвана в другом месте, — лишняя копия
+            String recordId = Warriors.recordId(mob);
+            java.util.UUID ownerId = Warriors.owner(mob);
+            net.minecraft.server.level.ServerPlayer owner = ownerId == null || mob.getServer() == null ? null
+                    : mob.getServer().getPlayerList().getPlayer(ownerId);
+            if (recordId != null && owner != null) {
+                var army = ArmyManager.getArmy(owner);
+                if (army.hasOtherOnField(mob, recordId)) {
+                    event.setCanceled(true);
+                    return;
+                }
+                // Загрузился там же, где владелец, а в списке поля его нет (дальше 100 блоков при входе) — вернуть в список
+                if (owner.level() == mob.level() && !army.getEliteWarriors().contains(mob)) army.addEliteWarrior(mob);
+            }
             ShadowConversion.bindAi(mob);
             WarriorBossBars.hide(mob); // тень-босс — союзник: без полосы здоровья вверху экрана
         }

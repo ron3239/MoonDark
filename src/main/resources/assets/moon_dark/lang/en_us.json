@@ -256,5 +256,6 @@
   "message.moon_dark.summon.cooldown": "Warriors are recovering, next in %s s",
   "message.moon_dark.summon.none": "Nobody to summon",
   "message.moon_dark.summon.empty": "Your collection is empty",
-  "gui.moon_dark.tree.spent_line": "Invested: %s of %s"
+  "gui.moon_dark.tree.spent_line": "Invested: %s of %s",
+  "message.moon_dark.rift.void_return": "The void threw you back to the rift's start"
 }

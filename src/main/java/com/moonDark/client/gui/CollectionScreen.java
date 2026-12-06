@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
@@ -213,7 +214,7 @@ public class CollectionScreen extends Screen {
             float maxW = RIGHT_X + RIGHT_W - ROW_TEXT_X - 1;
             layout.text(graphics, font, status + displayName(record), ROW_TEXT_X, textTop, LIST_TEXT, maxW, 0xFFFFFFFF);
             String stats = "§c❤" + (int) StatsCalculator.calculateHealthForRecord(record, player)
-                    + " §6⚔" + (int) StatsCalculator.calculateDamageForRecord(record, player)
+                    + " §6⚔" + (int) (StatsCalculator.calculateDamageForRecord(record, player) + gear(record, Attributes.ATTACK_DAMAGE))
                     + (record.isReady() ? "" : " §7⏱" + tr("seconds", record.getCooldownSeconds()));
             layout.text(graphics, font, stats, ROW_TEXT_X, textTop + lineGap, LIST_TEXT, maxW, 0xFFFFFFFF);
         }
@@ -251,13 +252,18 @@ public class CollectionScreen extends Screen {
 
         // Итоговые характеристики (та же формула, что у призванного воина)
         double finalHealth = StatsCalculator.calculateHealthForRecord(selected, player);
-        double finalDamage = StatsCalculator.calculateDamageForRecord(selected, player);
+        // Снаряжение (меч, броня) добавляется поверх: у призванного воина его дают надетые вещи
+        double gearDamage = gear(selected, Attributes.ATTACK_DAMAGE);
+        double gearArmor = gear(selected, Attributes.ARMOR);
+        double finalDamage = StatsCalculator.calculateDamageForRecord(selected, player) + gearDamage;
         line(graphics, "§7" + tr("health") + " §c❤ " + String.format("%.1f", finalHealth), y);
         y += line;
-        line(graphics, "§7" + tr("damage") + " §6⚔ " + String.format("%.1f", finalDamage), y);
+        line(graphics, "§7" + tr("damage") + " §6⚔ " + String.format("%.1f", finalDamage)
+                + (gearDamage > 0 ? " §b(+" + fmtGear(gearDamage) + ")" : ""), y);
         y += line;
         line(graphics, "§7" + tr("speed") + " §b" + String.format("%.2f", selected.getMovementSpeed())
-                + "  §7" + tr("armor") + " §f" + (int) selected.getArmor(), y);
+                + "  §7" + tr("armor") + " §f" + fmtGear(selected.getArmor() + gearArmor)
+                + (gearArmor > 0 ? " §b(+" + fmtGear(gearArmor) + ")" : ""), y);
         y += line + gap;
 
         // Откуда бонусы
@@ -280,6 +286,16 @@ public class CollectionScreen extends Screen {
 
     private void line(GuiGraphics graphics, String text, float y) {
         layout.text(graphics, font, text, LEFT_X, y, BODY_TEXT, LEFT_W, 0xFFFFFFFF);
+    }
+
+    /** Прибавка надетых вещей воина к атрибуту. */
+    private static double gear(ShadowRecord record, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+        var level = Minecraft.getInstance().level;
+        return level == null ? 0 : com.moonDark.army.WarriorEquipment.bonus(record, attribute, level.registryAccess());
+    }
+
+    private static String fmtGear(double value) {
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.format("%.1f", value);
     }
 
     private static int pct(double value) {

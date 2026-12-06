@@ -7,7 +7,6 @@ import com.moonDark.entity.figure.ArenaQueenEntity;
 import com.moonDark.entity.figure.ArenaRookEntity;
 import com.moonDark.entity.phantom.TrialPhantomEntity;
 import com.moonDark.entity.projectile.EnergySphereProjectile;
-import com.moonDark.entity.null_shadowRift.ShadowRiftEntity;
 import com.moonDark.entity.projectile.ShadowSkullProjectile;
 import com.moonDark.entity.reaperKnight.ReaperKnightEntity;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
@@ -41,17 +40,6 @@ public class ModEntities {
                     () -> EntityType.Builder.of(ReaperKnightEntity::new, MobCategory.MONSTER)
                             .sized(1.2f, 4.2f)
                             .build("reaper_knight"));
-
-    public static final Supplier<EntityType<ShadowRiftEntity>> SHADOW_RIFT =
-            ENTITIES.register("shadow_rift",
-                    () -> EntityType.Builder.<ShadowRiftEntity>of(ShadowRiftEntity::new, MobCategory.MISC)
-                            .sized(1.5f, 2.0f)
-                            .setTrackingRange(64)
-                            .setUpdateInterval(20)
-                            .setShouldReceiveVelocityUpdates(false)
-                            .fireImmune()
-                            .build("shadow_rift")
-            );
 
     /** Разлом — трещина в реальности (этап 4). */
     public static final Supplier<EntityType<com.moonDark.rift.RiftEntity>> RIFT =

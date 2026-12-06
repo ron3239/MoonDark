@@ -57,6 +57,26 @@ public final class WarriorEquipment {
         }
     }
 
+    /**
+     * Прибавка снаряжения к атрибуту (сумма модификаторов «+N» предметов в своих слотах):
+     * меч добавляет урон, броня — броню. Нужна окну коллекции: призванный воин получает её
+     * от надетых вещей сам, а запись хранит только исходные числа моба.
+     */
+    public static double bonus(ShadowRecord record, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
+                               HolderLookup.Provider registries) {
+        double[] sum = {0};
+        for (EquipmentSlot slot : SLOTS) {
+            ItemStack stack = get(record, slot, registries);
+            if (stack.isEmpty()) continue;
+            stack.forEachModifier(slot, (attr, modifier) -> {
+                if (attr.equals(attribute) && modifier.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) {
+                    sum[0] += modifier.amount();
+                }
+            });
+        }
+        return sum[0];
+    }
+
     /** Воин этой записи на поле, если он сейчас призван. */
     @Nullable
     public static Mob liveWarrior(Player owner, String recordId) {

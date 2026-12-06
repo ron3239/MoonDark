@@ -202,6 +202,7 @@ public class ShadowArmy {
      * Призывает элитного воина из коллекции на поле.
      */
     public boolean summonEliteAtPlayerId(String id, Player player, Vec3 position) {
+        recallStrays(player);
         ShadowRecord record = collection.get(id);
 
         if (record == null) return false;
@@ -219,7 +220,7 @@ public class ShadowArmy {
         warrior.setPos(position.x, position.y, position.z);
         player.level().addFreshEntity(warrior);
 
-        eliteWarriors.add(warrior);
+        addEliteWarrior(warrior);
         record.onSummon();
 
         MoonDark.LOGGER.debug("DEBUG: УСПЕХ! Воин " + id + " призван");
@@ -233,6 +234,7 @@ public class ShadowArmy {
      * @return
      */
     public boolean summonAllEliteAtPlayer(Player player) {
+        recallStrays(player);
         List<String> ids = new ArrayList<>(collection.keySet());
         if (ids.isEmpty()) {
             player.displayClientMessage(Component.translatable("message.moon_dark.summon.empty"), true);
@@ -350,13 +352,80 @@ public class ShadowArmy {
         }
 
         if (spawned) {
-            eliteWarriors.add(warrior);
+            addEliteWarrior(warrior);
             record.onSummon();
             MoonDark.LOGGER.debug("summonEliteAtPosition: ✅ Successfully spawned " + record.getName() + " at " + position);
             return true;
         }
 
         MoonDark.LOGGER.debug("summonEliteAtPosition: ❌ Failed to spawn entity");
+        return false;
+    }
+
+    /**
+     * Воины коллекции, оставшиеся в другом измерении, возвращаются в коллекцию без перезарядки;
+     * уничтоженные (не просто выгруженные с чанком) убираются из списка поля.
+     * Иначе воин, оставшийся в обычном мире, числился «на поле» и не призывался в разломе (правки 5).
+     *
+     * @return сколько воинов вернулось
+     */
+    public int recallStrays(Player player) {
+        int count = 0;
+        for (java.util.Iterator<Mob> it = eliteWarriors.iterator(); it.hasNext(); ) {
+            Mob warrior = it.next();
+            boolean destroyed = warrior.isRemoved() && warrior.getRemovalReason() != null
+                    && warrior.getRemovalReason().shouldDestroy();
+            if (destroyed) {
+                it.remove();
+            } else if (warrior.level() != player.level()) {
+                if (!warrior.isRemoved()) warrior.discard();
+                it.remove();
+                count++;
+            }
+        }
+        if (count > 0) dirty = true;
+        return count;
+    }
+
+    /**
+     * Владелец сменил измерение: живые воины коллекции, бывшие с ним на поле, переходят следом
+     * (встают за спиной, здоровье сохраняется, без перезарядки). Выгруженные с чанками остаются
+     * в коллекции — их призывают обычным образом.
+     *
+     * @return сколько воинов перешло
+     */
+    public int followOwner(Player player) {
+        java.util.Map<String, Float> follow = new java.util.LinkedHashMap<>();
+        for (Mob warrior : eliteWarriors) {
+            String id = com.moonDark.army.Warriors.recordId(warrior);
+            if (id != null && !warrior.isRemoved() && warrior.isAlive() && warrior.level() != player.level()) {
+                follow.put(id, warrior.getHealth());
+            }
+        }
+        recallStrays(player);
+        double rad = Math.toRadians(player.getYRot());
+        double backX = player.getX() + Math.sin(rad) * 2.0, backZ = player.getZ() - Math.cos(rad) * 2.0;
+        int index = 0, moved = 0;
+        for (var entry : follow.entrySet()) {
+            ShadowRecord record = collection.get(entry.getKey());
+            if (record == null || isEliteAlreadySummoned(entry.getKey())) continue;
+            Mob warrior = com.moonDark.army.ShadowConversion.createElite(record, player.level(), player);
+            double offset = (index++ - (follow.size() - 1) / 2.0) * 1.2;
+            warrior.setPos(backX + Math.cos(rad) * offset, player.getY() + 0.1, backZ + Math.sin(rad) * offset);
+            warrior.setHealth(Math.min(entry.getValue(), warrior.getMaxHealth()));
+            player.level().addFreshEntity(warrior);
+            addEliteWarrior(warrior);
+            moved++;
+        }
+        if (moved > 0) dirty = true;
+        return moved;
+    }
+
+    /** Этот воин уже числится на поле (другой объект той же записи). */
+    public boolean hasOtherOnField(Mob warrior, String recordId) {
+        for (Mob other : eliteWarriors) {
+            if (other != warrior && !other.isRemoved() && recordId.equals(com.moonDark.army.Warriors.recordId(other))) return true;
+        }
         return false;
     }
 
@@ -426,7 +495,7 @@ public class ShadowArmy {
      * Добавляет элитного воина в поле.
      */
     public void addEliteWarrior(Mob entity) {
-        this.eliteWarriors.add(entity);
+        if (!eliteWarriors.contains(entity)) this.eliteWarriors.add(entity);
     }
 
 

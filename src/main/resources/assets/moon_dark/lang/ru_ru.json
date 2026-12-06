@@ -256,5 +256,6 @@
   "message.moon_dark.summon.cooldown": "Воины восстанавливаются, ближайший — через %s с",
   "message.moon_dark.summon.none": "Некого призвать",
   "message.moon_dark.summon.empty": "В коллекции нет воинов",
-  "gui.moon_dark.tree.spent_line": "Вложено: %s из %s"
+  "gui.moon_dark.tree.spent_line": "Вложено: %s из %s",
+  "message.moon_dark.rift.void_return": "Пустота выбросила тебя к началу разлома"
 }

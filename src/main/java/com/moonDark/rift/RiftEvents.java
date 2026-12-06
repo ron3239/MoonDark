@@ -68,6 +68,30 @@ public final class RiftEvents {
         if (event.getEntity() instanceof ServerPlayer player) RiftManager.get(player.server).onLogin(player);
     }
 
+    /**
+     * Падение с площадки в пустоту: сразу обратно в начало разлома (участник) или домой (чужой в измерении).
+     * Иначе Монарх высокого уровня с большим здоровьем, регенерацией и аурой падал сотни блоков,
+     * прежде чем погибнуть (правки 5: «улетел на −3000 и лечу вниз»).
+     */
+    @SubscribeEvent
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
+        if (!RiftManager.isRiftLevel(player.level()) || player.getY() > player.level().getMinBuildHeight() - 8) return;
+        RiftManager manager = RiftManager.get(player.server);
+        RiftInstance instance = manager.instanceOf(player.getUUID());
+        player.fallDistance = 0;
+        player.setDeltaMovement(Vec3.ZERO);
+        if (instance != null) {
+            Vec3 start = Vec3.atBottomCenterOf(instance.start());
+            player.teleportTo(start.x, start.y, start.z);
+            player.displayClientMessage(Component.translatable("message.moon_dark.rift.void_return"), true);
+        } else {
+            ServerLevel overworld = player.server.overworld();
+            net.minecraft.core.BlockPos spawn = overworld.getSharedSpawnPos();
+            player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0);
+        }
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         int tick = event.getServer().getTickCount();

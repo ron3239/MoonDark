@@ -52,6 +52,8 @@ public class CommonEvents {
 
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        // Живые воины коллекции идут за владельцем; оставшиеся в выгруженных чанках возвращаются в коллекцию
+        ArmyManager.getArmy(event.getEntity()).followOwner(event.getEntity());
         resync(event.getEntity());
     }
 

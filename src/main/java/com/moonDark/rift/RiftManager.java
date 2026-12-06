@@ -158,8 +158,10 @@ public final class RiftManager extends SavedData {
         if (instance == null) return;
         instance.participants.remove(player.getUUID());
         instance.offlineSince.remove(player.getUUID());
-        recallWarriors(player, instance);
+        // Сначала переход: живые воины коллекции уходят за владельцем (ShadowArmy.followOwner),
+        // затем убираются оставшиеся (временные, или все, если игрок не переносится)
         if (teleport) sendBack(player, instance);
+        recallWarriors(player, instance);
         player.sendSystemMessage(Component.translatable("message.moon_dark.rift.left"));
         if (instance.participants.isEmpty()) close(player.server, instance);
         setDirty();
@@ -173,7 +175,7 @@ public final class RiftManager extends SavedData {
         player.teleportTo(level, pos.x + 2, pos.y, pos.z + 2, player.getYRot(), 0);
     }
 
-    /** Коллекционные воины игрока в разломе возвращаются в коллекцию (их можно призвать снова снаружи). */
+    /** Воины игрока, оставшиеся в разломе: коллекционные — в коллекцию, временные исчезают. */
     private static void recallWarriors(ServerPlayer player, RiftInstance instance) {
         ServerLevel rift = riftLevel(player.server);
         if (rift == null) return;
@@ -193,8 +195,8 @@ public final class RiftManager extends SavedData {
             if (player == null) {
                 remember(uuid, instance);
             } else if (isRiftLevel(player.level())) {
-                recallWarriors(player, instance);
                 sendBack(player, instance);
+                recallWarriors(player, instance);
             }
         }
         instance.participants.clear();

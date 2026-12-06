@@ -282,7 +282,72 @@ final class RiftScenario {
             for (int i = 0; i < 20; i++) RiftSpawner.trySpawnNear(p);
         });
         r.expect("без класса разломов нет", 5, p -> rifts(p).isEmpty(), p -> "разломов=" + rifts(p).size());
+        // Как у автора: Монарх 100 уровня, воины на поле в обычном мире, вход в разлом и выход
+        r.server("Монарх 100, два воина коллекции и временный на поле", p -> {
+            PlayerClasses.assign(p, PlayerClass.MONARCH);
+            MonarchManager.setLevel(p, 100);
+            MoonDarkConfig.RIFT_COUNTDOWN_TICKS.set(40);
+            p.teleportTo(p.server.overworld(), 0.5, -60, 0.5, -90, 0);
+            var army = ArmyManager.getArmy(p);
+            army.clearCollection();
+            for (int i = 0; i < 2; i++) {
+                Mob zombie = EntityType.ZOMBIE.create(p.level());
+                zombie.moveTo(2 + i, -60, 3, 0, 0);
+                Mob w = ShadowConversion.convert(zombie, p);
+                zombie.discard();
+                army.addTemporaryWarrior(w);
+                army.saveToCollection(w);
+                w.discard();
+            }
+            army.summonAllEliteAtPlayer(p);
+            Mob zombie = EntityType.ZOMBIE.create(p.level());
+            zombie.moveTo(-3, -60, 3, 0, 0);
+            Mob temp = ShadowConversion.convert(zombie, p);
+            zombie.discard();
+            army.addTemporaryWarrior(temp);
+            command(p, "md rift spawn castellan chasm 1");
+            entryId = rifts(p).stream().findFirst().map(RiftEntity::getUUID).orElse(null);
+        });
+        r.waitTicks(20);
+        r.server("вступить", p -> entry(p).use(p));
+        r.expect("Монарх 100 в разломе", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
+        r.server("призвать всех в разломе", p -> ArmyManager.getArmy(p).summonAllEliteAtPlayer(p));
+        r.expect("воины из обычного мира призываются в разлом", 20, p -> ArmyManager.getArmy(p).getEliteWarriors().stream()
+                        .filter(m -> m.isAlive() && m.level() == p.level()).count() == 2,
+                p -> ArmyManager.getArmy(p).getEliteWarriors().stream().map(m -> m.level().dimension().location()
+                        + (m.isRemoved() ? "(убран)" : "")).toList().toString());
+        r.server("выход через трещину", p -> p.level().getEntitiesOfClass(RiftEntity.class, p.getBoundingBox().inflate(10), RiftEntity::isExit)
+                .forEach(e -> e.use(p)));
+        r.waitTicks(60);
+        r.expect("после выхода сервер не тормозит, игрок на земле", 5, p -> p.level().dimension() == Level.OVERWORLD
+                        && p.getY() > -62 && p.server.getAverageTickTimeNanos() < 100_000_000L,
+                p -> String.format("мир=%s y=%.1f такт=%.0f мс", p.level().dimension().location(), p.getY(),
+                        p.server.getAverageTickTimeNanos() / 1e6));
+        r.expect("воины после выхода — с игроком в обычном мире", 60, p -> ArmyManager.getArmy(p).getEliteWarriors().stream()
+                        .filter(m -> m.isAlive() && m.level() == p.level()).count() == 2,
+                p -> ArmyManager.getArmy(p).getEliteWarriors().stream().map(m -> m.level().dimension().location()
+                        + (m.isRemoved() ? "(убран)" : "")).toList().toString());
+        // Упасть с площадки в пустоту: игрока возвращает в начало разлома (не бесконечное падение)
+        r.server("ещё раз в разлом", p -> {
+            command(p, "md rift spawn castellan chasm 1");
+            entryId = rifts(p).stream().filter(e -> e.state() == RiftEntity.State.WAITING).findFirst().map(RiftEntity::getUUID).orElse(null);
+            entry(p).use(p);
+        });
+        r.expect("снова в разломе", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
+        r.server("шаг в пустоту", p -> p.teleportTo(p.getX() + 30, 20, p.getZ()));
+        r.expect("из пустоты возвращает на площадку разлома", 400, p -> p.isAlive() && RiftManager.isRiftLevel(p.level())
+                        && p.getY() > 60 && p.fallDistance == 0,
+                p -> String.format("y=%.1f здоровье=%.1f", p.getY(), p.getHealth()));
+        r.server("/kill", p -> command(p, "kill @s"));
+        r.expect("/kill работает в разломе", 20, p -> !p.isAlive() || p.isDeadOrDying(),
+                p -> String.format("здоровье=%.1f", p.getHealth()));
+        r.client("возрождение", mc -> mc.player.respawn());
+        r.waitTicks(20);
+        r.server("закрыть всё", p -> command(p, "md rift closeall"));
+        r.expect("дома", 40, p -> p.level().dimension() == Level.OVERWORLD, RiftScenario::state);
+
         r.server("уборка", p -> {
+            MoonDarkConfig.RIFT_COUNTDOWN_TICKS.set(200);
             PlayerClasses.assign(p, PlayerClass.MONARCH);
             clearRifts(p);
             MoonDarkConfig.RIFT_NATURAL.set(true);

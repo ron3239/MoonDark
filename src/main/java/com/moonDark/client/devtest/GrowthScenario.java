@@ -228,10 +228,31 @@ final class GrowthScenario {
         r.server("призыв ещё раз", p -> ArmyManager.getArmy(p).summonAllEliteAtPlayer(p));
         r.waitTicks(2);
         expectActionBar(r, "сообщение «все воины на поле»", "message.moon_dark.summon.all_on_field");
+        // Снаряжение: меч и нагрудник должны менять урон и броню в окне коллекции (Правки 5)
+        r.server("выдать меч и нагрудник", p -> {
+            ShadowRecord rec = record(p);
+            com.moonDark.army.WarriorEquipment.set(rec, net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD), p.registryAccess());
+            com.moonDark.army.WarriorEquipment.set(rec, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE), p.registryAccess());
+            com.moonDark.army.WarriorEquipment.applyTo(live(p), rec);
+            ArmyManager.syncToClient(p);
+        });
+        r.waitTicks(5);
+        r.client("броня в окне = броня призванного", mc -> {
+            ShadowRecord rec = com.moonDark.stats.ArmyManager.getClientArmy(mc.player).getFromCollection(recordId);
+            double gear = com.moonDark.army.WarriorEquipment.bonus(rec, Attributes.ARMOR, mc.level.registryAccess());
+            double client = rec.getArmor() + gear;
+            double server = ScenarioRunner.onServer(mc.getSingleplayerServer(), p -> live(p).getAttributeValue(Attributes.ARMOR));
+            if (gear >= 6 && Math.abs(client - server) < 0.01) r.ok("нагрудник виден в броне окна", String.format("%.1f (+%.0f)", client, gear));
+            else r.fail("нагрудник виден в броне окна", String.format("окно=%.1f (+%.1f) воин=%.1f", client, gear, server));
+        });
         r.client("урон в окне = урон призванного", mc -> {
             ShadowRecord rec = com.moonDark.stats.ArmyManager.getClientArmy(mc.player).getFromCollection(recordId);
-            double client = com.moonDark.utils.StatsCalculator.calculateDamageForRecord(rec, mc.player);
-            double server = ScenarioRunner.onServer(mc.getSingleplayerServer(), p -> live(p).getAttributeBaseValue(Attributes.ATTACK_DAMAGE));
+            // Окно показывает базу + снаряжение, у призванного — итог атрибута (база + оружие)
+            double client = com.moonDark.utils.StatsCalculator.calculateDamageForRecord(rec, mc.player)
+                    + com.moonDark.army.WarriorEquipment.bonus(rec, Attributes.ATTACK_DAMAGE, mc.level.registryAccess());
+            double server = ScenarioRunner.onServer(mc.getSingleplayerServer(), p -> live(p).getAttributeValue(Attributes.ATTACK_DAMAGE));
             if (Math.abs(client - server) < 0.01) r.ok("урон в окне совпадает с призванным", String.format("%.2f", client));
             else r.fail("урон в окне совпадает с призванным", String.format("окно=%.2f воин=%.2f", client, server));
         });
