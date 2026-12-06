@@ -6,95 +6,83 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Map;
+
 /**
- * Остров участка и Замок (этап 5, первый шаг). Остров — круглая площадка с сеткой клеток по 4 блока
- * (под будущую расстановку зданий в камере сверху), снизу — скальный конус. Замок — центр базы,
- * даётся с открытием владений; открытый двор без крыши, чтобы сверху было видно, что внутри.
- * Пока строится кодом; здания как данные — следующий шаг этапа 5.
+ * Остров участка. Круглая площадка с сеткой клеток по 4 блока (по ней удобно ставить здания в камере
+ * сверху), край — кирпич с фонарями, снизу скальный конус. Радиус задаёт уровень Замка: при
+ * улучшении остров дорастает, старый край становится полом. Здания строит {@link DomainLogic}
+ * по чертежам {@link BuildingBlueprints}.
  */
 public final class DomainBuilder {
 
-    /** Полуразмер Замка (11 × 11). */
-    public static final int CASTLE_HALF = 5;
+    /** Полуразмер Замка (17 × 17). */
+    public static final int CASTLE_HALF = BuildingType.CASTLE.width() / 2;
     /** Шаг сетки клеток на полу. */
     public static final int CELL = 4;
+    private static final int POSTS = 12;
 
     private DomainBuilder() {
     }
 
-    static void build(ServerLevel level, DomainManager.Plot plot, int radius) {
-        BlockPos c = plot.center();
-        island(level, c, radius);
-        castle(level, c);
+    /** Пол острова в точке (относительно центра); null — за краем. */
+    public static BlockState floor(int dx, int dz, int radius) {
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist > radius + 0.5) return null;
+        if (dist > radius - 1) return Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        boolean line = Math.floorMod(dx, CELL) == 0 || Math.floorMod(dz, CELL) == 0;
+        return (line ? Blocks.POLISHED_DEEPSLATE : Blocks.DEEPSLATE_TILES).defaultBlockState();
     }
 
-    private static void island(ServerLevel level, BlockPos c, int radius) {
-        BlockState tiles = Blocks.DEEPSLATE_TILES.defaultBlockState();
-        BlockState grid = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
-        BlockState rim = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+    /** Насыпать или расширить остров до радиуса {@code radius}. Пол под зданиями не трогается. */
+    static void island(ServerLevel level, DomainManager.Plot plot, int radius) {
+        BlockPos c = plot.center();
+        int old = plot.islandRadius;
+        if (old > 0 && old != radius) removePosts(level, c, old);
         BlockState rock = Blocks.BLACKSTONE.defaultBlockState();
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
+                BlockState floor = floor(dx, dz, radius);
+                if (floor == null) continue;
                 double dist = Math.sqrt(dx * dx + dz * dz);
-                if (dist > radius + 0.5) continue;
-                boolean edge = dist > radius - 1;
-                boolean line = Math.floorMod(dx, CELL) == 0 || Math.floorMod(dz, CELL) == 0;
-                set(level, c.offset(dx, -1, dz), edge ? rim : line ? grid : tiles);
-                // Скальный конус снизу: остров висит в пустоте
+                // Старую середину не трогаем, кроме прежнего края (он становится полом)
+                if (old > 0 && dist < old - 1.5) continue;
+                if (plot.buildingAt(dx, dz) == null) set(level, c.offset(dx, -1, dz), floor);
                 int depth = 1 + (int) ((radius - dist) / 3);
-                for (int dy = 2; dy <= Math.min(depth, 8); dy++) set(level, c.offset(dx, -dy, dz), rock);
+                for (int dy = 2; dy <= Math.min(depth, 12); dy++) set(level, c.offset(dx, -dy, dz), rock);
             }
         }
-        // Фонари по краю
-        for (int i = 0; i < 12; i++) {
-            double angle = Math.PI * 2 * i / 12;
-            BlockPos post = c.offset((int) Math.round(Math.cos(angle) * (radius - 1)), 0, (int) Math.round(Math.sin(angle) * (radius - 1)));
-            set(level, post, rim);
+        for (int i = 0; i < POSTS; i++) {
+            BlockPos post = post(c, radius, i);
+            if (plot.buildingAt(post.getX() - c.getX(), post.getZ() - c.getZ()) != null) continue;
+            set(level, post, Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
             set(level, post.above(), Blocks.SOUL_LANTERN.defaultBlockState());
         }
+        plot.islandRadius = radius;
     }
 
-    private static void castle(ServerLevel level, BlockPos c) {
-        BlockState wall = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
-        BlockState trim = Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
-        BlockState accent = Blocks.CRYING_OBSIDIAN.defaultBlockState();
-        BlockState floor = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
-        BlockState light = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
-        int h = CASTLE_HALF;
-        for (int dx = -h; dx <= h; dx++) {
-            for (int dz = -h; dz <= h; dz++) {
-                set(level, c.offset(dx, -1, dz), floor);
-                boolean onWall = Math.abs(dx) == h || Math.abs(dz) == h;
-                if (!onWall) continue;
-                for (int dy = 0; dy <= 5; dy++) set(level, c.offset(dx, dy, dz), dy == 3 ? trim : wall);
-                // Зубцы
-                if ((dx + dz) % 2 == 0) set(level, c.offset(dx, 6, dz), wall);
-            }
-        }
-        // Угловые башни 3 × 3 выше стен, с фиолетовым светом наверху
-        for (int[] corner : new int[][]{{-h, -h}, {h, -h}, {-h, h}, {h, h}}) {
-            for (int tx = -1; tx <= 1; tx++) {
-                for (int tz = -1; tz <= 1; tz++) {
-                    for (int dy = 0; dy <= 8; dy++) {
-                        boolean core = tx == 0 && tz == 0;
-                        set(level, c.offset(corner[0] + tx, dy, corner[1] + tz), core && dy % 3 == 1 ? accent : wall);
-                    }
-                }
-            }
-            set(level, c.offset(corner[0], 9, corner[1]), light);
-        }
-        // Ворота на юг: проход 3 × 4
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = 0; dy <= 3; dy++) set(level, c.offset(dx, dy, h), Blocks.AIR.defaultBlockState());
-        }
-        set(level, c.offset(-2, 4, h), accent);
-        set(level, c.offset(2, 4, h), accent);
-        // Сердце Замка во дворе
-        set(level, c, accent);
-        set(level, c.above(), light);
+    private static BlockPos post(BlockPos c, int radius, int i) {
+        double angle = Math.PI * 2 * i / POSTS;
+        return c.offset((int) Math.round(Math.cos(angle) * (radius - 1)), 0, (int) Math.round(Math.sin(angle) * (radius - 1)));
     }
 
-    private static void set(ServerLevel level, BlockPos pos, BlockState state) {
+    private static void removePosts(ServerLevel level, BlockPos c, int radius) {
+        for (int i = 0; i < POSTS; i++) {
+            BlockPos post = post(c, radius, i);
+            if (level.getBlockState(post).is(Blocks.POLISHED_BLACKSTONE_BRICKS)) set(level, post, Blocks.AIR.defaultBlockState());
+            if (level.getBlockState(post.above()).is(Blocks.SOUL_LANTERN)) set(level, post.above(), Blocks.AIR.defaultBlockState());
+        }
+    }
+
+    /** Поставить чертёж здания целиком (здания без стройки, первый Замок, сверка при входе). */
+    static void place(ServerLevel level, BlockPos origin, Blueprint bp) {
+        for (Map.Entry<BlockPos, BlockState> e : Blueprint.buildOrder(bp.blocks())) {
+            BlockPos pos = origin.offset(e.getKey());
+            if (!level.getBlockState(pos).equals(e.getValue())) level.setBlock(pos, e.getValue(), Block.UPDATE_ALL);
+        }
+    }
+
+    static void set(ServerLevel level, BlockPos pos, BlockState state) {
         level.setBlock(pos, state, Block.UPDATE_CLIENTS);
     }
 }

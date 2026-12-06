@@ -53,7 +53,12 @@ public class CommonEvents {
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         // Живые воины коллекции идут за владельцем; оставшиеся в выгруженных чанках возвращаются в коллекцию
-        ArmyManager.getArmy(event.getEntity()).followOwner(event.getEntity());
+        // Во владения воины не идут: возвращаются в коллекцию, а работу им даёт Монарх (правки 7)
+        if (com.moonDark.domain.DomainManager.isDomainLevel(event.getEntity().level())) {
+            ArmyManager.getArmy(event.getEntity()).recallStrays(event.getEntity());
+        } else {
+            ArmyManager.getArmy(event.getEntity()).followOwner(event.getEntity());
+        }
         resync(event.getEntity());
     }
 

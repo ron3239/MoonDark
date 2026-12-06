@@ -100,7 +100,9 @@ public class StatsCalculator {
         double baseDamage = record.getAttackDamage();
         double warriorBonus = record.getBonusDamage();
         double monarchBonus = getMonarchDamageBonus(owner);
-        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier();
+        // Кузня владений добавляет урон всем воинам коллекции
+        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier()
+                * (1 + com.moonDark.domain.DomainLogic.forgeDamage(owner));
     }
 
     /**

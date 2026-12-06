@@ -14,6 +14,9 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<WarriorEquipmentMenu>> WARRIOR_EQUIPMENT =
             MENUS.register("warrior_equipment", () -> IMenuTypeExtension.create(WarriorEquipmentMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<TransmitterMenu>> TRANSMITTER =
+            MENUS.register("void_transmitter", () -> IMenuTypeExtension.create(TransmitterMenu::new));
+
     private ModMenus() {
     }
 }

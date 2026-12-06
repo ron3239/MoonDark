@@ -332,11 +332,23 @@ public class ShadowRecord {
      * @param isBoss был ли это босс
      */
     public void addDamage(int damage, boolean isKill, boolean isBoss) {
+        addDamage(damage, isKill, isBoss, 1.0);
+    }
+
+    /** @param xpMultiplier множитель опыта (Скрипторий владений) */
+    public void addDamage(int damage, boolean isKill, boolean isBoss, double xpMultiplier) {
         this.damageDealt += damage;  // вместо totalDamage
         if (isKill) this.killsCount++; // вместо totalKills
+        addXp((int) Math.round(XPCalculator.calculateXP(damage, isKill, isBoss) * xpMultiplier));
+    }
 
+    /** Опыт Казармы владений: воин тренируется, пока отдыхает в коллекции. */
+    public void addTrainingXp(int xp) {
+        addXp(xp);
+    }
+
+    private void addXp(int xp) {
         int oldRank = currentRank;
-        int xp = XPCalculator.calculateXP(damage, isKill, isBoss);
         this.currentXP += xp;
 
         int newRank = XPCalculator.getRankFromXP(currentXP);

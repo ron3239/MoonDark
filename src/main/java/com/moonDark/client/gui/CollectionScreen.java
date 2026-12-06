@@ -254,7 +254,8 @@ public class CollectionScreen extends Screen {
         double finalHealth = StatsCalculator.calculateHealthForRecord(selected, player);
         // Снаряжение (меч, броня) добавляется поверх: у призванного воина его дают надетые вещи
         double gearDamage = gear(selected, Attributes.ATTACK_DAMAGE);
-        double gearArmor = gear(selected, Attributes.ARMOR);
+        // Броня Кузни владений — вместе со снаряжением в скобках
+        double gearArmor = gear(selected, Attributes.ARMOR) + com.moonDark.domain.DomainLogic.forgeArmor(player);
         double finalDamage = StatsCalculator.calculateDamageForRecord(selected, player) + gearDamage;
         line(graphics, "§7" + tr("health") + " §c❤ " + String.format("%.1f", finalHealth), y);
         y += line;
@@ -293,6 +294,11 @@ public class CollectionScreen extends Screen {
         y += line;
         line(graphics, "§7" + tr("damage_dealt") + " §f" + selected.getTotalDamage(), y);
         y += line + gap;
+        // Работает во владениях — в призыв не идёт, перезарядка не важна
+        if (selected.isWorking()) {
+            line(graphics, "§d§l" + tr("working"), y);
+            return;
+        }
         line(graphics, selected.isReady() ? "§a§l" + tr("ready")
                 : "§c§l" + tr("cooldown") + " §f" + tr("seconds", selected.getCooldownSeconds()), y);
     }

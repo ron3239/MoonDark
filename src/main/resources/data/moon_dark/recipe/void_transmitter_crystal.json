@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SAS",
+    "APA",
+    "OOO"
+  ],
+  "key": {
+    "P": {
+      "item": "moon_dark:void_pearl"
+    },
+    "S": {
+      "item": "minecraft:ender_eye"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    }
+  },
+  "result": {
+    "id": "moon_dark:void_transmitter_crystal",
+    "count": 1
+  }
+}

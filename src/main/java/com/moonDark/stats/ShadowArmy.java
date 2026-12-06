@@ -209,7 +209,8 @@ public class ShadowArmy {
 
 
         if (!record.isReady()) return false;
-
+        // Работающие во владениях не призываются (правки 7)
+        if (record.isWorking()) return false;
 
         if (isFieldFull()) return false;
 
@@ -249,12 +250,14 @@ public class ShadowArmy {
         double backZ = player.getZ() - forwardZ * 2.5;
         double baseY = player.getY() + 0.2;
 
-        int summoned = 0, onField = 0, cooling = 0, minCooldown = Integer.MAX_VALUE;
+        int summoned = 0, onField = 0, cooling = 0, working = 0, minCooldown = Integer.MAX_VALUE;
         boolean full = false;
         int index = 0;
         for (String id : ids) {
             ShadowRecord record = collection.get(id);
-            if (isEliteAlreadySummoned(id)) {
+            if (record.isWorking()) {
+                working++;
+            } else if (isEliteAlreadySummoned(id)) {
                 onField++;
             } else if (!record.isReady()) {
                 cooling++;
@@ -271,7 +274,9 @@ public class ShadowArmy {
         Component message;
         if (summoned > 0) {
             message = Component.translatable("message.moon_dark.summon.done", summoned);
-        } else if (onField == ids.size()) {
+        } else if (working == ids.size()) {
+            message = Component.translatable("message.moon_dark.summon.all_working");
+        } else if (onField + working == ids.size()) {
             message = Component.translatable("message.moon_dark.summon.all_on_field");
         } else if (full) {
             message = Component.translatable("message.moon_dark.summon.field_full");
@@ -298,6 +303,7 @@ public class ShadowArmy {
             MoonDark.LOGGER.debug("summonEliteAtPosition: Record not found: " + recordId);
             return false;
         }
+        if (record.isWorking()) return false; // работает во владениях
 
         // Проверка лимита
         if (isFieldFull()) {
@@ -508,7 +514,11 @@ public class ShadowArmy {
     public static int cooldownTicks(ShadowRecord record, @org.jetbrains.annotations.Nullable Player owner) {
         int base = record.isBoss() ? MoonDarkConfig.ARMY_BOSS_COOLDOWN_TICKS.get() : MoonDarkConfig.ARMY_COOLDOWN_TICKS.get();
         // «Зов тени» в дереве развития игрока сокращает перезарядку
-        return owner == null ? base : (int) Math.round(base * com.moonDark.player.tree.PlayerTree.cooldownMultiplier(owner));
+        // «Зов тени» и Алтарь Возврата владений (с магом) складываются, но не ниже четверти
+        if (owner == null) return base;
+        double multiplier = Math.max(0.25, com.moonDark.player.tree.PlayerTree.cooldownMultiplier(owner)
+                - com.moonDark.domain.DomainLogic.altarReduction(owner));
+        return (int) Math.round(base * multiplier);
     }
 
     /**

@@ -1,0 +1,172 @@
+{
+ "_comment": "TODO(balance): время — секунды работы одного обычного воина",
+ "levels": [
+  {
+   "time": 75,
+   "workers": 1,
+   "cost": {
+    "stone": 55,
+    "wood": 18,
+    "dark_matter": 28,
+    "iron": 18
+   },
+   "stats": {
+    "armor_bonus": 1,
+    "damage_bonus": 0.02
+   }
+  },
+  {
+   "time": 212,
+   "workers": 1,
+   "cost": {
+    "stone": 125,
+    "wood": 42,
+    "dark_matter": 62,
+    "iron": 42,
+    "copper": 16
+   },
+   "stats": {
+    "armor_bonus": 2,
+    "damage_bonus": 0.04
+   }
+  },
+  {
+   "time": 390,
+   "workers": 1,
+   "cost": {
+    "stone": 209,
+    "wood": 70,
+    "dark_matter": 104,
+    "iron": 70,
+    "copper": 35
+   },
+   "stats": {
+    "armor_bonus": 3,
+    "damage_bonus": 0.06
+   }
+  },
+  {
+   "time": 600,
+   "workers": 2,
+   "cost": {
+    "stone": 307,
+    "wood": 102,
+    "dark_matter": 154,
+    "iron": 102,
+    "copper": 58
+   },
+   "stats": {
+    "armor_bonus": 4,
+    "damage_bonus": 0.08
+   }
+  },
+  {
+   "time": 839,
+   "workers": 2,
+   "cost": {
+    "stone": 420,
+    "wood": 140,
+    "dark_matter": 210,
+    "iron": 140,
+    "copper": 84,
+    "gold": 7,
+    "obsidian": 14
+   },
+   "stats": {
+    "armor_bonus": 5,
+    "damage_bonus": 0.1
+   }
+  },
+  {
+   "time": 1102,
+   "workers": 2,
+   "cost": {
+    "stone": 547,
+    "wood": 182,
+    "dark_matter": 274,
+    "iron": 182,
+    "copper": 114,
+    "gold": 15,
+    "obsidian": 30
+   },
+   "stats": {
+    "armor_bonus": 6,
+    "damage_bonus": 0.12
+   }
+  },
+  {
+   "time": 1389,
+   "workers": 3,
+   "cost": {
+    "stone": 689,
+    "wood": 230,
+    "dark_matter": 344,
+    "iron": 230,
+    "copper": 148,
+    "gold": 25,
+    "obsidian": 49,
+    "diamond": 6
+   },
+   "stats": {
+    "armor_bonus": 7,
+    "damage_bonus": 0.14
+   }
+  },
+  {
+   "time": 1697,
+   "workers": 3,
+   "cost": {
+    "stone": 845,
+    "wood": 282,
+    "dark_matter": 422,
+    "iron": 282,
+    "copper": 185,
+    "gold": 35,
+    "obsidian": 70,
+    "diamond": 13
+   },
+   "stats": {
+    "armor_bonus": 8,
+    "damage_bonus": 0.16
+   }
+  },
+  {
+   "time": 2025,
+   "workers": 3,
+   "cost": {
+    "stone": 1015,
+    "wood": 338,
+    "dark_matter": 508,
+    "iron": 338,
+    "copper": 226,
+    "gold": 47,
+    "obsidian": 94,
+    "diamond": 21,
+    "netherite": 2
+   },
+   "stats": {
+    "armor_bonus": 9,
+    "damage_bonus": 0.18
+   }
+  },
+  {
+   "time": 2372,
+   "workers": 4,
+   "cost": {
+    "stone": 1200,
+    "wood": 400,
+    "dark_matter": 600,
+    "iron": 400,
+    "copper": 270,
+    "gold": 60,
+    "obsidian": 120,
+    "diamond": 30,
+    "netherite": 5
+   },
+   "stats": {
+    "armor_bonus": 10,
+    "damage_bonus": 0.2
+   }
+  }
+ ]
+}

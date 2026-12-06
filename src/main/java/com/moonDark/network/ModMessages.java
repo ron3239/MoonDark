@@ -40,6 +40,22 @@ public class ModMessages {
                 ServerboundDomainPacket.CODEC,
                 ServerboundDomainPacket::handle
         );
+        // Владения: просьбы из режима камеры
+        registrar.playToServer(
+                ServerboundDomainActionPacket.TYPE,
+                ServerboundDomainActionPacket.CODEC,
+                ServerboundDomainActionPacket::handle
+        );
+        registrar.playToClient(
+                ClientboundDomainStatePacket.TYPE,
+                ClientboundDomainStatePacket.CODEC,
+                ClientboundDomainStatePacket::handle
+        );
+        registrar.playToClient(
+                ClientboundDomainDefsPacket.TYPE,
+                ClientboundDomainDefsPacket.CODEC,
+                ClientboundDomainDefsPacket::handle
+        );
         // Дерево развития игрока: вложить очки или сбросить
         registrar.playToServer(
                 ServerboundPlayerTreePacket.TYPE,

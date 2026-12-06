@@ -36,6 +36,7 @@ public class MoonDark {
         ModParticles.PARTICLES.register(modEventBus);
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
+        modEventBus.addListener(ModBlockEntities::capabilities);
         com.moonDark.menu.ModMenus.MENUS.register(modEventBus);
 
         // События

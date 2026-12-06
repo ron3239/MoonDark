@@ -78,4 +78,9 @@ public final class ClientHooks {
     public static Player getLocalPlayer() {
         return Minecraft.getInstance().player;
     }
+
+    /** Пришло состояние владений: режим камеры включается или выключается. */
+    public static void onDomainState() {
+        com.moonDark.client.domain.DomainRts.onState();
+    }
 }

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "moon_dark:block/void_pylon_side",
+    "end": "moon_dark:block/void_pylon_top"
+  }
+}

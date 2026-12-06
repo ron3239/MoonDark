@@ -1,0 +1,164 @@
+{
+ "_comment": "TODO(balance): время — секунды работы одного обычного воина",
+ "levels": [
+  {
+   "time": 90,
+   "workers": 1,
+   "cost": {
+    "stone": 46,
+    "wood": 28,
+    "dark_matter": 34,
+    "gold": 7
+   },
+   "stats": {
+    "xp_bonus": 0.05
+   }
+  },
+  {
+   "time": 255,
+   "workers": 1,
+   "cost": {
+    "stone": 104,
+    "wood": 62,
+    "dark_matter": 78,
+    "gold": 16,
+    "amethyst": 10
+   },
+   "stats": {
+    "xp_bonus": 0.1
+   }
+  },
+  {
+   "time": 468,
+   "workers": 1,
+   "cost": {
+    "stone": 174,
+    "wood": 104,
+    "dark_matter": 130,
+    "gold": 26,
+    "amethyst": 23,
+    "void_pearl": 1
+   },
+   "stats": {
+    "xp_bonus": 0.15
+   }
+  },
+  {
+   "time": 720,
+   "workers": 2,
+   "cost": {
+    "stone": 256,
+    "wood": 154,
+    "dark_matter": 192,
+    "gold": 38,
+    "amethyst": 38,
+    "void_pearl": 3
+   },
+   "stats": {
+    "xp_bonus": 0.2
+   }
+  },
+  {
+   "time": 1006,
+   "workers": 2,
+   "cost": {
+    "stone": 350,
+    "wood": 210,
+    "dark_matter": 262,
+    "gold": 52,
+    "amethyst": 56,
+    "obsidian": 10,
+    "void_pearl": 5
+   },
+   "stats": {
+    "xp_bonus": 0.25
+   }
+  },
+  {
+   "time": 1323,
+   "workers": 2,
+   "cost": {
+    "stone": 456,
+    "wood": 274,
+    "dark_matter": 342,
+    "gold": 68,
+    "amethyst": 76,
+    "obsidian": 23,
+    "void_pearl": 8
+   },
+   "stats": {
+    "xp_bonus": 0.3
+   }
+  },
+  {
+   "time": 1667,
+   "workers": 3,
+   "cost": {
+    "stone": 574,
+    "wood": 344,
+    "dark_matter": 430,
+    "gold": 86,
+    "amethyst": 98,
+    "obsidian": 37,
+    "void_pearl": 10,
+    "diamond": 4
+   },
+   "stats": {
+    "xp_bonus": 0.35
+   }
+  },
+  {
+   "time": 2036,
+   "workers": 3,
+   "cost": {
+    "stone": 704,
+    "wood": 422,
+    "dark_matter": 528,
+    "gold": 106,
+    "amethyst": 123,
+    "obsidian": 53,
+    "void_pearl": 13,
+    "diamond": 9
+   },
+   "stats": {
+    "xp_bonus": 0.4
+   }
+  },
+  {
+   "time": 2430,
+   "workers": 3,
+   "cost": {
+    "stone": 846,
+    "wood": 508,
+    "dark_matter": 634,
+    "gold": 127,
+    "amethyst": 150,
+    "obsidian": 70,
+    "void_pearl": 16,
+    "diamond": 14,
+    "netherite": 2
+   },
+   "stats": {
+    "xp_bonus": 0.45
+   }
+  },
+  {
+   "time": 2846,
+   "workers": 4,
+   "cost": {
+    "stone": 1000,
+    "wood": 600,
+    "dark_matter": 750,
+    "gold": 150,
+    "amethyst": 180,
+    "obsidian": 90,
+    "void_pearl": 20,
+    "diamond": 20,
+    "netherite": 5
+   },
+   "stats": {
+    "xp_bonus": 0.5
+   }
+  }
+ ]
+}

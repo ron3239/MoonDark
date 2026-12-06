@@ -161,6 +161,9 @@ public final class ShadowConversion {
      * Характеристики воина-оригинала: здоровье и урон моба × бонус Монарха × класс;
      * у коллекционного — по записи (с прокачкой воина).
      */
+    private static final net.minecraft.resources.ResourceLocation FORGE_ARMOR =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", "forge_armor");
+
     public static void applyStats(Mob mob, Player owner, @Nullable ShadowRecord record) {
         MonarchStats stats = MonarchManager.get(owner);
         ShadowRole role = Warriors.role(mob);
@@ -184,7 +187,17 @@ public final class ShadowConversion {
         if (maxHealth != null && health > 0) maxHealth.setBaseValue(health);
         AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attack != null && damage > 0) attack.setBaseValue(damage);
-        if (record != null) clearLegacyTreeModifiers(mob);
+        if (record != null) {
+            clearLegacyTreeModifiers(mob);
+            // Кузня владений: прибавка брони воинам коллекции
+            AttributeInstance armor = mob.getAttribute(Attributes.ARMOR);
+            double forge = com.moonDark.domain.DomainLogic.forgeArmor(owner);
+            if (armor != null) {
+                armor.removeModifier(FORGE_ARMOR);
+                if (forge > 0) armor.addPermanentModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                        FORGE_ARMOR, forge, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            }
+        }
         mob.setHealth(mob.getMaxHealth());
     }
 

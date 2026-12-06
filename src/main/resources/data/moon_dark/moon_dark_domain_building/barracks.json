@@ -1,0 +1,154 @@
+{
+ "_comment": "TODO(balance): время — секунды работы одного обычного воина",
+ "levels": [
+  {
+   "time": 60,
+   "workers": 1,
+   "cost": {
+    "wood": 46,
+    "stone": 37
+   },
+   "stats": {
+    "xp_per_min": 5
+   }
+  },
+  {
+   "time": 170,
+   "workers": 1,
+   "cost": {
+    "wood": 104,
+    "stone": 83,
+    "dark_matter": 26,
+    "iron": 13
+   },
+   "stats": {
+    "xp_per_min": 10
+   }
+  },
+  {
+   "time": 312,
+   "workers": 1,
+   "cost": {
+    "wood": 174,
+    "stone": 139,
+    "dark_matter": 58,
+    "iron": 29
+   },
+   "stats": {
+    "xp_per_min": 15
+   }
+  },
+  {
+   "time": 480,
+   "workers": 2,
+   "cost": {
+    "wood": 256,
+    "stone": 205,
+    "dark_matter": 96,
+    "iron": 48
+   },
+   "stats": {
+    "xp_per_min": 20
+   }
+  },
+  {
+   "time": 671,
+   "workers": 2,
+   "cost": {
+    "wood": 350,
+    "stone": 280,
+    "dark_matter": 140,
+    "iron": 70,
+    "gold": 7,
+    "amethyst": 7
+   },
+   "stats": {
+    "xp_per_min": 25
+   }
+  },
+  {
+   "time": 882,
+   "workers": 2,
+   "cost": {
+    "wood": 456,
+    "stone": 365,
+    "dark_matter": 190,
+    "iron": 95,
+    "gold": 15,
+    "amethyst": 15,
+    "obsidian": 11
+   },
+   "stats": {
+    "xp_per_min": 30
+   }
+  },
+  {
+   "time": 1111,
+   "workers": 3,
+   "cost": {
+    "wood": 574,
+    "stone": 459,
+    "dark_matter": 246,
+    "iron": 123,
+    "gold": 25,
+    "amethyst": 25,
+    "obsidian": 25
+   },
+   "stats": {
+    "xp_per_min": 35
+   }
+  },
+  {
+   "time": 1358,
+   "workers": 3,
+   "cost": {
+    "wood": 704,
+    "stone": 563,
+    "dark_matter": 308,
+    "iron": 154,
+    "gold": 35,
+    "amethyst": 35,
+    "obsidian": 40,
+    "diamond": 4
+   },
+   "stats": {
+    "xp_per_min": 40
+   }
+  },
+  {
+   "time": 1620,
+   "workers": 3,
+   "cost": {
+    "wood": 846,
+    "stone": 677,
+    "dark_matter": 376,
+    "iron": 188,
+    "gold": 47,
+    "amethyst": 47,
+    "obsidian": 56,
+    "diamond": 9
+   },
+   "stats": {
+    "xp_per_min": 45
+   }
+  },
+  {
+   "time": 1897,
+   "workers": 4,
+   "cost": {
+    "wood": 1000,
+    "stone": 800,
+    "dark_matter": 450,
+    "iron": 225,
+    "gold": 60,
+    "amethyst": 60,
+    "obsidian": 75,
+    "diamond": 15,
+    "netherite": 2
+   },
+   "stats": {
+    "xp_per_min": 50
+   }
+  }
+ ]
+}

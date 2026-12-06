@@ -26,6 +26,10 @@ public class Items {
     public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
             MalhorDustItem::new);
 
+    /** Тёмная материя: ресурс владений, добывает Шахта (в мире — только иконка склада). */
+    public static final DeferredItem<Item> DARK_MATTER = ITEMS.register("dark_matter",
+            () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
     /** Жемчужина Пустоты: награда разлома только Монарху; тратится в Скриптории на навыки (этап 5а). */
     public static final DeferredItem<Item> VOID_PEARL = ITEMS.register("void_pearl",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)) {

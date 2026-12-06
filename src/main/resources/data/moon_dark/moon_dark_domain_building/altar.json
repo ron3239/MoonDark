@@ -1,0 +1,153 @@
+{
+ "_comment": "TODO(balance): время — секунды работы одного обычного воина",
+ "levels": [
+  {
+   "time": 75,
+   "workers": 1,
+   "cost": {
+    "stone": 55,
+    "dark_matter": 34,
+    "amethyst": 9
+   },
+   "stats": {
+    "cooldown_reduction": 0.03
+   }
+  },
+  {
+   "time": 212,
+   "workers": 1,
+   "cost": {
+    "stone": 125,
+    "dark_matter": 78,
+    "amethyst": 21
+   },
+   "stats": {
+    "cooldown_reduction": 0.06
+   }
+  },
+  {
+   "time": 390,
+   "workers": 1,
+   "cost": {
+    "stone": 209,
+    "dark_matter": 130,
+    "amethyst": 35,
+    "gold": 9,
+    "obsidian": 12
+   },
+   "stats": {
+    "cooldown_reduction": 0.09
+   }
+  },
+  {
+   "time": 600,
+   "workers": 2,
+   "cost": {
+    "stone": 307,
+    "dark_matter": 192,
+    "amethyst": 51,
+    "gold": 19,
+    "obsidian": 26
+   },
+   "stats": {
+    "cooldown_reduction": 0.12
+   }
+  },
+  {
+   "time": 839,
+   "workers": 2,
+   "cost": {
+    "stone": 420,
+    "dark_matter": 262,
+    "amethyst": 70,
+    "gold": 32,
+    "obsidian": 42,
+    "void_pearl": 2
+   },
+   "stats": {
+    "cooldown_reduction": 0.15
+   }
+  },
+  {
+   "time": 1102,
+   "workers": 2,
+   "cost": {
+    "stone": 547,
+    "dark_matter": 342,
+    "amethyst": 91,
+    "gold": 46,
+    "obsidian": 61,
+    "void_pearl": 4
+   },
+   "stats": {
+    "cooldown_reduction": 0.18
+   }
+  },
+  {
+   "time": 1389,
+   "workers": 3,
+   "cost": {
+    "stone": 689,
+    "dark_matter": 430,
+    "amethyst": 115,
+    "gold": 61,
+    "obsidian": 82,
+    "void_pearl": 6,
+    "diamond": 6
+   },
+   "stats": {
+    "cooldown_reduction": 0.21
+   }
+  },
+  {
+   "time": 1697,
+   "workers": 3,
+   "cost": {
+    "stone": 845,
+    "dark_matter": 528,
+    "amethyst": 141,
+    "gold": 79,
+    "obsidian": 106,
+    "void_pearl": 9,
+    "diamond": 13
+   },
+   "stats": {
+    "cooldown_reduction": 0.24
+   }
+  },
+  {
+   "time": 2025,
+   "workers": 3,
+   "cost": {
+    "stone": 1015,
+    "dark_matter": 634,
+    "amethyst": 169,
+    "gold": 99,
+    "obsidian": 132,
+    "void_pearl": 12,
+    "diamond": 21,
+    "netherite": 2
+   },
+   "stats": {
+    "cooldown_reduction": 0.27
+   }
+  },
+  {
+   "time": 2372,
+   "workers": 4,
+   "cost": {
+    "stone": 1200,
+    "dark_matter": 750,
+    "amethyst": 200,
+    "gold": 120,
+    "obsidian": 160,
+    "void_pearl": 15,
+    "diamond": 30,
+    "netherite": 5
+   },
+   "stats": {
+    "cooldown_reduction": 0.3
+   }
+  }
+ ]
+}

@@ -1,0 +1,177 @@
+{
+ "_comment": "TODO(balance): время — секунды работы одного обычного воина",
+ "levels": [
+  {
+   "time": 90,
+   "workers": 1,
+   "cost": {
+    "stone": 37,
+    "dark_matter": 46,
+    "iron": 18,
+    "copper": 18
+   },
+   "stats": {
+    "dark_matter_per_min": 4,
+    "daily_limit": 500
+   }
+  },
+  {
+   "time": 255,
+   "workers": 1,
+   "cost": {
+    "stone": 83,
+    "dark_matter": 104,
+    "iron": 42,
+    "copper": 42,
+    "gold": 8
+   },
+   "stats": {
+    "dark_matter_per_min": 8,
+    "daily_limit": 1000
+   }
+  },
+  {
+   "time": 468,
+   "workers": 1,
+   "cost": {
+    "stone": 139,
+    "dark_matter": 174,
+    "iron": 70,
+    "copper": 70,
+    "gold": 17,
+    "amethyst": 9
+   },
+   "stats": {
+    "dark_matter_per_min": 12,
+    "daily_limit": 1500
+   }
+  },
+  {
+   "time": 720,
+   "workers": 2,
+   "cost": {
+    "stone": 205,
+    "dark_matter": 256,
+    "iron": 102,
+    "copper": 102,
+    "gold": 29,
+    "amethyst": 19,
+    "obsidian": 13
+   },
+   "stats": {
+    "dark_matter_per_min": 16,
+    "daily_limit": 2000
+   }
+  },
+  {
+   "time": 1006,
+   "workers": 2,
+   "cost": {
+    "stone": 280,
+    "dark_matter": 350,
+    "iron": 140,
+    "copper": 140,
+    "gold": 42,
+    "amethyst": 32,
+    "obsidian": 28
+   },
+   "stats": {
+    "dark_matter_per_min": 20,
+    "daily_limit": 2500
+   }
+  },
+  {
+   "time": 1323,
+   "workers": 2,
+   "cost": {
+    "stone": 365,
+    "dark_matter": 456,
+    "iron": 182,
+    "copper": 182,
+    "gold": 57,
+    "amethyst": 46,
+    "obsidian": 46,
+    "diamond": 6
+   },
+   "stats": {
+    "dark_matter_per_min": 24,
+    "daily_limit": 3000
+   }
+  },
+  {
+   "time": 1667,
+   "workers": 3,
+   "cost": {
+    "stone": 459,
+    "dark_matter": 574,
+    "iron": 230,
+    "copper": 230,
+    "gold": 74,
+    "amethyst": 61,
+    "obsidian": 66,
+    "diamond": 12
+   },
+   "stats": {
+    "dark_matter_per_min": 28,
+    "daily_limit": 3500
+   }
+  },
+  {
+   "time": 2036,
+   "workers": 3,
+   "cost": {
+    "stone": 563,
+    "dark_matter": 704,
+    "iron": 282,
+    "copper": 282,
+    "gold": 92,
+    "amethyst": 79,
+    "obsidian": 88,
+    "diamond": 20,
+    "netherite": 2
+   },
+   "stats": {
+    "dark_matter_per_min": 32,
+    "daily_limit": 4000
+   }
+  },
+  {
+   "time": 2430,
+   "workers": 3,
+   "cost": {
+    "stone": 677,
+    "dark_matter": 846,
+    "iron": 338,
+    "copper": 338,
+    "gold": 113,
+    "amethyst": 99,
+    "obsidian": 113,
+    "diamond": 28,
+    "netherite": 5
+   },
+   "stats": {
+    "dark_matter_per_min": 36,
+    "daily_limit": 4500
+   }
+  },
+  {
+   "time": 2846,
+   "workers": 4,
+   "cost": {
+    "stone": 800,
+    "dark_matter": 1000,
+    "iron": 400,
+    "copper": 400,
+    "gold": 135,
+    "amethyst": 120,
+    "obsidian": 140,
+    "diamond": 38,
+    "netherite": 8
+   },
+   "stats": {
+    "dark_matter_per_min": 40,
+    "daily_limit": 5000
+   }
+  }
+ ]
+}

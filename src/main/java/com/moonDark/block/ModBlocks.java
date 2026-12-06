@@ -35,4 +35,23 @@ public class ModBlocks {
 
     public static final DeferredItem<BlockItem> FLAME_ITEM = Items.ITEMS.register("flame",
             () -> new BlockItem(FLAME.get(), new Item.Properties()));
+
+    // ===== Передатчик Владений (правки 7): три варианта облика на выбор, порт для воронок, пилон ступени =====
+
+    private static Block.Properties transmitterProps() {
+        return Block.Properties.of().strength(5F, 1200F).requiresCorrectToolForDrops().lightLevel(s -> 7)
+                .sound(net.minecraft.world.level.block.SoundType.AMETHYST).noOcclusion();
+    }
+
+    public static final DeferredBlock<TransmitterBlock> TRANSMITTER = registerBlock("void_transmitter",
+            () -> new TransmitterBlock(transmitterProps(), TransmitterBlock.Variant.OBELISK));
+    public static final DeferredBlock<TransmitterBlock> TRANSMITTER_RIFT = registerBlock("void_transmitter_rift",
+            () -> new TransmitterBlock(transmitterProps(), TransmitterBlock.Variant.RIFT_CHEST));
+    public static final DeferredBlock<TransmitterBlock> TRANSMITTER_CRYSTAL = registerBlock("void_transmitter_crystal",
+            () -> new TransmitterBlock(transmitterProps(), TransmitterBlock.Variant.CRYSTAL));
+    public static final DeferredBlock<TransmitterPortBlock> TRANSMITTER_PORT = registerBlock("void_transmitter_port",
+            () -> new TransmitterPortBlock(Block.Properties.of().strength(4F, 1200F).requiresCorrectToolForDrops()
+                    .sound(net.minecraft.world.level.block.SoundType.METAL)));
+    public static final DeferredBlock<Block> TRANSMITTER_PYLON = registerBlock("void_pylon",
+            () -> new Block(transmitterProps()));
 }

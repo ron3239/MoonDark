@@ -112,7 +112,8 @@ public final class WarriorCombat {
         if (record == null) return;
 
         int oldRank = record.getCurrentRank();
-        record.addDamage(Math.max(1, Math.round(event.getNewDamage())), victim.isDeadOrDying(), MonarchLeveling.isBoss(victim));
+        record.addDamage(Math.max(1, Math.round(event.getNewDamage())), victim.isDeadOrDying(), MonarchLeveling.isBoss(victim),
+                1 + com.moonDark.domain.DomainLogic.scriptoriumXp(owner));
         army.markDirty();
         if (record.getCurrentRank() > oldRank) {
             ShadowConversion.applyStats(warrior, owner, record);

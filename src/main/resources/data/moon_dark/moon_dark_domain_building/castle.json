@@ -1,0 +1,198 @@
+{
+ "_comment": "TODO(balance): время — секунды работы одного обычного воина",
+ "levels": [
+  {
+   "time": 90,
+   "workers": 1,
+   "cost": {},
+   "stats": {
+    "radius": 24,
+    "capacity": 1000,
+    "slots": 5
+   },
+   "monarch": 10
+  },
+  {
+   "time": 255,
+   "workers": 1,
+   "cost": {
+    "wood": 125,
+    "stone": 250,
+    "dark_matter": 52
+   },
+   "stats": {
+    "radius": 28,
+    "capacity": 2830,
+    "slots": 7
+   },
+   "monarch": 20
+  },
+  {
+   "time": 468,
+   "workers": 1,
+   "cost": {
+    "wood": 209,
+    "stone": 418,
+    "dark_matter": 116,
+    "iron": 17,
+    "copper": 12
+   },
+   "stats": {
+    "radius": 32,
+    "capacity": 5200,
+    "slots": 9
+   },
+   "monarch": 30
+  },
+  {
+   "time": 720,
+   "workers": 2,
+   "cost": {
+    "wood": 307,
+    "stone": 614,
+    "dark_matter": 192,
+    "iron": 38,
+    "copper": 26,
+    "gold": 13,
+    "amethyst": 19
+   },
+   "stats": {
+    "radius": 36,
+    "capacity": 8000,
+    "slots": 11
+   },
+   "monarch": 40
+  },
+  {
+   "time": 1006,
+   "workers": 2,
+   "cost": {
+    "wood": 420,
+    "stone": 840,
+    "dark_matter": 280,
+    "iron": 63,
+    "copper": 42,
+    "gold": 28,
+    "amethyst": 42,
+    "obsidian": 21
+   },
+   "stats": {
+    "radius": 40,
+    "capacity": 11180,
+    "slots": 13
+   },
+   "monarch": 50
+  },
+  {
+   "time": 1323,
+   "workers": 2,
+   "cost": {
+    "wood": 547,
+    "stone": 1094,
+    "dark_matter": 380,
+    "iron": 91,
+    "copper": 61,
+    "gold": 46,
+    "amethyst": 68,
+    "obsidian": 46,
+    "void_pearl": 2
+   },
+   "stats": {
+    "radius": 44,
+    "capacity": 14700,
+    "slots": 15
+   },
+   "monarch": 60
+  },
+  {
+   "time": 1667,
+   "workers": 3,
+   "cost": {
+    "wood": 689,
+    "stone": 1378,
+    "dark_matter": 492,
+    "iron": 123,
+    "copper": 82,
+    "gold": 66,
+    "amethyst": 98,
+    "obsidian": 74,
+    "void_pearl": 4,
+    "diamond": 6
+   },
+   "stats": {
+    "radius": 48,
+    "capacity": 18520,
+    "slots": 17
+   },
+   "monarch": 70
+  },
+  {
+   "time": 2036,
+   "workers": 3,
+   "cost": {
+    "wood": 845,
+    "stone": 1690,
+    "dark_matter": 616,
+    "iron": 158,
+    "copper": 106,
+    "gold": 88,
+    "amethyst": 132,
+    "obsidian": 106,
+    "void_pearl": 7,
+    "diamond": 13
+   },
+   "stats": {
+    "radius": 52,
+    "capacity": 22630,
+    "slots": 19
+   },
+   "monarch": 80
+  },
+  {
+   "time": 2430,
+   "workers": 3,
+   "cost": {
+    "wood": 1015,
+    "stone": 2030,
+    "dark_matter": 752,
+    "iron": 197,
+    "copper": 132,
+    "gold": 113,
+    "amethyst": 169,
+    "obsidian": 141,
+    "void_pearl": 9,
+    "diamond": 21,
+    "netherite": 2
+   },
+   "stats": {
+    "radius": 56,
+    "capacity": 27000,
+    "slots": 21
+   },
+   "monarch": 90
+  },
+  {
+   "time": 2846,
+   "workers": 4,
+   "cost": {
+    "wood": 1200,
+    "stone": 2400,
+    "dark_matter": 900,
+    "iron": 240,
+    "copper": 160,
+    "gold": 140,
+    "amethyst": 210,
+    "obsidian": 180,
+    "void_pearl": 12,
+    "diamond": 30,
+    "netherite": 5
+   },
+   "stats": {
+    "radius": 60,
+    "capacity": 31620,
+    "slots": 23
+   },
+   "monarch": 100
+  }
+ ]
+}
