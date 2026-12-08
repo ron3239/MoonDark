@@ -47,6 +47,8 @@ public class ClientEvents {
         event.registerEntityRenderer(ModEntities.SNAYPER.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.45F));
         event.registerEntityRenderer(ModEntities.REMONTNY_AVTOMAT.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.9F));
         event.registerEntityRenderer(ModEntities.PORSHNEVOY_TARAN.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 1.0F));
+        event.registerEntityRenderer(ModEntities.KOMANDOR_AVTOMAT.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 0.9F));
+        event.registerEntityRenderer(ModEntities.STRAZH_CITADELI.get(), c -> new com.moonDark.client.castellan.CastellanRenderer<>(c, 1.3F));
         event.registerEntityRenderer(ModEntities.RIFT.get(), com.moonDark.client.RiftRenderer::new);
 
 

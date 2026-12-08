@@ -31,10 +31,30 @@ public class ShadowAbilitiesSword {
         // Шанс по уровню Монарха (геймкарта: 0,2% → 97%), без счётчика неудач.
         // Чёрный список moon_dark:hack_blacklist и воины армии не взламываются
         if (!MonarchLeveling.canBeHacked(target)) return;
+        if (target instanceof com.moonDark.rift.castellan.CastellanBoss && hasOwnCopy(player, target)) return;
         MonarchStats stats = MonarchManager.get(player);
         if (player.getRandom().nextDouble() < stats.getHackChance()) {
             transformToShadow(target, player);
         }
+    }
+
+    /**
+     * Босс Цитадели взламывается один раз (геймкарта): у игрока уже есть такой воин — в коллекции
+     * или на поле.
+     */
+    public static boolean hasOwnCopy(Player player, LivingEntity target) {
+        String type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
+        ShadowArmy army = ArmyManager.getArmy(player);
+        for (com.moonDark.stats.ShadowRecord record : army.getAllRecords()) {
+            if (type.equals(record.getSourceType())) return true;
+        }
+        for (net.minecraft.world.entity.Mob mob : army.getTemporaryWarriors()) {
+            if (mob.isAlive() && mob.getType() == target.getType()) return true;
+        }
+        for (net.minecraft.world.entity.Mob mob : army.getEliteWarriors()) {
+            if (mob.isAlive() && mob.getType() == target.getType()) return true;
+        }
+        return false;
     }
 
     public static void orderShadowsToAttack(Player player, LivingEntity target) {

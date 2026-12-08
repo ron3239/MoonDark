@@ -27,6 +27,8 @@ public class ModEntityAttributes {
         event.put(ModEntities.SNAYPER.get(), com.moonDark.rift.castellan.Snayper.createAttributes().build());
         event.put(ModEntities.REMONTNY_AVTOMAT.get(), com.moonDark.rift.castellan.RemontnyAvtomat.createAttributes().build());
         event.put(ModEntities.PORSHNEVOY_TARAN.get(), com.moonDark.rift.castellan.PorshnevoyTaran.createAttributes().build());
+        event.put(ModEntities.KOMANDOR_AVTOMAT.get(), com.moonDark.rift.castellan.KomandorAvtomat.createAttributes().build());
+        event.put(ModEntities.STRAZH_CITADELI.get(), com.moonDark.rift.castellan.StrazhCitadeli.createAttributes().build());
         //event.put(ARENA_PAWN.get(), ArenaPawnEntity.createAttributes().build());
 
     }
@@ -40,5 +42,7 @@ public class ModEntityAttributes {
         event.accept(com.moonDark.item.Items.SNAYPER_SPAWN_EGG.get());
         event.accept(com.moonDark.item.Items.REMONTNY_AVTOMAT_SPAWN_EGG.get());
         event.accept(com.moonDark.item.Items.PORSHNEVOY_TARAN_SPAWN_EGG.get());
+        event.accept(com.moonDark.item.Items.KOMANDOR_AVTOMAT_SPAWN_EGG.get());
+        event.accept(com.moonDark.item.Items.STRAZH_CITADELI_SPAWN_EGG.get());
     }
 }

@@ -74,7 +74,7 @@ public class Klinkovik extends CastellanConstruct {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (formation && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR) && fromFront(source)) {
-            amount *= FORMATION_FRONT_DAMAGE;
+            amount = scaleDamage(source, amount, FORMATION_FRONT_DAMAGE);
             playSound(SoundEvents.SHIELD_BLOCK, 0.6F, 1.3F);
         }
         return super.hurt(source, amount);

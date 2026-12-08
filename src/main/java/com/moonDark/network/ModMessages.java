@@ -34,6 +34,12 @@ public class ModMessages {
                 ServerboundCollectionEditPacket.CODEC,
                 ServerboundCollectionEditPacket::handle
         );
+        // «Приказ Короля» (способность Монарха 50 уровня)
+        registrar.playToServer(
+                ServerboundKingsOrderPacket.TYPE,
+                ServerboundKingsOrderPacket.CODEC,
+                ServerboundKingsOrderPacket::handle
+        );
         // Владения Монарха: войти или выйти
         registrar.playToServer(
                 ServerboundDomainPacket.TYPE,

@@ -111,6 +111,7 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue RIFT_DAMAGE_PER_STAGE;
     public static final ModConfigSpec.DoubleValue RIFT_HEALTH_PER_PLAYER;
     public static final ModConfigSpec.DoubleValue RIFT_BOSS_HEALTH;
+    public static final ModConfigSpec.IntValue SEAL_SHARDS;
     public static final ModConfigSpec.IntValue RIFT_CLOSE_AFTER_BOSS_TICKS;
     public static final ModConfigSpec.DoubleValue RIFT_PEARL_CHANCE_BASE;
     public static final ModConfigSpec.DoubleValue RIFT_PEARL_CHANCE_PER_STAGE;
@@ -345,6 +346,9 @@ public final class MoonDarkConfig {
                 .defineInRange("pearlChanceBase", 0.3, 0.0, 1.0);
         RIFT_PEARL_CHANCE_PER_STAGE = b
                 .defineInRange("pearlChancePerStage", 0.15, 0.0, 1.0);
+        SEAL_SHARDS = b
+                .comment("Сколько разных Осколков Печати нужно на Печать Повышения; 0 — min(3, число наполненных тем) (В15)")
+                .defineInRange("sealShards", 0, 0, 3);
         b.pop();
         b.comment("Естественное появление").push("natural");
         RIFT_NATURAL = b

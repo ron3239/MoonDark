@@ -45,6 +45,13 @@ public class KeyInputHandler {
             return;
         }
 
+        // G - «Приказ Короля»: уровень и перезарядку проверяет сервер
+        if (KeyBindings.KINGS_ORDER.consumeClick() && Minecraft.getInstance().screen == null
+                && com.moonDark.playerclass.PlayerClasses.getClient(player) == com.moonDark.playerclass.PlayerClass.MONARCH) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(com.moonDark.network.ServerboundKingsOrderPacket.INSTANCE);
+            return;
+        }
+
         // B - созвать всех воинов
         if (KeyBindings.SUMMON_ALL.isDown() && !summonPressed) {
             summonPressed = true;

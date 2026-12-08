@@ -74,8 +74,16 @@ public class KeyBindings {
             "key.categories.moon_dark"
     );
 
+    // G - «Приказ Короля» (Монарх 50 уровня)
+    public static final KeyMapping KINGS_ORDER = new KeyMapping(
+            "key.moon_dark.kings_order",
+            InputConstants.KEY_G,
+            "key.categories.moon_dark"
+    );
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(KINGS_ORDER);
         event.register(DOMAIN);
         event.register(PLAYER_TREE);
         event.register(ARMY_MENU);

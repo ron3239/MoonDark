@@ -195,6 +195,15 @@ public abstract class CastellanConstruct extends Monster implements GeoEntity, O
         }
     }
 
+    /**
+     * Множитель входящего урона (строй, щит, оглушение). Урон «вне мира» и /kill не трогает и не
+     * даёт бесконечности: Float.MAX × 1,25 = ∞, дальше здоровье NaN — моб «жив» и не умирает.
+     */
+    protected static float scaleDamage(DamageSource source, float amount, float mult) {
+        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return amount;
+        return Math.min(Float.MAX_VALUE, amount * mult);
+    }
+
     /** Удар в конце замаха. По умолчанию — обычный удар по цели. */
     protected void strike(LivingEntity target) {
         doHurtTarget(target);
@@ -205,6 +214,11 @@ public abstract class CastellanConstruct extends Monster implements GeoEntity, O
     }
 
     // ===== Анимации =====
+
+    /** Скрыть кость модели (сбитое знамя, сброшенный щит, разбитое кольцо). */
+    public boolean boneHidden(String bone) {
+        return false;
+    }
 
     /** Особая поза модели для {@link #constructPose()} или null — обычные покой и шаг. */
     protected String poseAnimation(int pose, boolean moving) {

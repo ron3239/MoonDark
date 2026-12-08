@@ -51,7 +51,8 @@ public final class ScenarioRunner {
             "growth", GrowthScenario::build,
             "rift", RiftScenario::build,
             "domain", DomainScenario::build,
-            "castellan", CastellanScenario::build);
+            "castellan", CastellanScenario::build,
+            "boss", BossScenario::build);
 
     private interface Step {
         /** @return true, когда шаг закончен */

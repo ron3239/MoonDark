@@ -203,9 +203,26 @@ final class RiftScenario {
         r.expect("в зале — босс со званием", 40, p -> inst(p).boss() != null
                         && p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss && boss.isAlive() && boss.hasCustomName(),
                 RiftScenario::mobsState);
-        r.expect("здоровье босса ×4 ×6", 5, p -> p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss
-                        && Math.abs(boss.getMaxHealth() - boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() * 24) < 0.01,
+        r.expect("босс Кастелана — Командор или Страж, арена — зал босса", 5,
+                p -> p.serverLevel().getEntity(inst(p).boss()) instanceof com.moonDark.rift.castellan.CastellanBoss boss
+                        && boss.arenaBox() != null && boss.arenaBox().equals(bossRoom(p).box()),
                 RiftScenario::mobsState);
+        r.expect("здоровье босса Цитадели ×4 (без множителя заместителей)", 5, p -> p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss
+                        // потолок атрибута здоровья в игре — 1024 (Страж 280 × 4 = 1120 упирается в него)
+                        && Math.abs(boss.getMaxHealth() - Math.min(1024, boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).getBaseValue() * 4)) < 0.01,
+                RiftScenario::mobsState);
+        r.expect("перегрузка Стража в зале босса: клетки и на полу, и на помосте", 5, p -> {
+            var room = bossRoom(p);
+            var s = com.moonDark.entity.ModEntities.STRAZH_CITADELI.get().create(p.serverLevel());
+            s.setArena(room.box(), room.spawns());
+            var cells = new java.util.ArrayList<>(s.overloadCells(false));
+            cells.addAll(s.overloadCells(true));
+            s.discard();
+            long raised = cells.stream().filter(c -> c.getY() > room.box().minY()).count();
+            boolean standable = cells.stream().allMatch(c -> !p.level().getBlockState(c).isAir()
+                    && p.level().getBlockState(c.above()).getCollisionShape(p.level(), c.above()).isEmpty());
+            return cells.size() > 400 && raised > 20 && standable;
+        }, p -> "");
         r.waitTicks(20);
         r.shot("dungeon_boss");
         r.server("убить босса", p -> ((Mob) p.serverLevel().getEntity(inst(p).boss())).kill());
@@ -222,6 +239,8 @@ final class RiftScenario {
             return filled == 3;
         }, RiftScenario::mobsState);
         r.expect("Монарх получил Жемчужины Пустоты", 5, p -> pearls(p) >= 1, p -> "жемчужин " + pearls(p));
+        r.expect("Осколок Печати Кастелана — лично", 5, p -> p.getInventory().countItem(com.moonDark.item.Items.SEAL_SHARD_CASTELLAN.get()) == 1,
+                p -> "осколков " + p.getInventory().countItem(com.moonDark.item.Items.SEAL_SHARD_CASTELLAN.get()));
         r.expect("трещина выхода в зале", 5, p -> !p.serverLevel().getEntitiesOfClass(RiftEntity.class,
                 bossRoom(p).inside(), RiftEntity::isExit).isEmpty(), RiftScenario::mobsState);
         r.server("не-Монарху жемчужины не выдаются", p -> {

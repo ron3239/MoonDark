@@ -18,6 +18,9 @@ import software.bernie.geckolib.model.data.EntityModelData;
  */
 public class CastellanModel<T extends CastellanConstruct> extends GeoModel<T> {
 
+    /** Кости, которые бой может убрать: знамя и щит Командора, кольца Эгиды Стража. */
+    private static final String[] HIDEABLE = {"banner", "shield", "rings"};
+
     private static ResourceLocation rl(String path) {
         return ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, path);
     }
@@ -40,6 +43,10 @@ public class CastellanModel<T extends CastellanConstruct> extends GeoModel<T> {
 
     @Override
     public void setCustomAnimations(T animatable, long instanceId, AnimationState<T> state) {
+        for (String name : HIDEABLE) {
+            GeoBone bone = getAnimationProcessor().getBone(name);
+            if (bone != null) bone.setHidden(animatable.boneHidden(name));
+        }
         GeoBone head = getAnimationProcessor().getBone("head");
         EntityModelData data = state.getData(DataTickets.ENTITY_MODEL_DATA);
         if (head == null || data == null) return;

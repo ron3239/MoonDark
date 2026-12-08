@@ -97,18 +97,43 @@ public class MonarchStats {
      */
     public boolean addXp(int amount) {
         if (amount <= 0) return false;
-        this.totalXp += amount;
+        if (promotionReady()) return false; // В14: сверх полной шкалы 49 уровня опыт не начисляется
         this.dirty = true;
-        if (level >= MonarchLeveling.MAX_LEVEL) return false;
+        if (level >= MonarchLeveling.MAX_LEVEL) {
+            this.totalXp += amount;
+            return false;
+        }
         this.xp += amount;
         boolean leveledUp = false;
         while (level < MonarchLeveling.MAX_LEVEL && xp >= MonarchLeveling.xpToNext(level)) {
+            if (level == MonarchLeveling.PROMOTION_LEVEL) {
+                // Порог: дальше — только Печатью Повышения, шкала остаётся полной
+                int over = xp - MonarchLeveling.xpToNext(level);
+                amount -= over;
+                xp = MonarchLeveling.xpToNext(level);
+                break;
+            }
             xp -= MonarchLeveling.xpToNext(level);
             level++;
             leveledUp = true;
         }
+        this.totalXp += amount;
         if (level >= MonarchLeveling.MAX_LEVEL) xp = 0;
         return leveledUp;
+    }
+
+    /** 49 уровень и полная шкала: дальше — только Печатью Повышения. */
+    public boolean promotionReady() {
+        return level == MonarchLeveling.PROMOTION_LEVEL && xp >= MonarchLeveling.xpToNext(level);
+    }
+
+    /** Повышение Печатью: 49 → 50. */
+    public boolean promote() {
+        if (!promotionReady()) return false;
+        level = MonarchLeveling.PROMOTION_LEVEL + 1;
+        xp = 0;
+        dirty = true;
+        return true;
     }
 
     /** Установить уровень (для команд): опыт внутри уровня обнуляется. */

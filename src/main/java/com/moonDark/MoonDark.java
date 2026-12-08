@@ -33,6 +33,7 @@ public class MoonDark {
         com.moonDark.hackvisual.ShadowMark.ATTACHMENTS.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         Items.ITEMS.register(modEventBus);
+        com.moonDark.item.PromotionSealRecipe.SERIALIZERS.register(modEventBus);
         ModParticles.PARTICLES.register(modEventBus);
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);

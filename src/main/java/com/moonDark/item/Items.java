@@ -36,6 +36,10 @@ public class Items {
 
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> PORSHNEVOY_TARAN_SPAWN_EGG = ITEMS.register("porshnevoy_taran_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.PORSHNEVOY_TARAN, 0xC8C4BC, 0xD4A840, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> KOMANDOR_AVTOMAT_SPAWN_EGG = ITEMS.register("komandor_avtomat_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.KOMANDOR_AVTOMAT, 0xF2F0EA, 0xB83A2E, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> STRAZH_CITADELI_SPAWN_EGG = ITEMS.register("strazh_citadeli_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.STRAZH_CITADELI, 0xF2F0EA, 0x4FD8FF, new Item.Properties()));
 
     /** Пыль Малхора: вход в данж 40-го дня через сон. */
     public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
@@ -46,6 +50,26 @@ public class Items {
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
 
     /** Жемчужина Пустоты: награда разлома только Монарху; тратится в Скриптории на навыки (этап 5а). */
+    // ===== Повышение (этап 4.4) =====
+
+    public static final DeferredItem<SealShardItem> SEAL_SHARD_CASTELLAN = ITEMS.register("seal_shard_castellan",
+            () -> new SealShardItem(com.moonDark.rift.RiftTheme.CASTELLAN));
+    public static final DeferredItem<SealShardItem> SEAL_SHARD_ASKADAR = ITEMS.register("seal_shard_askadar",
+            () -> new SealShardItem(com.moonDark.rift.RiftTheme.ASKADAR));
+    public static final DeferredItem<SealShardItem> SEAL_SHARD_MALKHOR = ITEMS.register("seal_shard_malkhor",
+            () -> new SealShardItem(com.moonDark.rift.RiftTheme.MALKHOR));
+    public static final DeferredItem<PromotionSealItem> PROMOTION_SEAL = ITEMS.register("promotion_seal",
+            PromotionSealItem::new);
+
+    /** Осколок Печати темы. */
+    public static SealShardItem sealShard(com.moonDark.rift.RiftTheme theme) {
+        return switch (theme) {
+            case CASTELLAN -> SEAL_SHARD_CASTELLAN.get();
+            case ASKADAR -> SEAL_SHARD_ASKADAR.get();
+            case MALKHOR -> SEAL_SHARD_MALKHOR.get();
+        };
+    }
+
     public static final DeferredItem<Item> VOID_PEARL = ITEMS.register("void_pearl",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)) {
                 @Override

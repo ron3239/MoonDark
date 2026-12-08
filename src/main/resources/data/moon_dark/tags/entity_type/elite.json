@@ -5,6 +5,8 @@
     "minecraft:warden",
     "minecraft:elder_guardian",
     "minecraft:wither",
-    "minecraft:ender_dragon"
+    "minecraft:ender_dragon",
+    "moon_dark:komandor_avtomat",
+    "moon_dark:strazh_citadeli"
   ]
 }

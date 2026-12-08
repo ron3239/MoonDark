@@ -51,7 +51,9 @@ public class MonarchEvents {
         MonarchStats monarch = MonarchManager.get(player);
 
         int xpToNext = monarch.getXpForNextLevel();
-        if (xpToNext > 0) {
+        if (monarch.promotionReady()) {
+            player.displayClientMessage(Component.translatable("message.moon_dark.promotion.need_seal"), true);
+        } else if (xpToNext > 0) {
             player.displayClientMessage(
                     Component.literal("§7+§f" + xpGain + " §7XP §8(§f" +
                             monarch.getXp() + "§7/§f" + (monarch.getXp() + xpToNext) + "§8)"),

@@ -100,7 +100,7 @@ public class PorshnevoyTaran extends CastellanConstruct {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        return super.hurt(source, stunned > 0 ? amount * STUNNED_DAMAGE : amount);
+        return super.hurt(source, stunned > 0 ? scaleDamage(source, amount, STUNNED_DAMAGE) : amount);
     }
 
     void stun() {

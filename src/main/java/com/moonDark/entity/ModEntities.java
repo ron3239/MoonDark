@@ -168,4 +168,22 @@ public class ModEntities {
                             .clientTrackingRange(10)
                             .build("porshnevoy_taran"));
 
+    // ===== Боссы разлома Кастелана (этап 4.4) =====
+
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.KomandorAvtomat>> KOMANDOR_AVTOMAT =
+            ENTITIES.register("komandor_avtomat",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.KomandorAvtomat>of(com.moonDark.rift.castellan.KomandorAvtomat::new, MobCategory.MONSTER)
+                            .sized(1.4f, 3.0f)
+                            .clientTrackingRange(12)
+                            .fireImmune()
+                            .build("komandor_avtomat"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.castellan.StrazhCitadeli>> STRAZH_CITADELI =
+            ENTITIES.register("strazh_citadeli",
+                    () -> EntityType.Builder.<com.moonDark.rift.castellan.StrazhCitadeli>of(com.moonDark.rift.castellan.StrazhCitadeli::new, MobCategory.MONSTER)
+                            .sized(2.2f, 4.0f)
+                            .clientTrackingRange(12)
+                            .fireImmune()
+                            .build("strazh_citadeli"));
+
 }

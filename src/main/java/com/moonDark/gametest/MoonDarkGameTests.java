@@ -88,6 +88,24 @@ public class MoonDarkGameTests {
         helper.succeed();
     }
 
+    /** Порог повышения (этап 4.4): без Печати уровень не растёт выше 49, опыт сверх шкалы не копится. */
+    @GameTest(template = PLATFORM)
+    public static void promotionGateAt49(GameTestHelper helper) {
+        com.moonDark.player.MonarchStats stats = new com.moonDark.player.MonarchStats();
+        stats.setLevel(48);
+        stats.addXp(50_000_000);
+        helper.assertTrue(stats.getLevel() == 49, "Опыт поднимает только до 49, а не " + stats.getLevel());
+        helper.assertTrue(stats.promotionReady(), "На 49 со всей шкалой — нужна печать");
+        int total = stats.getTotalXp();
+        helper.assertFalse(stats.addXp(1000), "Сверх шкалы уровень не растёт");
+        helper.assertTrue(stats.getTotalXp() == total, "Опыт сверх шкалы не начисляется (В14)");
+        helper.assertTrue(stats.promote() && stats.getLevel() == 50 && stats.getXp() == 0, "Печать: 49 → 50");
+        helper.assertFalse(stats.promote(), "Второй раз печать не нужна");
+        stats.addXp(50_000_000);
+        helper.assertTrue(stats.getLevel() > 50, "После 50 опыт снова поднимает уровень");
+        helper.succeed();
+    }
+
     /** Ветви «Охота» и «Легион» (правки 6): места в коллекции, шанс взлома, опыт, бонусы воинов. */
     @GameTest(template = PLATFORM)
     public static void huntAndLegionBranchesWork(GameTestHelper helper) {

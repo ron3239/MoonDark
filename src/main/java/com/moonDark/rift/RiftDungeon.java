@@ -134,10 +134,11 @@ public final class RiftDungeon {
         return out;
     }
 
-    /** Босс темы (заместитель до этапа 4.4). */
-    static EntityType<? extends Mob> boss(RiftTheme theme) {
+    /** Босс темы: у Кастелана — Командор-автомат или Страж Цитадели наугад (геймкарта); у прочих — заместители. */
+    static EntityType<? extends Mob> boss(RiftTheme theme, RandomSource random) {
         return switch (theme) {
-            case CASTELLAN -> EntityType.WITHER_SKELETON;
+            case CASTELLAN -> random.nextBoolean() ? com.moonDark.entity.ModEntities.KOMANDOR_AVTOMAT.get()
+                    : com.moonDark.entity.ModEntities.STRAZH_CITADELI.get();
             case ASKADAR -> EntityType.RAVAGER;
             case MALKHOR -> EntityType.EVOKER;
         };
@@ -433,8 +434,10 @@ public final class RiftDungeon {
         java.util.Collections.shuffle(spots, new java.util.Random(random.nextLong()));
         if (room.boss()) {
             BlockPos at = room.bossSpot != null ? room.bossSpot : room.center().offset(0, 0, 3);
-            Mob boss = spawn(level, instance, boss(instance.theme), at, true);
+            Mob boss = spawn(level, instance, boss(instance.theme, random), at, true);
             if (boss != null) {
+                // Босс Цитадели воюет с залом: границы и метки появления — его арена
+                if (boss instanceof com.moonDark.rift.castellan.CastellanBoss castellan) castellan.setArena(room.box, room.spawns);
                 instance.boss = boss.getUUID();
                 room.mobs.add(boss.getUUID());
                 boss.setCustomName(Component.translatable("rift.moon_dark.boss", boss.getType().getDescription()));
@@ -488,7 +491,8 @@ public final class RiftDungeon {
         }
         mob.setPersistenceRequired();
         AttributeInstance health = mob.getAttribute(Attributes.MAX_HEALTH);
-        double mult = healthMultiplier(instance, boss);
+        // Боссы Цитадели со своим здоровьем — без множителя заместителей (только стадия и группа)
+        double mult = healthMultiplier(instance, boss && !(mob instanceof com.moonDark.rift.castellan.CastellanBoss));
         if (health != null && mult > 1) {
             health.addPermanentModifier(new AttributeModifier(HEALTH_ID, mult - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
@@ -526,8 +530,10 @@ public final class RiftDungeon {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
             if (player == null) {
                 manager.addPendingPearls(uuid, pearls); // при входе — если Монарх
+                manager.addPendingShard(uuid, instance.theme);
             } else {
                 givePearls(player, pearls);
+                giveShard(player, instance.theme);
             }
         }
     }
@@ -574,6 +580,14 @@ public final class RiftDungeon {
         player.sendSystemMessage(Component.translatable("message.moon_dark.rift.pearls", count));
     }
 
+    /** Осколок Печати темы — лично каждому участнику, не в общий лут (геймкарта). */
+    public static void giveShard(ServerPlayer player, RiftTheme theme) {
+        ItemStack stack = new ItemStack(Items.sealShard(theme));
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+        player.sendSystemMessage(Component.translatable("message.moon_dark.rift.seal_shard",
+                Component.translatable("item.moon_dark.seal_shard_" + theme.id())));
+    }
+
     // ===== Полоса здоровья босса =====
 
     static void tickBossBars(MinecraftServer server, RiftManager manager) {
@@ -594,6 +608,9 @@ public final class RiftDungeon {
                 BOSS_BARS.put(instance.id, bar);
             }
             bar.setProgress(boss.getHealth() / boss.getMaxHealth());
+            if (boss instanceof com.moonDark.rift.castellan.CastellanBoss castellan) {
+                bar.setName(Component.translatable("rift.moon_dark.boss_phase", boss.getDisplayName(), castellan.phase() + 1));
+            }
             for (UUID uuid : instance.participants) {
                 ServerPlayer player = server.getPlayerList().getPlayer(uuid);
                 if (player == null) continue;

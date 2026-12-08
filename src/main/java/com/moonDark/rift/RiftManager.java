@@ -56,6 +56,8 @@ public final class RiftManager extends SavedData {
     private final Map<UUID, CompoundTag> pendingReturns = new LinkedHashMap<>();
     /** Жемчужины участников, отключившихся к смерти босса: выдаются при входе, если игрок — Монарх. */
     private final Map<UUID, Integer> pendingPearls = new LinkedHashMap<>();
+    /** Осколки Печати тем тем, кого не было в сети при победе над боссом. */
+    private final Map<UUID, List<RiftTheme>> pendingShards = new LinkedHashMap<>();
 
     public static RiftManager get(MinecraftServer server) {
         return server.overworld().getDataStorage()
@@ -262,11 +264,21 @@ public final class RiftManager extends SavedData {
         setDirty();
     }
 
+    void addPendingShard(UUID player, RiftTheme theme) {
+        pendingShards.computeIfAbsent(player, k -> new ArrayList<>()).add(theme);
+        setDirty();
+    }
+
     /** Вход в игру: разлом закрылся без игрока — он у трещины входа (или в точке появления мира). */
     public void onLogin(ServerPlayer player) {
         Integer pearls = pendingPearls.remove(player.getUUID());
         if (pearls != null) {
             RiftDungeon.givePearls(player, pearls);
+            setDirty();
+        }
+        List<RiftTheme> shards = pendingShards.remove(player.getUUID());
+        if (shards != null) {
+            for (RiftTheme theme : shards) RiftDungeon.giveShard(player, theme);
             setDirty();
         }
         if (!isRiftLevel(player.level())) return;
@@ -303,6 +315,13 @@ public final class RiftManager extends SavedData {
         CompoundTag pearls = new CompoundTag();
         pendingPearls.forEach((uuid, count) -> pearls.putInt(uuid.toString(), count));
         tag.put("PendingPearls", pearls);
+        CompoundTag shards = new CompoundTag();
+        pendingShards.forEach((uuid, owed) -> {
+            ListTag themes = new ListTag();
+            for (RiftTheme theme : owed) themes.add(net.minecraft.nbt.StringTag.valueOf(theme.id()));
+            shards.put(uuid.toString(), themes);
+        });
+        tag.put("PendingShards", shards);
         return tag;
     }
 
@@ -317,6 +336,12 @@ public final class RiftManager extends SavedData {
         for (String key : returns.getAllKeys()) manager.pendingReturns.put(UUID.fromString(key), returns.getCompound(key));
         CompoundTag pearls = tag.getCompound("PendingPearls");
         for (String key : pearls.getAllKeys()) manager.pendingPearls.put(UUID.fromString(key), pearls.getInt(key));
+        CompoundTag shards = tag.getCompound("PendingShards");
+        for (String key : shards.getAllKeys()) {
+            List<RiftTheme> list = new ArrayList<>();
+            for (Tag t : shards.getList(key, Tag.TAG_STRING)) list.add(RiftTheme.byId(t.getAsString()));
+            if (!list.isEmpty()) manager.pendingShards.put(UUID.fromString(key), list);
+        }
         return manager;
     }
 }

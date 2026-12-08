@@ -26,6 +26,8 @@ public final class MonarchLeveling {
 
     public static final int MIN_LEVEL = 1;
     public static final int MAX_LEVEL = 100;
+    /** Порог повышения (геймкарта): с 49 на 50 — только Печатью Повышения. */
+    public static final int PROMOTION_LEVEL = 49;
 
     /** Боссы из общего тега модов. */
     public static final TagKey<EntityType<?>> BOSSES =
