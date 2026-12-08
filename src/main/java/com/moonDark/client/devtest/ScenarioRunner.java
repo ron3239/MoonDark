@@ -41,18 +41,27 @@ import java.util.function.Predicate;
 public final class ScenarioRunner {
 
     public static final String SCENARIO = System.getProperty("moondark.scenario", "");
+    /**
+     * Очередь сценариев (правки 8: реже открывать игру): {@code -Pscenario=domain,growth,travel} проходит
+     * все за один запуск — после каждого выход в меню и новый мир под следующий.
+     */
+    private static final Deque<String> QUEUE = new ArrayDeque<>(SCENARIO.isEmpty() ? List.of() : List.of(SCENARIO.split(",")));
+    /** Сценарий, который идёт сейчас. */
+    private static String current = QUEUE.isEmpty() ? "" : QUEUE.peek().trim();
 
     /** Сценарии по имени. */
-    private static final Map<String, Consumer<ScenarioRunner>> SCENARIOS = Map.of(
-            "dungeon", DungeonScenario::build,
-            "monarch", MonarchScenario::build,
-            "hack", HackScenario::build,
-            "army", ArmyScenario::build,
-            "growth", GrowthScenario::build,
-            "rift", RiftScenario::build,
-            "domain", DomainScenario::build,
-            "castellan", CastellanScenario::build,
-            "boss", BossScenario::build);
+    private static final Map<String, Consumer<ScenarioRunner>> SCENARIOS = Map.ofEntries(
+            Map.entry("dungeon", DungeonScenario::build),
+            Map.entry("monarch", MonarchScenario::build),
+            Map.entry("hack", HackScenario::build),
+            Map.entry("army", ArmyScenario::build),
+            Map.entry("growth", GrowthScenario::build),
+            Map.entry("rift", RiftScenario::build),
+            Map.entry("domain", DomainScenario::build),
+            Map.entry("castellan", CastellanScenario::build),
+            Map.entry("boss", BossScenario::build),
+            Map.entry("travel", TravelScenario::build),
+            Map.entry("model", ModelScenario::build));
 
     private interface Step {
         /** @return true, когда шаг закончен */
@@ -112,7 +121,9 @@ public final class ScenarioRunner {
                     new LevelSettings(name, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true, new GameRules(),
                             WorldDataConfiguration.DEFAULT),
                     new WorldOptions(1L, false, false),
-                    r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value()
+                    // Переходы между измерениями проверяются на обычном рельефе, остальное — на плоском мире
+                    r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(
+                                    "travel".equals(current) ? WorldPresets.NORMAL : WorldPresets.FLAT).value()
                             .createWorldDimensions(),
                     new TitleScreen());
             return;
@@ -121,11 +132,11 @@ public final class ScenarioRunner {
         if (server == null || mc.level == null) return;
         if (worldTicks++ == 40) {
             instance = new ScenarioRunner();
-            instance.outDir = new File(mc.gameDirectory, "scenario/" + SCENARIO);
+            instance.outDir = new File(mc.gameDirectory, "scenario/" + current);
             instance.outDir.mkdirs();
-            Consumer<ScenarioRunner> builder = SCENARIOS.get(SCENARIO);
+            Consumer<ScenarioRunner> builder = SCENARIOS.get(current);
             if (builder == null) {
-                instance.fail("сценарий", "нет сценария " + SCENARIO);
+                instance.fail("сценарий", "нет сценария " + current);
             } else {
                 builder.accept(instance);
             }
@@ -164,9 +175,22 @@ public final class ScenarioRunner {
         } catch (Exception e) {
             MoonDark.LOGGER.error("Сценарий: не записать отчёт", e);
         }
-        MoonDark.LOGGER.info("Сценарий {} завершён, провалов: {}", SCENARIO, failures);
+        MoonDark.LOGGER.info("Сценарий {} завершён, провалов: {}", current, failures);
         outDir = null;
-        mc.stop();
+        QUEUE.poll();
+        if (QUEUE.isEmpty()) {
+            mc.stop();
+            return;
+        }
+        // Следующий сценарий: выйти из мира в меню и создать новый мир
+        current = QUEUE.peek().trim();
+        instance = null;
+        worldTicks = 0;
+        worldRequested = false;
+        titleSeen = false;
+        if (mc.level != null) mc.level.disconnect();
+        mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.literal("…")));
+        mc.setScreen(new TitleScreen());
     }
 
     // ==================== API СЦЕНАРИЯ ====================
@@ -266,7 +290,7 @@ public final class ScenarioRunner {
             }
             if (t < 2 || t - restoredAt < 20 && restoredAt >= 0) return false;
             restoredAt = -1;
-            Screenshot.grab(mc.gameDirectory, "../scenario/" + SCENARIO + "/" + name + ".png",
+            Screenshot.grab(mc.gameDirectory, "../scenario/" + current + "/" + name + ".png",
                     mc.getMainRenderTarget(), msg -> {
                     });
             return true;

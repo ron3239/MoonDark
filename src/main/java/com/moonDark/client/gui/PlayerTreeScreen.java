@@ -24,29 +24,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Развитие игрока (правки 3, п. 4.1–4.3; правки 4: дерево у игрока, а не у воинов).
- * Слева — игрок (смотрит на курсор), уровень, очки и текущие характеристики с прибавкой дерева;
- * справа — пять ветвей строками, узлы ветви слева направо.
- * Узел: доступен (яркая рамка), вложен до конца (золотая), открыт, но очков нет (тусклая),
- * закрыт (затемнён). ЛКМ — вложить очко, Shift+ЛКМ — пять. Вложение проверяет сервер.
+ * Развитие Монарха (правки 8: дерево с ветвями и развилками).
+ * Слева — игрок (смотрит на курсор), уровень, очки и текущие характеристики: подпись слева, значение
+ * справа, прибавка дерева — в подсказке строки. Справа — дерево: узлы-значки на сетке, ветви соединены
+ * линиями «коленом» цветом ствола; под узлом — вложено/всего. Названия, описания и условия — во
+ * всплывающей подсказке, поэтому текст не выходит за границы узлов на любом масштабе интерфейса.
+ * ЛКМ — вложить ранг, Shift+ЛКМ — до пяти. Вложение проверяет сервер.
  */
 public class PlayerTreeScreen extends Screen {
 
     private static final int W = 288;
-    private static final int H = 132;
+    private static final int H = 150;
     /** Окно шире прочих: та же крупность пикселя на 1920 и 2560, что у окна коллекции. */
     private static final double WIDTH_SHARE = 0.6;
 
     private static final float INFO_X = 6, INFO_W = 76;
-    private static final float TREE_X = 88, LABEL_W = 30, TIER_W = 54.5F;
-    private static final float ROW_TOP = 19, ROW_STEP = 19, NODE = 14, LINK_W = 6;
-    private static final float BTN_Y = 117, BTN_H = 11;
+    private static final float TREE_X = 90, TREE_Y = 20, COL_STEP = 24, ROW_STEP = 16, NODE = 12;
+    private static final float BTN_Y = H - 14, BTN_H = 10;
 
     private static final float TITLE_TEXT = 0.5F;
     private static final float BODY_TEXT = 0.4F;
-    private static final float SMALL_TEXT = 0.36F;
-    private static final float INFO_TEXT = 0.5F;
-    private static final float NODE_TEXT = 0.42F;
+    private static final float SMALL_TEXT = 0.33F;
+    private static final float INFO_TEXT = 0.42F;
 
     private static final int COLOR_MAXED = 0xFFE0B040;
     private static final int COLOR_AVAILABLE = 0xFFC080FF;
@@ -113,6 +112,16 @@ public class PlayerTreeScreen extends Screen {
         String points = tr("free_points", (free > 0 ? "§a" : "§f") + free + "§7");
         layout.text(graphics, font, "§7" + points, W - 6 - layout.textWidth(font, points, BODY_TEXT), 5, BODY_TEXT, 80, 0xFFFFFFFF);
 
+        // Легенда стволов — цвет ветвей дерева
+        float lx = 52;
+        for (PlayerTreeNode.Branch branch : PlayerTreeNode.Branch.values()) {
+            String name = Component.translatable("tree.moon_dark.branch." + branch.id()).getString();
+            layout.fill(graphics, lx, 6, lx + 3, 9, branch.color());
+            float tw = Math.min(26, layout.textWidth(font, name, SMALL_TEXT));
+            layout.text(graphics, font, "§7" + name, lx + 4, 5.8F, SMALL_TEXT, tw, 0xFFFFFFFF);
+            lx += 4 + tw + 4;
+        }
+
         renderInfo(graphics, player, mouseX, mouseY);
         PlayerTreeNode hovered = renderTree(graphics, mouseX, mouseY);
 
@@ -138,43 +147,50 @@ public class PlayerTreeScreen extends Screen {
         info(graphics, "§7" + tr("spent_line", "§f" + stats.getTreeSpent() + "§7", "§f" + PlayerTree.totalPoints(stats) + "§7"), y);
         y += line + 1.2F;
 
-        // Текущие значения атрибутов (с прибавкой дерева; в скобках — сколько дало дерево)
-        stat(graphics, "health", "§c" + fmt(player.getMaxHealth()), PlayerTreeNode.VITALITY, y);
+        // Текущие значения атрибутов: подпись слева, значение справа (с прибавкой дерева в скобках)
+        final PlayerTreeNode.Effect E = null;
+        stat(graphics, "health", "§c" + fmt(player.getMaxHealth()), PlayerTreeNode.Effect.MAX_HEALTH, y);
         y += line;
-        stat(graphics, "damage", "§6" + fmt(player.getAttributeValue(Attributes.ATTACK_DAMAGE)), PlayerTreeNode.STRENGTH, y);
+        stat(graphics, "damage", "§6" + fmt(player.getAttributeValue(Attributes.ATTACK_DAMAGE)), PlayerTreeNode.Effect.MELEE_DAMAGE, y);
         y += line;
-        stat(graphics, "attack_speed", "§e" + fmt(player.getAttributeValue(Attributes.ATTACK_SPEED)), PlayerTreeNode.FEROCITY, y);
+        stat(graphics, "attack_speed", "§e" + fmt(player.getAttributeValue(Attributes.ATTACK_SPEED)), PlayerTreeNode.Effect.ATTACK_SPEED, y);
         y += line;
-        stat(graphics, "toughness", "§f" + fmt(player.getAttributeValue(Attributes.ARMOR)) + " / "
-                + fmt(player.getAttributeValue(Attributes.ARMOR_TOUGHNESS)), PlayerTreeNode.TOUGHNESS, y);
+        stat(graphics, "toughness", "§f" + fmt(player.getAttributeValue(Attributes.ARMOR)) + "/"
+                + fmt(player.getAttributeValue(Attributes.ARMOR_TOUGHNESS)), PlayerTreeNode.Effect.TOUGHNESS, y);
         y += line;
         stat(graphics, "knockback", "§f" + Math.round(player.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) * 100) + "%",
-                PlayerTreeNode.STEADFAST, y);
+                PlayerTreeNode.Effect.KNOCKBACK, y);
         y += line;
-        stat(graphics, "speed", "§b" + String.format("%.3f", player.getAttributeValue(Attributes.MOVEMENT_SPEED)), PlayerTreeNode.SWIFTNESS, y);
+        stat(graphics, "speed", "§b" + String.format("%.3f", player.getAttributeValue(Attributes.MOVEMENT_SPEED)), PlayerTreeNode.Effect.MOVE_SPEED, y);
         y += line;
-        stat(graphics, "aura", "§d" + fmt(player.getMaxAbsorption()), PlayerTreeNode.DEEP_AURA, y);
+        stat(graphics, "aura", "§d" + fmt(player.getMaxAbsorption()), PlayerTreeNode.Effect.AURA, y);
         y += line;
-        stat(graphics, "lifesteal", "§a" + effect(PlayerTreeNode.LIFESTEAL, stats.getTreeRank(PlayerTreeNode.LIFESTEAL)), null, y);
+        stat(graphics, "lifesteal", "§a" + effectText(PlayerTreeNode.Effect.LIFESTEAL, PlayerTree.sum(stats, PlayerTreeNode.Effect.LIFESTEAL)), E, y);
         y += line;
-        stat(graphics, "army_cooldown", "§a" + effect(PlayerTreeNode.QUICK_RETURN, stats.getTreeRank(PlayerTreeNode.QUICK_RETURN)), null, y);
+        stat(graphics, "army_cooldown", "§a" + effectText(PlayerTreeNode.Effect.COOLDOWN, PlayerTree.sum(stats, PlayerTreeNode.Effect.COOLDOWN)), E, y);
         y += line;
-        stat(graphics, "xp", "§a" + effect(PlayerTreeNode.HARVEST, stats.getTreeRank(PlayerTreeNode.HARVEST)), null, y);
+        stat(graphics, "xp", "§a" + effectText(PlayerTreeNode.Effect.XP, PlayerTree.sum(stats, PlayerTreeNode.Effect.XP)), E, y);
         y += line;
-        stat(graphics, "execution", "§a" + effect(PlayerTreeNode.EXECUTION, stats.getTreeRank(PlayerTreeNode.EXECUTION)), null, y);
+        stat(graphics, "execution", "§a" + effectText(PlayerTreeNode.Effect.EXECUTION, PlayerTree.sum(stats, PlayerTreeNode.Effect.EXECUTION)), E, y);
         y += line;
-        stat(graphics, "hack", "§d" + String.format("%.1f%%", stats.getHackChance() * 100), PlayerTreeNode.INSTINCT, y);
+        stat(graphics, "hack", "§d" + String.format("%.1f%%", stats.getHackChance() * 100), PlayerTreeNode.Effect.HACK, y);
         y += line;
-        stat(graphics, "warriors", "§c❤ +" + Math.round(stats.getHealthBonus() * 100) + "% §6⚔ +"
-                + Math.round(stats.getDamageBonus() * 100) + "%", null, y);
+        stat(graphics, "warriors", "§c❤+" + Math.round(stats.getHealthBonus() * 100) + "% §6⚔+"
+                + Math.round(stats.getDamageBonus() * 100) + "%", E, y);
         y += line;
-        stat(graphics, "collection", "§f" + stats.getArmyLimit(), PlayerTreeNode.LEGION_SIZE, y);
+        stat(graphics, "collection", "§f" + stats.getArmyLimit(), PlayerTreeNode.Effect.ARMY_LIMIT, y);
     }
 
-    private void stat(GuiGraphics graphics, String key, String value, @Nullable PlayerTreeNode node, float y) {
-        String bonus = "";
-        if (node != null && stats.getTreeRank(node) > 0) bonus = " §d(" + effect(node, stats.getTreeRank(node)) + ")";
-        info(graphics, "§7" + tr("stat." + key) + " " + value + bonus, y);
+    /** Строка характеристики: подпись слева, значение справа; обе части сжимаются, но не залезают друг на друга. */
+    private void stat(GuiGraphics graphics, String key, String value, @Nullable PlayerTreeNode.Effect effect, float y) {
+        if (effect != null) {
+            double v = PlayerTree.sum(stats, effect);
+            if (v > 0) value += " §d(" + effectText(effect, v) + ")";
+        }
+        String label = "§7" + tr("stat." + key);
+        float valueW = Math.min(INFO_W * 0.62F, layout.textWidth(font, value, INFO_TEXT));
+        layout.text(graphics, font, label, INFO_X, y, INFO_TEXT, INFO_W - valueW - 2, 0xFFFFFFFF);
+        layout.text(graphics, font, value, INFO_X + INFO_W - valueW, y, INFO_TEXT, valueW, 0xFFFFFFFF);
     }
 
     private static String fmt(double value) {
@@ -189,28 +205,25 @@ public class PlayerTreeScreen extends Screen {
     @Nullable
     private PlayerTreeNode renderTree(GuiGraphics graphics, int mouseX, int mouseY) {
         PlayerTreeNode hovered = null;
-        // Ветвь — строка: название слева, узлы слева направо
-        for (PlayerTreeNode.Branch branch : PlayerTreeNode.Branch.values()) {
-            float y = ROW_TOP + branch.ordinal() * ROW_STEP;
-            if (branch.ordinal() > 0) layout.fill(graphics, TREE_X, y - 2.5F, W - 6, y - 2, 0xFF3A2A48);
-            layout.text(graphics, font, "§l" + Component.translatable("tree.moon_dark.branch." + branch.id()).getString(),
-                    TREE_X, y + (NODE - layout.textHeight(BODY_TEXT)) / 2, BODY_TEXT, LABEL_W - 1, 0xFFB8A8D0);
-        }
-        // Связь с предыдущим узлом: стрелка и сколько очков в нём нужно
+        // Ветви: от правого края родителя «коленом» к левому краю ребёнка. Цвет ствола — если родитель
+        // вложен до конца (путь открыт), иначе серый
         for (PlayerTreeNode node : PlayerTreeNode.values()) {
-            if (node.parent() == null) continue;
-            boolean open = PlayerTree.unlocked(stats, node);
-            float x = boxX(node);
-            float my = boxY(node) + NODE / 2;
-            layout.fill(graphics, x - LINK_W + 0.5F, my - 0.5F, x, my + 0.5F, open ? COLOR_AVAILABLE : COLOR_LOCKED);
-            layout.text(graphics, font, (open ? "§d" : "§8") + node.parentRank(), x - LINK_W + 1, my - 1.5F - layout.textHeight(SMALL_TEXT),
-                    SMALL_TEXT, LINK_W, 0xFFFFFFFF);
+            for (PlayerTreeNode parent : node.parents()) {
+                boolean open = stats.getTreeRank(parent) >= parent.maxRank();
+                int color = open ? node.branch().color() : COLOR_LOCKED;
+                float px = boxX(parent) + NODE, py = boxY(parent) + NODE / 2;
+                float cx = boxX(node), cy = boxY(node) + NODE / 2;
+                float mid = cx - (COL_STEP - NODE) / 2;
+                hLine(graphics, px, mid, py, color);
+                vLine(graphics, mid, py, cy, color);
+                hLine(graphics, mid, cx, cy, color);
+            }
         }
         for (PlayerTreeNode node : PlayerTreeNode.values()) {
             float x = boxX(node);
             float y = boxY(node);
             PlayerTree.State state = PlayerTree.state(stats, node);
-            boolean hover = layout.inside(mouseX, mouseY, x, y, x + TIER_W - LINK_W - 1, y + NODE);
+            boolean hover = layout.inside(mouseX, mouseY, x, y, x + NODE, y + NODE);
             if (hover) hovered = node;
             int border = switch (state) {
                 case MAXED -> COLOR_MAXED;
@@ -218,50 +231,62 @@ public class PlayerTreeScreen extends Screen {
                 case NO_POINTS -> COLOR_OPEN;
                 case LOCKED -> COLOR_LOCKED;
             };
+            boolean key = node.maxRank() == 1 && node.cost() >= 3;
+            if (key) layout.fill(graphics, x - 1, y - 1, x + NODE + 1, y + NODE + 1, state == PlayerTree.State.LOCKED ? 0xFF2A2430 : node.branch().color());
             layout.fill(graphics, x, y, x + NODE, y + NODE, 0xFF0A060E);
-            layout.fill(graphics, x + 1, y + 1, x + NODE - 1, y + NODE - 1, hover && state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : border);
-            layout.fill(graphics, x + 2, y + 2, x + NODE - 2, y + NODE - 2, state == PlayerTree.State.LOCKED ? 0xFF16121A : 0xFF2A1E34);
-            layout.item(graphics, icon(node), x + 3, y + 3, NODE - 6);
+            layout.fill(graphics, x + 0.5F, y + 0.5F, x + NODE - 0.5F, y + NODE - 0.5F, hover && state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : border);
+            layout.fill(graphics, x + 1.5F, y + 1.5F, x + NODE - 1.5F, y + NODE - 1.5F, state == PlayerTree.State.LOCKED ? 0xFF16121A : 0xFF2A1E34);
+            layout.item(graphics, icon(node), x + 2, y + 2, NODE - 4);
             if (state == PlayerTree.State.LOCKED) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(0, 0, 250); // поверх иконки предмета
-                layout.fill(graphics, x + 2, y + 2, x + NODE - 2, y + NODE - 2, 0xB0101010);
+                layout.fill(graphics, x + 1.5F, y + 1.5F, x + NODE - 1.5F, y + NODE - 1.5F, 0xB0101010);
                 graphics.pose().popPose();
             }
-            float tx = x + NODE + 1.5F;
-            float tw = TIER_W - LINK_W - NODE - 2.5F;
-            float line = layout.textHeight(NODE_TEXT) + 0.8F;
+            // Под узлом — вложено/всего; цена ранга больше 1 — значком ◆
             int rank = stats.getTreeRank(node);
-            String nameColor = state == PlayerTree.State.LOCKED ? "§8" : state == PlayerTree.State.MAXED ? "§6" : "§f";
-            layout.text(graphics, font, nameColor + Component.translatable(node.translationKey()).getString(), tx, y + 1.5F, NODE_TEXT,
-                    tw + LINK_W - 1, 0xFFFFFFFF); // название может заходить на место стрелки следующего узла
-            layout.text(graphics, font, (rank > 0 ? "§d" : "§7") + rank + "§7/" + node.maxRank()
-                    + (rank > 0 ? "  §a" + effect(node, rank) : ""), tx, y + 1.5F + line, NODE_TEXT, tw, 0xFFFFFFFF);
+            String badge = (rank >= node.maxRank() ? "§6" : rank > 0 ? "§d" : "§7") + rank + "/" + node.maxRank()
+                    + (node.cost() > 1 ? " §b◆" + node.cost() : "");
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 260);
+            layout.centered(graphics, font, badge, x + NODE / 2, y + NODE + 0.4F, SMALL_TEXT, 0xFFFFFFFF);
+            graphics.pose().popPose();
         }
         return hovered;
     }
 
+    private void hLine(GuiGraphics graphics, float x0, float x1, float y, int color) {
+        layout.fill(graphics, Math.min(x0, x1), y - 0.5F, Math.max(x0, x1) + 0.01F, y + 0.5F, color);
+    }
+
+    private void vLine(GuiGraphics graphics, float x, float y0, float y1, int color) {
+        layout.fill(graphics, x - 0.5F, Math.min(y0, y1) - 0.5F, x + 0.5F, Math.max(y0, y1) + 0.5F, color);
+    }
+
     private static float boxX(PlayerTreeNode node) {
-        return TREE_X + LABEL_W + node.tier() * TIER_W + LINK_W;
+        return TREE_X + node.col() * COL_STEP + (COL_STEP - NODE) / 2;
     }
 
     private static float boxY(PlayerTreeNode node) {
-        return ROW_TOP + node.branch().ordinal() * ROW_STEP;
+        return TREE_Y + node.row() * ROW_STEP;
     }
 
     private static ItemStack icon(PlayerTreeNode node) {
         return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(node.icon())));
     }
 
-    /** Прибавка узла при {@code rank} очках, коротко: «+6%», «+5», «−24%». */
+    /** Прибавка узла при {@code rank} рангах, коротко: «+6%», «+5», «−24%». */
     static String effect(PlayerTreeNode node, int rank) {
-        double value = rank * node.perRank();
-        return switch (node) {
-            case VITALITY, DEEP_AURA -> "+" + fmt(value);
-            case TOUGHNESS -> "+" + fmt(value);
-            case LEGION_SIZE -> "+" + (long) value;
-            case QUICK_RETURN -> "−" + Math.round(Math.min(value, 0.75) * 100) + "%";
-            default -> "+" + Math.round(value * 100) + "%";
+        return effectText(node.effect(), rank * node.perRank());
+    }
+
+    static String effectText(PlayerTreeNode.Effect effect, double value) {
+        return switch (effect) {
+            case MAX_HEALTH, AURA, TOUGHNESS -> "+" + fmt(value);
+            case ARMY_LIMIT -> "+" + Math.round(value);
+            case COOLDOWN -> "−" + Math.round(Math.min(value, 0.75) * 100) + "%";
+            default -> "+" + (Math.abs(value * 100 - Math.round(value * 100)) < 0.05 ? Long.toString(Math.round(value * 100))
+                    : String.format("%.1f", value * 100)) + "%";
         };
     }
 
@@ -271,22 +296,38 @@ public class PlayerTreeScreen extends Screen {
         PlayerTree.State state = PlayerTree.state(stats, node);
         lines.add(Component.translatable(node.translationKey()).withStyle(state == PlayerTree.State.MAXED
                 ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
-        lines.add(Component.translatable(node.translationKey() + ".desc", effect(node, 1)).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tree.moon_dark.branch." + node.branch().id()).withStyle(s -> s.withColor(node.branch().color() & 0xFFFFFF)));
+        lines.add(Component.translatable("tree.moon_dark.effect." + node.effect().id(), effect(node, 1)).withStyle(ChatFormatting.GRAY));
+        if (node.secondEffect() != null) {
+            lines.add(Component.translatable("tree.moon_dark.effect." + node.secondEffect().id(),
+                    effectText(node.secondEffect(), node.perRank())).withStyle(ChatFormatting.GRAY));
+        }
         lines.add(Component.translatable("gui.moon_dark.tree.rank", rank, node.maxRank()).withStyle(ChatFormatting.WHITE));
+        if (node.cost() > 1) lines.add(Component.translatable("gui.moon_dark.tree.cost", node.cost()).withStyle(ChatFormatting.AQUA));
         if (rank > 0) lines.add(Component.translatable("gui.moon_dark.tree.now", effect(node, rank)).withStyle(ChatFormatting.GREEN));
         if (rank < node.maxRank()) {
             lines.add(Component.translatable("gui.moon_dark.tree.next", effect(node, rank + 1)).withStyle(ChatFormatting.AQUA));
         }
+        if (state == PlayerTree.State.LOCKED) {
+            lines.add(Component.translatable("gui.moon_dark.tree.requires_all").withStyle(ChatFormatting.RED));
+            for (PlayerTreeNode parent : node.parents()) {
+                boolean done = stats.getTreeRank(parent) >= parent.maxRank();
+                lines.add(Component.literal(done ? " ✔ " : " ✘ ").append(Component.translatable(parent.translationKey()))
+                        .append(" " + stats.getTreeRank(parent) + "/" + parent.maxRank())
+                        .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.RED));
+            }
+        }
         switch (state) {
-            case LOCKED -> lines.add(Component.translatable("gui.moon_dark.tree.requires",
-                    Component.translatable(node.parent().translationKey()), node.parentRank(),
-                    stats.getTreeRank(node.parent())).withStyle(ChatFormatting.RED));
             case NO_POINTS -> lines.add(Component.translatable("gui.moon_dark.tree.no_points").withStyle(ChatFormatting.RED));
             case AVAILABLE -> lines.add(Component.translatable("gui.moon_dark.tree.click").withStyle(ChatFormatting.DARK_GRAY));
             case MAXED -> lines.add(Component.translatable("gui.moon_dark.tree.maxed").withStyle(ChatFormatting.GOLD));
+            default -> {
+            }
         }
+        // Ширина подсказки — по экрану: на крупном масштабе интерфейса строки переносятся
+        int wrap = Math.max(120, Math.min(220, width / 3));
         List<FormattedCharSequence> out = new ArrayList<>();
-        for (Component line : lines) out.addAll(font.split(line, 220));
+        for (Component line : lines) out.addAll(font.split(line, wrap));
         return out;
     }
 
@@ -298,7 +339,7 @@ public class PlayerTreeScreen extends Screen {
         for (PlayerTreeNode node : PlayerTreeNode.values()) {
             float x = boxX(node);
             float y = boxY(node);
-            if (layout.inside(mouseX, mouseY, x, y, x + TIER_W - LINK_W - 1, y + NODE)) {
+            if (layout.inside(mouseX, mouseY, x, y, x + NODE, y + NODE)) {
                 invest(node, hasShiftDown() ? 5 : 1);
                 return true;
             }

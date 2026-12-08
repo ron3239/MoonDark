@@ -47,6 +47,11 @@ public class Klinkovik extends CastellanConstruct {
     }
 
     @Override
+    public boolean hasReactionAnimations() {
+        return true;
+    }
+
+    @Override
     protected List<String> actions() {
         return List.of("attack");
     }

@@ -164,45 +164,46 @@ final class GrowthScenario {
         r.expect("призванный воин с мечом из записи", 20, p -> live(p) != null
                 && live(p).getMainHandItem().is(Items.IRON_SWORD), GrowthScenario::equipment);
 
-        // Дерево развития игрока: 9 очков на 10 уровне (по очку за каждый полученный уровень)
+        // Дерево развития (правки 8): 10 очков на 10 уровне — 9 за уровни и 1 за десятый
         r.client("вложить очки (часть — запрещённые)", mc -> {
+            invest(PlayerTreeNode.HEART, 1);
             invest(PlayerTreeNode.STRENGTH, 5);
             invest(PlayerTreeNode.FEROCITY, 1);
-            invest(PlayerTreeNode.LIFESTEAL, 1);   // нужно Свирепость 3 — отказ
+            invest(PlayerTreeNode.LIFESTEAL, 1);   // нужна «Казнь» до конца — отказ
             invest(PlayerTreeNode.VITALITY, 3);
-            invest(PlayerTreeNode.TOUGHNESS, 1);   // нужно Живучесть 5 — отказ
-            invest(PlayerTreeNode.SWIFTNESS, 2);   // очков уже нет — отказ
+            invest(PlayerTreeNode.TOUGHNESS, 1);   // «Живучесть» не до конца — отказ
+            invest(PlayerTreeNode.SWIFTNESS, 2);   // то же — отказ
         });
         r.expect("дерево игрока: условия и лимит очков", 40, p -> {
             MonarchStats st = MonarchManager.get(p);
             return st.getTreeRank(PlayerTreeNode.STRENGTH) == 5 && st.getTreeRank(PlayerTreeNode.FEROCITY) == 1
                     && st.getTreeRank(PlayerTreeNode.LIFESTEAL) == 0 && st.getTreeRank(PlayerTreeNode.VITALITY) == 3
                     && st.getTreeRank(PlayerTreeNode.TOUGHNESS) == 0 && st.getTreeRank(PlayerTreeNode.SWIFTNESS) == 0
-                    && st.getTreeSpent() == 9;
+                    && st.getTreeSpent() == 10;
         }, GrowthScenario::tree);
-        r.expect("прибавки дерева на игроке", 30, p -> hasModifier(p, Attributes.ATTACK_DAMAGE, "tree_strength", 0.10)
-                && hasModifier(p, Attributes.ATTACK_SPEED, "tree_ferocity", 0.02)
-                && hasModifier(p, Attributes.MAX_HEALTH, "tree_vitality", 3.0), GrowthScenario::tree);
-        r.server("уровень 20 — ещё 10 очков", p -> MonarchManager.setLevel(p, 20));
+        r.expect("прибавки дерева на игроке", 30, p -> hasModifier(p, Attributes.ATTACK_DAMAGE, "tree_strength", 0.15)
+                && hasModifier(p, Attributes.ATTACK_SPEED, "tree_ferocity", 0.05)
+                && hasModifier(p, Attributes.MAX_HEALTH, "tree_vitality", 8.0), GrowthScenario::tree);
+        r.server("уровень 20 — ещё 11 очков", p -> MonarchManager.setLevel(p, 20));
         r.waitTicks(5);
         r.client("ещё очки", mc -> {
             invest(PlayerTreeNode.VITALITY, 2);
             invest(PlayerTreeNode.TOUGHNESS, 3);
-            invest(PlayerTreeNode.SWIFTNESS, 3);
+            invest(PlayerTreeNode.SWIFTNESS, 4);
             invest(PlayerTreeNode.QUICK_RETURN, 1);
-            invest(PlayerTreeNode.DEEP_AURA, 1);   // нужно «Зов тени» 2 — отказ
+            invest(PlayerTreeNode.DEEP_AURA, 1);   // нужны «Зов тени» и «Живучесть II» до конца — отказ
         });
         r.expect("закалка, лёгкость, зов тени", 40, p -> {
             MonarchStats st = MonarchManager.get(p);
-            return st.getTreeSpent() == 18 && st.getTreeRank(PlayerTreeNode.DEEP_AURA) == 0
-                    && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 1.5)
-                    && hasModifier(p, Attributes.MOVEMENT_SPEED, "tree_swiftness", 0.06)
-                    && Math.abs(com.moonDark.player.tree.PlayerTree.cooldownMultiplier(p) - 0.92) < 1e-6;
+            return st.getTreeSpent() == 20 && st.getTreeRank(PlayerTreeNode.DEEP_AURA) == 0
+                    && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 3.0)
+                    && hasModifier(p, Attributes.MOVEMENT_SPEED, "tree_swiftness", 0.2)
+                    && Math.abs(com.moonDark.player.tree.PlayerTree.cooldownMultiplier(p) - 0.9) < 1e-6;
         }, GrowthScenario::tree);
         r.client("окно развития знает вложения", mc -> {
             PlayerTreeScreen screen = new PlayerTreeScreen();
             mc.setScreen(screen);
-            if (screen.stats().getTreeSpent() == 18 && screen.stats().getLevel() == 20) r.ok("окно развития знает вложения", "18 из 19");
+            if (screen.stats().getTreeSpent() == 20 && screen.stats().getLevel() == 20) r.ok("окно развития знает вложения", "20 из 21");
             else r.fail("окно развития знает вложения", "вложено=" + screen.stats().getTreeSpent() + " уровень=" + screen.stats().getLevel());
             mc.setScreen(null);
         });
@@ -218,8 +219,8 @@ final class GrowthScenario {
             if (cls && army && field == 0) r.ok(name, "воинов на поле=" + field);
             else r.fail(name, "класс=" + cls + " коллекция=" + army + " на поле=" + field);
         });
-        r.expect("после возрождения дерево и прибавки на месте", 40, p -> p.isAlive() && MonarchManager.get(p).getTreeSpent() == 18
-                && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 1.5), GrowthScenario::tree);
+        r.expect("после возрождения дерево и прибавки на месте", 40, p -> p.isAlive() && MonarchManager.get(p).getTreeSpent() == 20
+                && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 3.0), GrowthScenario::tree);
         r.expect("смерть владельца: воин ушёл с поля и восстанавливается", 5, p -> live(p) == null && !record(p).isReady()
                         && record(p).getCooldownTicks() > 20 * 60,
                 p -> "на поле=" + (live(p) != null) + " КД=" + record(p).getCooldownTicks() + " тиков");
@@ -319,6 +320,37 @@ final class GrowthScenario {
             r.waitTicks(5);
             r.shot("tree_ru_tip_" + node.id());
         }
+        // Правки 8: на 100 уровне дерево собирается целиком — снимок заполненного дерева
+        r.server("дерево целиком на 100 уровне", p -> {
+            MonarchManager.setLevel(p, 100);
+            MonarchStats st = MonarchManager.get(p);
+            boolean more = true;
+            while (more) {
+                more = false;
+                for (PlayerTreeNode n : PlayerTreeNode.values()) {
+                    if (com.moonDark.player.tree.PlayerTree.state(st, n) == com.moonDark.player.tree.PlayerTree.State.AVAILABLE) {
+                        st.setTreeRank(n, st.getTreeRank(n) + 1);
+                        more = true;
+                    }
+                }
+            }
+            com.moonDark.player.tree.PlayerTree.apply(p);
+            if (com.moonDark.player.tree.PlayerTree.freePoints(st) == 0 && st.getTreeSpent() == PlayerTreeNode.fullCost())
+                r.ok("всё дерево на 100 уровне", st.getTreeSpent() + " очков");
+            else r.fail("всё дерево на 100 уровне", "вложено " + st.getTreeSpent() + ", свободно " + com.moonDark.player.tree.PlayerTree.freePoints(st));
+        });
+        r.waitTicks(30);
+        r.client("развитие, всё дерево", mc -> mc.setScreen(new PlayerTreeScreen()));
+        r.waitTicks(10);
+        r.shot("tree_full");
+        r.client("подсказка вершины", mc -> {
+            if (mc.screen instanceof PlayerTreeScreen screen) {
+                double[] c = screen.nodeCenter(PlayerTreeNode.VOID_CROWN);
+                cursor(mc, c[0], c[1]);
+            }
+        });
+        r.waitTicks(5);
+        r.shot("tree_full_tip_crown");
         r.client("HUD, ru", mc -> {
             mc.setScreen(null);
             cursor(mc, 0, 0);

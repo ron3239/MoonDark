@@ -120,7 +120,7 @@ public final class DomainManager extends SavedData {
             return null;
         }
 
-        int nextBuildingId() {
+        public int nextBuildingId() {
             return nextBuildingId++;
         }
 

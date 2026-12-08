@@ -90,7 +90,7 @@ public final class RiftEvents {
         } else {
             ServerLevel overworld = player.server.overworld();
             net.minecraft.core.BlockPos spawn = overworld.getSharedSpawnPos();
-            player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0);
+            com.moonDark.utils.SafeSpot.teleport(player, overworld, net.minecraft.world.phys.Vec3.atBottomCenterOf(spawn), player.getYRot(), 0);
         }
     }
 

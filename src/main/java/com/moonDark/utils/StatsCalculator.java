@@ -36,7 +36,7 @@ public class StatsCalculator {
         if (record != null) {
             double baseDamage = record.getAttackDamage();
             double warriorBonus = record.getBonusDamage();
-            return baseDamage * (1 + warriorBonus) * (1 + monarchBonus);
+            return baseDamage * (1 + warriorBonus + monarchBonus); // правки 8: бонусы складываются
         } else {
             double base = warrior.getBaseDamage() > 0 ? warrior.getBaseDamage() : warrior.getAttributeValue(Attributes.ATTACK_DAMAGE);
             return base * (1 + monarchBonus);
@@ -53,7 +53,7 @@ public class StatsCalculator {
         if (record != null) {
             double baseHealth = record.getMaxHealth();
             double warriorBonus = record.getBonusHealth();
-            return baseHealth * (1 + warriorBonus) * (1 + monarchBonus);
+            return baseHealth * (1 + warriorBonus + monarchBonus);
         } else {
             double base = warrior.getBaseHealth() > 0 ? warrior.getBaseHealth() : warrior.getMaxHealth();
             return base * (1 + monarchBonus);
@@ -101,7 +101,7 @@ public class StatsCalculator {
         double warriorBonus = record.getBonusDamage();
         double monarchBonus = getMonarchDamageBonus(owner);
         // Кузня владений добавляет урон всем воинам коллекции
-        return baseDamage * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().damageMultiplier()
+        return baseDamage * (1 + warriorBonus + monarchBonus) * record.getRole().damageMultiplier()
                 * (1 + com.moonDark.domain.DomainLogic.forgeDamage(owner));
     }
 
@@ -116,7 +116,7 @@ public class StatsCalculator {
         double baseHealth = record.getMaxHealth();
         double warriorBonus = record.getBonusHealth();
         double monarchBonus = getMonarchHealthBonus(owner);
-        return baseHealth * (1 + warriorBonus) * (1 + monarchBonus) * record.getRole().healthMultiplier();
+        return baseHealth * (1 + warriorBonus + monarchBonus) * record.getRole().healthMultiplier();
     }
 
     /**
@@ -127,7 +127,7 @@ public class StatsCalculator {
      * @return общий бонус в виде множителя
      */
     public static double getTotalBonus(ShadowRecord record, Player owner) {
-        return (1 + record.getBonusDamage()) * (1 + getMonarchDamageBonus(owner)) - 1;
+        return record.getBonusDamage() + getMonarchDamageBonus(owner);
     }
 
     // ============================================================

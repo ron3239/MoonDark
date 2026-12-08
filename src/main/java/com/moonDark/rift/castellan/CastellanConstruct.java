@@ -79,7 +79,7 @@ public abstract class CastellanConstruct extends Monster implements GeoEntity, O
         return this.entityData.get(POSE_ID);
     }
 
-    protected void setConstructPose(int pose) {
+    public void setConstructPose(int pose) {
         if (constructPose() != pose) this.entityData.set(POSE_ID, pose);
     }
 
@@ -231,16 +231,38 @@ public abstract class CastellanConstruct extends Monster implements GeoEntity, O
         };
     }
 
+    /**
+     * У модели есть свои анимации «hurt» и «death» (модели нового стиля, пока — Клинковик).
+     * Без них остаются ванильные красная вспышка и заваливание на бок.
+     */
+    public boolean hasReactionAnimations() {
+        return false;
+    }
+
+    @Override
+    protected void actuallyHurt(DamageSource source, float amount) {
+        super.actuallyHurt(source, amount);
+        if (hasReactionAnimations() && !level().isClientSide && isAlive()) triggerAnim("hurt", "hurt");
+    }
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         String name = modelName();
         RawAnimation idle = RawAnimation.begin().thenLoop(name + ".idle");
         RawAnimation walk = RawAnimation.begin().thenLoop(name + ".walk");
+        RawAnimation death = RawAnimation.begin().thenPlayAndHold(name + ".death");
         controllers.add(new AnimationController<>(this, "move", 4, state -> {
+            if (hasReactionAnimations() && isDeadOrDying()) return state.setAndContinue(death);
             String special = poseAnimation(constructPose(), state.isMoving());
             if (special != null) return state.setAndContinue(RawAnimation.begin().thenLoop(name + "." + special));
             return state.setAndContinue(state.isMoving() ? walk : idle);
         }));
+        if (hasReactionAnimations()) {
+            // Отдельный контроллер: вздрагивание не обрывает удар, удар (ниже) важнее вздрагивания
+            AnimationController<CastellanConstruct> hurt = new AnimationController<>(this, "hurt", 0, state -> PlayState.STOP);
+            hurt.triggerableAnim("hurt", RawAnimation.begin().thenPlay(name + ".hurt"));
+            controllers.add(hurt);
+        }
         AnimationController<CastellanConstruct> action = new AnimationController<>(this, "action", 0, state -> PlayState.STOP);
         for (String a : actions()) action.triggerableAnim(a, RawAnimation.begin().thenPlay(name + "." + a));
         controllers.add(action);

@@ -15,7 +15,7 @@ public class ModBlockEntities {
     /** Передатчик Владений — одна сущность на все три варианта облика. */
     public static final java.util.function.Supplier<BlockEntityType<TransmitterBlockEntity>> TRANSMITTER =
             BLOCK_ENTITIES.register("void_transmitter", () -> BlockEntityType.Builder.of(TransmitterBlockEntity::new,
-                    ModBlocks.TRANSMITTER.get(), ModBlocks.TRANSMITTER_RIFT.get(), ModBlocks.TRANSMITTER_CRYSTAL.get()).build(null));
+                    ModBlocks.TRANSMITTER.get()).build(null));
 
     public static void capabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
         // Воронки — через порт: вход сверху и сбоку, выход снизу

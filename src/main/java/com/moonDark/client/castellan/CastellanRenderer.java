@@ -13,4 +13,10 @@ public class CastellanRenderer<T extends CastellanConstruct> extends GeoEntityRe
         this.shadowRadius = shadow;
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
+
+    /** Свою смерть модель играет анимацией — без ванильного заваливания на бок. */
+    @Override
+    protected float getDeathMaxRotation(T animatable) {
+        return animatable.hasReactionAnimations() ? 0 : super.getDeathMaxRotation(animatable);
+    }
 }

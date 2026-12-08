@@ -52,9 +52,12 @@ public final class PlayerTree {
         return player.level().isClientSide ? MonarchManager.getClientStats(player) : MonarchManager.get(player);
     }
 
-    /** Очков за уровни: по одному за каждый полученный уровень (на 1 уровне — 0). */
+    /**
+     * Очков к уровню (правки 8): по одному за каждый полученный уровень и ещё одно за каждые
+     * 10 уровней. На 100 уровне — 109, ровно столько стоит всё дерево ({@link PlayerTreeNode#fullCost()}).
+     */
     public static int totalPoints(int level) {
-        return Math.max(0, level - 1);
+        return Math.max(0, level - 1) + Math.max(0, level) / 10;
     }
 
     public static int totalPoints(MonarchStats stats) {
@@ -65,18 +68,32 @@ public final class PlayerTree {
         return Math.max(0, totalPoints(stats) - stats.getTreeSpent());
     }
 
+    /** Открыт, когда все родители вложены до конца. */
     public static boolean unlocked(MonarchStats stats, PlayerTreeNode node) {
-        return node.parent() == null || stats.getTreeRank(node.parent()) >= node.parentRank();
+        for (PlayerTreeNode parent : node.parents()) {
+            if (stats.getTreeRank(parent) < parent.maxRank()) return false;
+        }
+        return true;
     }
 
     public static State state(MonarchStats stats, PlayerTreeNode node) {
         if (stats.getTreeRank(node) >= node.maxRank()) return State.MAXED;
         if (!unlocked(stats, node)) return State.LOCKED;
-        return freePoints(stats) > 0 ? State.AVAILABLE : State.NO_POINTS;
+        return freePoints(stats) >= node.cost() ? State.AVAILABLE : State.NO_POINTS;
     }
 
+    /** Прибавка одного узла при текущих вложениях. */
     public static double value(MonarchStats stats, PlayerTreeNode node) {
         return stats.getTreeRank(node) * node.perRank();
+    }
+
+    /** Сумма прибавки по всем узлам с этим эффектом (повторы ветвей складываются). */
+    public static double sum(MonarchStats stats, PlayerTreeNode.Effect effect) {
+        double total = 0;
+        for (PlayerTreeNode node : PlayerTreeNode.values()) {
+            if (node.effect() == effect || node.secondEffect() == effect) total += value(stats, node);
+        }
+        return total;
     }
 
     /**
@@ -100,31 +117,31 @@ public final class PlayerTree {
 
     /** Множитель перезарядки воинов коллекции («Зов тени»). */
     public static double cooldownMultiplier(Player owner) {
-        return Math.max(0.25, 1 - value(stats(owner), PlayerTreeNode.QUICK_RETURN));
+        return Math.max(0.25, 1 - sum(stats(owner), PlayerTreeNode.Effect.COOLDOWN));
     }
 
-    /** Прибавка к пределу ауры Монарха («Глубокая аура»). */
+    /** Прибавка к пределу ауры Монарха («Аура бездны»). */
     public static double auraBonus(Player player) {
-        return value(stats(player), PlayerTreeNode.DEEP_AURA);
+        return sum(stats(player), PlayerTreeNode.Effect.AURA);
     }
 
     /** Модификаторы атрибутов по вложениям; у игрока без уровней (не Монарх) — сняты. */
     public static void apply(Player player) {
         MonarchStats stats = MonarchManager.get(player);
         boolean active = PlayerClasses.isMonarch(player);
-        set(player, Attributes.ATTACK_DAMAGE, DAMAGE_ID, active ? value(stats, PlayerTreeNode.STRENGTH) : 0,
+        set(player, Attributes.ATTACK_DAMAGE, DAMAGE_ID, active ? sum(stats, PlayerTreeNode.Effect.MELEE_DAMAGE) : 0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID, active ? value(stats, PlayerTreeNode.FEROCITY) : 0,
+        set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID, active ? sum(stats, PlayerTreeNode.Effect.ATTACK_SPEED) : 0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        set(player, Attributes.MAX_HEALTH, HEALTH_ID, active ? value(stats, PlayerTreeNode.VITALITY) : 0,
+        set(player, Attributes.MAX_HEALTH, HEALTH_ID, active ? sum(stats, PlayerTreeNode.Effect.MAX_HEALTH) : 0,
                 AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, active ? value(stats, PlayerTreeNode.TOUGHNESS) : 0,
+        set(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, active ? sum(stats, PlayerTreeNode.Effect.TOUGHNESS) : 0,
                 AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, active ? value(stats, PlayerTreeNode.STEADFAST) : 0,
+        set(player, Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_ID, active ? sum(stats, PlayerTreeNode.Effect.KNOCKBACK) : 0,
                 AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.MOVEMENT_SPEED, SPEED_ID, active ? value(stats, PlayerTreeNode.SWIFTNESS) : 0,
+        set(player, Attributes.MOVEMENT_SPEED, SPEED_ID, active ? sum(stats, PlayerTreeNode.Effect.MOVE_SPEED) : 0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        set(player, Attributes.MAX_ABSORPTION, AURA_ID, active ? value(stats, PlayerTreeNode.DEEP_AURA) : 0,
+        set(player, Attributes.MAX_ABSORPTION, AURA_ID, active ? sum(stats, PlayerTreeNode.Effect.AURA) : 0,
                 AttributeModifier.Operation.ADD_VALUE);
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }
@@ -156,7 +173,7 @@ public final class PlayerTree {
         if (!PlayerClasses.isMonarch(player)) return;
         net.minecraft.world.entity.LivingEntity target = event.getEntity();
         if (target.getHealth() > target.getMaxHealth() * EXECUTE_THRESHOLD) return;
-        double bonus = value(MonarchManager.get(player), PlayerTreeNode.EXECUTION);
+        double bonus = sum(MonarchManager.get(player), PlayerTreeNode.Effect.EXECUTION);
         if (bonus > 0) event.setAmount((float) (event.getAmount() * (1 + bonus)));
     }
 
@@ -168,7 +185,7 @@ public final class PlayerTree {
     public static void onDamage(LivingDamageEvent.Post event) {
         if (!(event.getSource().getEntity() instanceof Player player) || event.getSource().getDirectEntity() != player) return;
         if (player.level().isClientSide || event.getNewDamage() <= 0 || !PlayerClasses.isMonarch(player)) return;
-        double share = value(MonarchManager.get(player), PlayerTreeNode.LIFESTEAL);
+        double share = sum(MonarchManager.get(player), PlayerTreeNode.Effect.LIFESTEAL);
         if (share > 0 && player.isAlive()) player.heal((float) (event.getNewDamage() * share));
     }
 }

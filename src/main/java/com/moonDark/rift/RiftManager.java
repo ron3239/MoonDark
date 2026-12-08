@@ -157,7 +157,7 @@ public final class RiftManager extends SavedData {
         if (level == null) level = player.server.overworld();
         Vec3 pos = instance.returnPos;
         // Рядом с трещиной, а не в ней: иначе ПКМ сразу снова по ней
-        player.teleportTo(level, pos.x + 2, pos.y, pos.z + 2, player.getYRot(), 0);
+        com.moonDark.utils.SafeSpot.teleport(player, level, new Vec3(pos.x + 2, pos.y, pos.z + 2), player.getYRot(), 0);
     }
 
     /** Воины игрока, оставшиеся в разломе: коллекционные — в коллекцию, временные исчезают. */
@@ -291,11 +291,11 @@ public final class RiftManager extends SavedData {
         ServerLevel target = back == null ? null : player.server.getLevel(net.minecraft.resources.ResourceKey.create(
                 net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(back.getString("Level"))));
         if (target != null) {
-            player.teleportTo(target, back.getDouble("X") + 2, back.getDouble("Y"), back.getDouble("Z") + 2, 0, 0);
+            com.moonDark.utils.SafeSpot.teleport(player, target, new Vec3(back.getDouble("X") + 2, back.getDouble("Y"), back.getDouble("Z") + 2), 0, 0);
         } else {
             ServerLevel overworld = player.server.overworld();
             BlockPos spawn = overworld.getSharedSpawnPos();
-            player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 0, 0);
+            com.moonDark.utils.SafeSpot.teleport(player, overworld, net.minecraft.world.phys.Vec3.atBottomCenterOf(spawn), 0, 0);
         }
         setDirty();
         player.sendSystemMessage(Component.translatable("message.moon_dark.rift.closed_while_away"));

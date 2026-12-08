@@ -66,8 +66,7 @@ public final class DomainWorldRender {
 
         // Недостроенное у выбранной стройки — бледным призраком
         if (selected != null && selected.constructing()) {
-            Blueprint to = com.moonDark.domain.BuildingBlueprints.get(selected.type, selected.targetLevel, selected.rotation);
-            drawBlocks(pose, buffers, mc, selected.origin(c), to.blocks(), 0.55F, 0.45F, 1F, 0.22F, true);
+            drawBlocks(pose, buffers, mc, selected.origin(c), pendingGhost(mc, selected, c), 0.55F, 0.45F, 1F, 0.22F, false);
         }
         if (GHOST.blueprint != null) {
             float r = GHOST.valid ? 0.45F : 1F, g = GHOST.valid ? 1F : 0.35F, b = GHOST.valid ? 0.55F : 0.35F;
@@ -86,8 +85,36 @@ public final class DomainWorldRender {
         pose.popPose();
     }
 
+    /**
+     * Призрак стройки: только ближайшие {@link #GHOST_LIMIT} недостроенных блоков по порядку стройки,
+     * список пересчитывается раз в полсекунды (правки 8: призрак всего здания каждый кадр
+     * — тысячи блоков — ронял FPS, пока выбрана стройка).
+     */
+    private static final int GHOST_LIMIT = 384;
+    private static Map<BlockPos, BlockState> ghostPending = Map.of();
+    private static String ghostKey = "";
+    private static long ghostAt;
+
+    private static Map<BlockPos, BlockState> pendingGhost(Minecraft mc, Building b, BlockPos center) {
+        String key = b.id + ":" + b.targetLevel + ":" + b.rotation;
+        long now = mc.level.getGameTime();
+        if (key.equals(ghostKey) && now - ghostAt < 10 && now >= ghostAt) return ghostPending;
+        ghostKey = key;
+        ghostAt = now;
+        Blueprint to = com.moonDark.domain.BuildingBlueprints.get(b.type, b.targetLevel, b.rotation);
+        BlockPos origin = b.origin(center);
+        Map<BlockPos, BlockState> out = new java.util.LinkedHashMap<>();
+        for (Map.Entry<BlockPos, BlockState> e : Blueprint.buildOrder(to.blocks())) {
+            if (mc.level.getBlockState(origin.offset(e.getKey())).equals(e.getValue())) continue;
+            out.put(e.getKey(), e.getValue());
+            if (out.size() >= GHOST_LIMIT) break;
+        }
+        ghostPending = out;
+        return out;
+    }
+
     /** Блоки чертежа полупрозрачными с оттенком; {@code skipPlaced} — не рисовать уже стоящие. */
-    private static void drawBlocks(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc, BlockPos origin,
+    public static void drawBlocks(PoseStack pose, MultiBufferSource.BufferSource buffers, Minecraft mc, BlockPos origin,
                                    Map<BlockPos, BlockState> blocks, float r, float g, float b, float a, boolean skipPlaced) {
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
         VertexConsumer base = buffers.getBuffer(Sheets.translucentItemSheet());

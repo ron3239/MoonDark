@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " P ",
-    "SOS",
+    "SAS",
+    "APA",
     "OOO"
   ],
   "key": {
@@ -12,6 +12,9 @@
     },
     "S": {
       "item": "minecraft:ender_eye"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
     },
     "O": {
       "item": "minecraft:obsidian"

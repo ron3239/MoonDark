@@ -27,21 +27,18 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Передатчик Владений — блок в обычном мире (правки 7). Три варианта облика на выбор автора
- * (обелиск, сундук-разлом, кристалл в оправе), работают одинаково. Ставит Монарх с открытыми
- * владениями: блок привязывается к нему, открыть окно может только владелец.
+ * Передатчик Владений — блок в обычном мире (правки 7). Облик — кристалл в тёмной оправе, постройка
+ * вокруг — «Алтарь» (правки 8, {@link TransmitterStructure}). Ставит Монарх с открытыми владениями:
+ * блок привязывается к нему, открыть окно может только владелец.
  */
 public class TransmitterBlock extends BaseEntityBlock {
 
-    public enum Variant { OBELISK, RIFT_CHEST, CRYSTAL }
-
-    private final Variant variant;
+    private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 14, 16);
     private final MapCodec<TransmitterBlock> codec;
 
-    public TransmitterBlock(Properties properties, Variant variant) {
+    public TransmitterBlock(Properties properties) {
         super(properties);
-        this.variant = variant;
-        this.codec = simpleCodec(p -> new TransmitterBlock(p, variant));
+        this.codec = simpleCodec(TransmitterBlock::new);
     }
 
     @Override
@@ -56,11 +53,7 @@ public class TransmitterBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (variant) {
-            case OBELISK -> Block.box(2, 0, 2, 14, 16, 14);
-            case RIFT_CHEST -> Block.box(1, 0, 1, 15, 14, 15);
-            case CRYSTAL -> Block.box(1, 0, 1, 15, 15, 15);
-        };
+        return SHAPE;
     }
 
     @Nullable
@@ -127,7 +120,29 @@ public class TransmitterBlock extends BaseEntityBlock {
         super.onRemove(state, level, pos, newState, moved);
     }
 
-    public Variant variant() {
-        return variant;
+    /**
+     * Собранный Алтарь (ступень III) живёт: от кристаллов пилонов к ядру тянутся редкие искры,
+     * над кристаллом ядра медленно поднимается пыль Пустоты. Ступени ниже — только слабое мерцание.
+     */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
+        int tier = TransmitterStructure.tier(level, pos);
+        double cx = pos.getX() + 0.5, cy = pos.getY() + 0.55, cz = pos.getZ() + 0.5;
+        if (random.nextInt(tier == 3 ? 2 : 5) == 0) {
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL,
+                    cx + (random.nextDouble() - 0.5) * 0.5, pos.getY() + 0.95, cz + (random.nextDouble() - 0.5) * 0.5, 0, 0.02, 0);
+        }
+        if (tier < 2) return;
+        // Искра от кристалла одного пилона к ядру: летит сама, по одной за раз
+        if (random.nextInt(tier == 3 ? 3 : 8) == 0) {
+            int sx = random.nextBoolean() ? 2 : -2, sz = random.nextBoolean() ? 2 : -2;
+            double px = pos.getX() + sx + 0.5, py = pos.getY() + 1.95, pz = pos.getZ() + sz + 0.5;
+            double k = 0.06;
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD, px, py, pz, (cx - px) * k, (cy - py) * k, (cz - pz) * k);
+        }
+        if (tier == 3 && random.nextInt(6) == 0) {
+            level.addParticle(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.72F, 0.38F, 1F), 1.2F),
+                    cx + (random.nextDouble() - 0.5) * 2.6, pos.getY() - 0.35, cz + (random.nextDouble() - 0.5) * 2.6, 0, 0.01, 0);
+        }
     }
 }

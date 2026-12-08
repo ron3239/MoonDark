@@ -41,6 +41,7 @@ public final class DomainLogic {
     public static final int GAP = 2;
     /** Перезаряд на дальность: поставленные блоки текущей стройки (не сохраняются, считаются от работы). */
     private static final Map<Integer, Integer> PLACED = new HashMap<>();
+    private static final Map<String, List<Map.Entry<BlockPos, net.minecraft.world.level.block.state.BlockState>>> ORDERS = new HashMap<>();
 
     private DomainLogic() {
     }
@@ -259,7 +260,16 @@ public final class DomainLogic {
     public static Component setTransmute(ServerPlayer player, int buildingId, String itemId) {
         DomainManager.Plot plot = DomainManager.get(player.server).existing(player.getUUID());
         Building b = plot == null ? null : plot.buildings.get(buildingId);
-        if (b == null || b.type != BuildingType.TRANSMUTER) return Component.translatable("message.moon_dark.domain.no_building");
+        if (b == null || (b.type != BuildingType.TRANSMUTER && b.type != BuildingType.FORGE)) return Component.translatable("message.moon_dark.domain.no_building");
+        if (b.type == BuildingType.FORGE) {
+            // Кузня: заказ — предмет снаряжения, открытый уровнем Кузни (правки 8)
+            ForgeRecipes.Recipe r = itemId.isEmpty() ? null : ForgeRecipes.byId(itemId);
+            if (!itemId.isEmpty() && (r == null || b.level < r.level())) return Component.translatable("message.moon_dark.domain.transmute_bad");
+            if (!itemId.equals(b.transmuteTarget)) b.buffer = 0;
+            b.transmuteTarget = itemId;
+            changed(player.server, plot);
+            return null;
+        }
         if (!itemId.isEmpty() && Transmutation.rate(itemId) <= 0) return Component.translatable("message.moon_dark.domain.transmute_bad");
         b.transmuteTarget = itemId;
         changed(player.server, plot);
@@ -299,8 +309,27 @@ public final class DomainLogic {
         }
     }
 
+    /** Ускорение стройки и производства для отладки ({@code /md domain speed}); не сохраняется. */
+    public static double debugSpeed = 1.0;
+
+    /** Завершить все стройки участка сразу ({@code /md domain finish}). Возвращает число зданий. */
+    public static int finishAll(MinecraftServer server, DomainManager.Plot plot) {
+        ServerLevel level = DomainManager.domainLevel(server);
+        int n = 0;
+        for (Building b : List.copyOf(plot.buildings.values())) {
+            if (!b.constructing()) continue;
+            BuildingDefs.Level def = BuildingDefs.server(b.type, b.targetLevel);
+            if (def != null) b.progress = def.time();
+            if (level != null) advanceBlocks(level, plot, b); // убрать лишнее прежнего уровня
+            complete(level, plot, b, server);
+            n++;
+        }
+        if (n > 0) changed(server, plot);
+        return n;
+    }
+
     private static boolean construct(@Nullable ServerLevel level, DomainManager.Plot plot, Building b, MinecraftServer server) {
-        double speed = b.workSpeed();
+        double speed = b.workSpeed() * debugSpeed;
         if (speed <= 0) return false;
         BuildingDefs.Level def = BuildingDefs.server(b.type, b.targetLevel);
         if (def == null) return false;
@@ -318,7 +347,9 @@ public final class DomainLogic {
         if (!level.isLoaded(o)) return;
         Blueprint from = b.level == 0 ? null : BuildingBlueprints.get(b.type, b.level, b.rotation);
         Blueprint to = BuildingBlueprints.get(b.type, b.targetLevel, b.rotation);
-        var order = Blueprint.buildOrder(diff(from, to));
+        // Порядок стройки один на пару «уровень → уровень»: не пересчитывать и не сортировать каждую секунду
+        var order = ORDERS.computeIfAbsent(b.type.id() + ":" + b.level + ">" + b.targetLevel + ":" + (b.rotation & 3),
+                k -> Blueprint.buildOrder(diff(from, to)));
         int want = (int) Math.floor(order.size() * Math.min(1.0, b.progress / Math.max(1, def.time())));
         int done = PLACED.getOrDefault(key(plot, b), 0);
         if (done == 0 && from != null) {
@@ -373,7 +404,7 @@ public final class DomainLogic {
         switch (b.type) {
             case MINE -> {
                 // Тёмная материя в минуту на рабочего; ремесленник добывает больше
-                b.buffer += def.stat("dark_matter_per_min") * b.workSpeed() / 60.0;
+                b.buffer += def.stat("dark_matter_per_min") * b.workSpeed() * debugSpeed / 60.0;
                 long whole = (long) b.buffer;
                 if (whole > 0) {
                     b.buffer -= whole;
@@ -383,6 +414,9 @@ public final class DomainLogic {
             }
             case TRANSMUTER -> {
                 return Transmutation.tick(server, plot, b, def);
+            }
+            case FORGE -> {
+                return ForgeRecipes.tick(server, plot, b);
             }
             case BARRACKS -> {
                 ServerPlayer owner = server.getPlayerList().getPlayer(plot.owner());

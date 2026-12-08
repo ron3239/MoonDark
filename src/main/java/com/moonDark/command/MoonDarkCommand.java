@@ -125,6 +125,7 @@ public final class MoonDarkCommand {
                                                             return 1;
                                                         })))))
                         .then(RiftCommand.build())
+                        .then(DomainCommand.build())
                         // ЭКСПЕРИМЕНТ (этап 3а): пометить мобов взломанными, чтобы сравнить вид
                         .then(Commands.literal("shadowmark")
                                 .requires(src -> src.hasPermission(2))

@@ -1,7 +1,16 @@
 {
   "variants": {
-    "": {
-      "model": "moon_dark:block/void_pylon"
+    "part=bottom": {
+      "model": "moon_dark:block/void_pylon_bottom"
+    },
+    "part=middle": {
+      "model": "moon_dark:block/void_pylon_middle"
+    },
+    "part=top": {
+      "model": "moon_dark:block/void_pylon_top"
+    },
+    "part=single": {
+      "model": "moon_dark:block/void_pylon_single"
     }
   }
 }

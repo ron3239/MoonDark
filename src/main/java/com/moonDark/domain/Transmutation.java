@@ -84,7 +84,7 @@ public final class Transmutation {
         }
         long limit = (long) def.stat("daily_limit");
         if (b.dayUsed + rate > limit) return false;
-        b.buffer += def.stat("dark_matter_per_min") * b.workSpeed() / 60.0;
+        b.buffer += def.stat("dark_matter_per_min") * b.workSpeed() * DomainLogic.debugSpeed / 60.0;
         boolean changed = false;
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(b.transmuteTarget));
         while (b.buffer >= rate && b.dayUsed + rate <= limit && plot.storage.takeOne(DomainResource.DARK_MATTER, rate)) {

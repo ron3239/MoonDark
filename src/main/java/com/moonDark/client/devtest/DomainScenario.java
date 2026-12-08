@@ -2,6 +2,8 @@ package com.moonDark.client.devtest;
 
 import com.moonDark.army.ShadowConversion;
 import com.moonDark.block.ModBlocks;
+import com.moonDark.block.PylonBlock;
+import com.moonDark.block.TransmitterStructure;
 import com.moonDark.block.TransmitterBlockEntity;
 import com.moonDark.client.domain.DomainAppear;
 import com.moonDark.client.domain.DomainRts;
@@ -61,6 +63,7 @@ final class DomainScenario {
     private static final int SHOW_Z = 24;
 
     private static int mineId = -1;
+    private static int forgeId = -1;
     private static long stone0, dm0, wood0;
     private static String workerId = "";
 
@@ -140,18 +143,12 @@ final class DomainScenario {
         level.setBlock(pos, state, Block.UPDATE_ALL);
     }
 
-    /** Передатчик с ловушкой ступени: 1 — один, 2 — с пилонами, 3 — ещё и с основанием. */
+    /** Передатчик с постройкой ступени: 1 — один, 2 — с пилонами, 3 — ещё и с камнем алтаря. */
     private static void showcase(ServerLevel level, BlockPos at, Block core, int tier) {
         for (BlockPos pos : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 3, 2))) set(level, pos, Blocks.AIR.defaultBlockState());
         for (BlockPos pos : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 2))) set(level, pos, Blocks.SMOOTH_STONE.defaultBlockState());
         set(level, at, core.defaultBlockState());
-        if (tier >= 2) {
-            for (int sx = -2; sx <= 2; sx += 4)
-                for (int sz = -2; sz <= 2; sz += 4) set(level, at.offset(sx, 0, sz), ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState());
-        }
-        if (tier >= 3) {
-            for (BlockPos pos : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, -1, 1))) set(level, pos, Blocks.CRYING_OBSIDIAN.defaultBlockState());
-        }
+        TransmitterStructure.build(level, at, tier);
     }
 
     /** Очистить площадку витрины: светлый пол для контраста. */
@@ -301,6 +298,50 @@ final class DomainScenario {
             mine(p).buffer = 0.97;
         });
         r.expect("Шахта добыла Тёмную материю", 60, p -> plot(p).storage.get(DomainResource.DARK_MATTER) > dm0, DomainScenario::mineState);
+        // Рабочий у Шахты (правки 8): кукла шахтёра в штольне
+        r.client("рабочий у Шахты", mc -> {
+            DomainRts.debugFocus(16, 0, 18, 140);
+            if (mc.screen instanceof DomainScreen s) s.debugSelect(-1, false);
+        });
+        r.waitTicks(40);
+        r.shot("workers_mine");
+        r.client("куклы у Шахты", mc -> r.ok("куклы рабочих (Шахта)", com.moonDark.client.domain.DomainWorkersRender.debugState()));
+        // Кузня (правки 8): заказ снаряжения → предмет на складе
+        r.server("Кузня 3 уровня, рабочий — в Кузню", p -> {
+            DomainManager.Plot plot = plot(p);
+            Building f = new Building(plot.nextBuildingId(), BuildingType.FORGE, -16, 0, 0);
+            f.targetLevel = 3;
+            plot.buildings.put(f.id, f);
+            forgeId = f.id;
+            DomainLogic.finishAll(p.server, plot);
+            for (DomainResource res : DomainResource.values()) plot.storage.add(res, 500, plot.capacity(false));
+            Component e = DomainLogic.assign(p, workerId, forgeId);
+            if (e != null) r.fail("рабочий в Кузню", e.getString());
+            DomainLogic.debugSpeed = 40;
+            Component t = DomainLogic.setTransmute(p, forgeId, "moon_dark:dusk_sword");
+            if (t != null) r.fail("заказ Кузне", t.getString());
+            Component locked = DomainLogic.setTransmute(p, forgeId, "moon_dark:legate_helmet");
+            if (locked != null) r.ok("закрытое уровнем не куётся", locked.getString());
+            else r.fail("закрытое уровнем не куётся", "заказ принят");
+            DomainLogic.setTransmute(p, forgeId, "moon_dark:dusk_sword");
+        });
+        r.expect("Кузня выковала Сумеречный меч на склад", 120, p -> plot(p).storage.goods(com.moonDark.item.ShadowGear.ITEMS
+                .get(com.moonDark.item.ShadowGear.Grade.DUSK).get(com.moonDark.item.ShadowGear.Piece.SWORD).get()) >= 1, DomainScenario::state);
+        r.server("скорость обратно", p -> DomainLogic.debugSpeed = 1);
+        r.client("Кузня: карточка, панель, рабочий", mc -> {
+            DomainRts.debugFocus(-16, 0, 2, 120);
+            if (mc.screen instanceof DomainScreen s) s.debugForge(forgeId);
+        });
+        r.waitTicks(40);
+        r.shot("forge_panel");
+        r.client("Кузня без панели — рабочий у наковальни", mc -> {
+            if (mc.screen instanceof DomainScreen s) s.debugSelect(-1, false);
+            DomainRts.debugFocus(-16, 0, 6, 60);
+        });
+        r.waitTicks(30);
+        r.shot("workers_forge");
+        r.client("куклы у Кузни", mc -> r.ok("куклы рабочих (Кузня)", com.moonDark.client.domain.DomainWorkersRender.debugState()));
+        r.server("рабочий обратно в Шахту", p -> DomainLogic.assign(p, workerId, mineId));
         r.server("призыв всех: рабочий не идёт", p -> {
             var army = ArmyManager.getArmy(p);
             army.summonAllEliteAtPlayer(p);
@@ -344,13 +385,30 @@ final class DomainScenario {
         });
         r.expect("ступень I: передача идёт по одному", 60, p -> tx(p).tier() == 1
                 && plot(p).storage.get(DomainResource.STONE) > stone0 && plot(p).storage.get(DomainResource.STONE) < stone0 + 10, DomainScenario::txState);
-        r.server("пилоны по диагоналям", p -> {
+        r.server("пилоны в один блок — ступень не растёт", p -> {
             for (int sx = -2; sx <= 2; sx += 4)
                 for (int sz = -2; sz <= 2; sz += 4) set(p.server.overworld(), TX.offset(sx, 0, sz), ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState());
         });
+        r.waitTicks(50);
+        r.server("ступень I при низких пилонах", p -> {
+            if (tx(p).tier() == 1) r.ok("пилон в один блок не засчитан", "ступень " + tx(p).tier());
+            else r.fail("пилон в один блок не засчитан", "ступень " + tx(p).tier());
+        });
+        r.server("пилоны в два блока", p -> {
+            for (int sx = -2; sx <= 2; sx += 4)
+                for (int sz = -2; sz <= 2; sz += 4) {
+                    BlockPos top = TX.offset(sx, 1, sz);
+                    p.server.overworld().setBlock(top, Block.updateFromNeighbourShapes(ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState(),
+                            p.server.overworld(), top), Block.UPDATE_ALL);
+                }
+            BlockState low = p.server.overworld().getBlockState(TX.offset(2, 0, 2)), high = p.server.overworld().getBlockState(TX.offset(2, 1, 2));
+            if (low.getValue(PylonBlock.PART) == PylonBlock.Part.BOTTOM && high.getValue(PylonBlock.PART) == PylonBlock.Part.TOP)
+                r.ok("части пилона по соседям", low.getValue(PylonBlock.PART) + "/" + high.getValue(PylonBlock.PART));
+            else r.fail("части пилона по соседям", low.getValue(PylonBlock.PART) + "/" + high.getValue(PylonBlock.PART));
+        });
         r.expect("ступень II", 60, p -> tx(p).tier() == 2, DomainScenario::txState);
-        r.server("основание из плачущего обсидиана", p -> {
-            for (BlockPos pos : BlockPos.betweenClosed(TX.offset(-1, -1, -1), TX.offset(1, -1, 1))) set(p.server.overworld(), pos, Blocks.CRYING_OBSIDIAN.defaultBlockState());
+        r.server("основание из камня алтаря", p -> {
+            for (BlockPos pos : BlockPos.betweenClosed(TX.offset(-1, -1, -1), TX.offset(1, -1, 1))) set(p.server.overworld(), pos, ModBlocks.ALTAR_STONE.get().defaultBlockState());
         });
         r.expect("ступень III", 60, p -> tx(p).tier() == 3, DomainScenario::txState);
         r.expect("64 камня на складе, ни больше, ни меньше; земля не ушла", 200, p -> {
@@ -381,13 +439,13 @@ final class DomainScenario {
                 DomainScenario::txState);
         r.server("выдать со склада 20 камня", p -> {
             stone0 = plot(p).storage.get(DomainResource.STONE);
-            Component e = DomainTransfer.requestWithdraw(p, "minecraft:cobblestone", 20);
+            Component e = DomainTransfer.requestWithdraw(p, "minecraft:stone", 20);
             if (e != null) r.fail("выдача со склада", e.getString());
         });
         r.expect("выданное уходит воронкой снизу; склад уменьшился ровно на 20", 400, p -> {
             int got = 0;
             if (p.server.overworld().getBlockEntity(PORT.below().east()) instanceof net.minecraft.world.Container c) {
-                for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.COBBLESTONE)) got += c.getItem(i).getCount();
+                for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.STONE)) got += c.getItem(i).getCount();
             }
             return got == 20 && plot(p).storage.get(DomainResource.STONE) == stone0 - 20;
         }, DomainScenario::txState);
@@ -400,6 +458,32 @@ final class DomainScenario {
         r.waitTicks(20);
         r.shot("transmitter_ui");
         r.server("закрыть окно", ServerPlayer::closeContainer);
+        // Сборка: Алтарь без одного пилона и с чужим блоком на месте камня — чек-лист, схема и призрак
+        r.server("недостроенный Алтарь рядом", p -> {
+            ServerLevel level = p.server.overworld();
+            BlockPos a = TX.offset(0, 0, 10);
+            showcase(level, a, ModBlocks.TRANSMITTER.get(), 1);
+            set(level, a.offset(2, 0, 2), ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState());
+            set(level, a.offset(-2, 0, 2), Blocks.COBBLESTONE.defaultBlockState());
+            if (level.getBlockEntity(a) instanceof TransmitterBlockEntity be) {
+                be.setOwner(p);
+                p.teleportTo(a.getX() + 0.5, a.getY(), a.getZ() - 4.5);
+                p.setYRot(0);
+                p.setXRot(35);
+                p.openMenu(be, a);
+            }
+        });
+        r.waitTicks(10);
+        r.client("вкладка «Сборка» и призрак", mc -> {
+            if (mc.screen instanceof com.moonDark.client.gui.TransmitterScreen ts) ts.showAssembly();
+            com.moonDark.client.TransmitterGhost.toggle(TX.offset(0, 0, 10));
+        });
+        r.waitTicks(10);
+        r.shot("transmitter_assembly");
+        r.server("закрыть окно сборки", ServerPlayer::closeContainer);
+        r.waitTicks(10);
+        r.shot("transmitter_ghost");
+        r.client("убрать призрак", mc -> com.moonDark.client.TransmitterGhost.toggle(TX.offset(0, 0, 10)));
 
         // ===== Витрина обликов и ступеней (снимки для выбора) =====
         r.client("снимки без интерфейса", mc -> {
@@ -407,21 +491,18 @@ final class DomainScenario {
             mc.getToasts().clear();
             mc.gui.getChat().clearMessages(false);
         });
-        r.server("витрина: три облика", p -> {
+        r.server("витрина: блоки Алтаря", p -> {
             ServerLevel level = clearShowcase(p);
-            int[] xs = {24, 28, 32};
-            Block[] cores = {ModBlocks.TRANSMITTER.get(), ModBlocks.TRANSMITTER_RIFT.get(), ModBlocks.TRANSMITTER_CRYSTAL.get()};
-            String[] names = {"1. Обелиск", "2. Сундук-разлом", "3. Кристалл в оправе"};
-            for (int i = 0; i < 3; i++) {
-                BlockPos at = new BlockPos(xs[i], -60, SHOW_Z);
-                set(level, at, cores[i].defaultBlockState());
-            }
-            set(level, new BlockPos(36, -60, SHOW_Z), ModBlocks.TRANSMITTER_PORT.get().defaultBlockState());
-            set(level, new BlockPos(20, -60, SHOW_Z), ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState());
+            set(level, new BlockPos(22, -60, SHOW_Z), ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState());
+            set(level, new BlockPos(25, -60, SHOW_Z), ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState());
+            set(level, new BlockPos(25, -59, SHOW_Z), Block.updateFromNeighbourShapes(ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState(), level, new BlockPos(25, -59, SHOW_Z)));
+            set(level, new BlockPos(28, -60, SHOW_Z), ModBlocks.TRANSMITTER.get().defaultBlockState());
+            set(level, new BlockPos(31, -60, SHOW_Z), ModBlocks.ALTAR_STONE.get().defaultBlockState());
+            set(level, new BlockPos(34, -60, SHOW_Z), ModBlocks.TRANSMITTER_PORT.get().defaultBlockState());
             view(p, 28.5, -58.2, SHOW_Z + 6.5, 180, 24);
         });
         r.waitTicks(30);
-        r.shot("transmitter_variants");
+        r.shot("transmitter_blocks");
         r.server("витрина: ступени I, II, III", p -> {
             ServerLevel level = clearShowcase(p);
             int[] xs = {18, 28, 38};
@@ -433,36 +514,15 @@ final class DomainScenario {
         });
         r.waitTicks(30);
         r.shot("transmitter_tiers");
-        r.server("витрина: три схемы постройки", p -> {
+        r.server("витрина: собранный Алтарь вблизи", p -> {
             ServerLevel level = clearShowcase(p);
-            BlockState pylon = ModBlocks.TRANSMITTER_PYLON.get().defaultBlockState();
-            BlockState crying = Blocks.CRYING_OBSIDIAN.defaultBlockState();
-            // А — «Алтарь» (работает сейчас): пилоны по диагоналям, основание 3 × 3
-            BlockPos a = new BlockPos(18, -60, SHOW_Z);
+            BlockPos a = new BlockPos(28, -60, SHOW_Z);
             showcase(level, a, ModBlocks.TRANSMITTER.get(), 3);
-            // Б — «Кольцо»: четыре пилона по сторонам света через клетку, кольцо из плачущего обсидиана
-            BlockPos b = new BlockPos(28, -60, SHOW_Z);
-            set(level, b, ModBlocks.TRANSMITTER.get().defaultBlockState());
-            for (Direction d : Direction.Plane.HORIZONTAL) {
-                set(level, b.relative(d, 2), pylon);
-                set(level, b.relative(d, 2).above(), pylon);
-            }
-            for (int dx = -2; dx <= 2; dx++)
-                for (int dz = -2; dz <= 2; dz++) {
-                    int m = Math.max(Math.abs(dx), Math.abs(dz));
-                    if (m == 1) set(level, b.offset(dx, -1, dz), crying);
-                }
-            // В — «Врата»: две колонны пилонов, перемычка, Передатчик между ними
-            BlockPos c = new BlockPos(38, -60, SHOW_Z);
-            set(level, c, ModBlocks.TRANSMITTER.get().defaultBlockState());
-            for (int sx = -2; sx <= 2; sx += 4)
-                for (int y = 0; y < 3; y++) set(level, c.offset(sx, y, 0), pylon);
-            for (int dx = -2; dx <= 2; dx++) set(level, c.offset(dx, 3, 0), crying);
-            set(level, c.below(), crying);
-            view(p, 28.5, -53.5, SHOW_Z + 13.5, 180, 26);
+            set(level, a.offset(3, 0, 0), ModBlocks.TRANSMITTER_PORT.get().defaultBlockState());
+            view(p, 28.5, -56.5, SHOW_Z + 6.5, 180, 30);
         });
-        r.waitTicks(30);
-        r.shot("transmitter_layouts");
+        r.waitTicks(60);
+        r.shot("transmitter_altar");
         r.server("Передатчик с цепочкой портов и воронками", p -> {
             clearShowcase(p);
             view(p, TX.getX() + 7.5, -57.2, TX.getZ() + 0.5, 90, 26);
@@ -498,6 +558,32 @@ final class DomainScenario {
             mc.reloadResourcePacks();
         });
         r.waitTicks(60);
+        // ===== Галерея зданий (правки 8, аудит облика): уровни 1, 4, 7, 10 каждого здания в ряд =====
+        r.client("галерея без интерфейса", mc -> mc.options.hideGui = true);
+        for (BuildingType type : BuildingType.values()) {
+            r.server("галерея: " + type.id(), p -> {
+                ServerLevel level = p.server.overworld();
+                int[] levels = {1, 4, 7, 10};
+                int gx = 200, gz = 200;
+                for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(gx - 16, -61, gz - 24), new BlockPos(gx + 86, -20, gz + 24))) {
+                    level.setBlock(pos, pos.getY() == -61 ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                for (int i = 0; i < levels.length; i++) {
+                    BlockPos origin = new BlockPos(gx + i * 24, -60, gz);
+                    for (var e : com.moonDark.domain.BuildingBlueprints.get(type, levels[i], 0).blocks().entrySet()) {
+                        level.setBlock(origin.offset(e.getKey()), e.getValue(), Block.UPDATE_CLIENTS);
+                    }
+                }
+                view(p, gx + 36.5, -42, gz + 34, 180, 26);
+            });
+            r.waitTicks(70);
+            r.shot("gallery_" + type.id());
+            // Крупно 10 уровень: силуэт и детали
+            r.server("галерея крупно: " + type.id(), p -> view(p, 200 + 72.5 - 9, -48, 200 + 15, 210, 28));
+            r.waitTicks(20);
+            r.shot("gallery_" + type.id() + "_10");
+        }
+        r.client("галерея: интерфейс обратно", mc -> mc.options.hideGui = false);
         r.server("уборка", p -> {
             PlayerClasses.assign(p, PlayerClass.MONARCH);
             DomainLogic.unassign(p, workerId);

@@ -106,7 +106,7 @@ public class MoonDarkGameTests {
         helper.succeed();
     }
 
-    /** Ветви «Охота» и «Легион» (правки 6): места в коллекции, шанс взлома, опыт, бонусы воинов. */
+    /** Ветви «Охота» и «Легион» (правки 6; числа — дерево правок 8): места, взлом, опыт, бонусы воинов. */
     @GameTest(template = PLATFORM)
     public static void huntAndLegionBranchesWork(GameTestHelper helper) {
         com.moonDark.player.MonarchStats stats = new com.moonDark.player.MonarchStats();
@@ -118,20 +118,49 @@ public class MoonDarkGameTests {
         stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.LEGION_SIZE, 2);
         stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.INSTINCT, 4);
         stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.HARVEST, 5);
-        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.SHADOW_FLESH, 10);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.SHADOW_FLESH, 10); // обрежется до 4
         stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.SHADOW_BLADE, 3);
         helper.assertTrue(stats.getArmyLimit() == limit + 2, "Ширь легиона: +2 места, было " + limit + ", стало " + stats.getArmyLimit());
-        helper.assertTrue(Math.abs(stats.getHackChance() - chance * 1.2) < 1e-9, "Чутьё тени: шанс ×1,2 — " + chance + " → " + stats.getHackChance());
-        helper.assertTrue(Math.abs(stats.getXpMultiplier() - 1.2) < 1e-9, "Жатва: опыт ×1,2 — " + stats.getXpMultiplier());
-        helper.assertTrue(Math.abs(stats.getHealthBonus() - health - 0.30) < 1e-9, "Плоть тени: здоровье воинов +30%");
-        helper.assertTrue(Math.abs(stats.getDamageBonus() - damage - 0.09) < 1e-9, "Клинок тени: урон воинов +9%");
+        helper.assertTrue(Math.abs(stats.getHackChance() - chance * 1.25) < 1e-9, "Чутьё тени: шанс ×1,25 — " + chance + " → " + stats.getHackChance());
+        helper.assertTrue(Math.abs(stats.getXpMultiplier() - 1.4) < 1e-9, "Жатва: опыт ×1,4 — " + stats.getXpMultiplier());
+        helper.assertTrue(Math.abs(stats.getHealthBonus() - health - 0.10) < 1e-9, "Плоть тени: здоровье воинов +10% (4 ранга)");
+        helper.assertTrue(Math.abs(stats.getDamageBonus() - damage - 0.06) < 1e-9, "Клинок тени: урон воинов +6%");
         stats.setLevel(100);
-        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.INSTINCT, 10);
+        stats.setTreeRank(com.moonDark.player.tree.PlayerTreeNode.INSTINCT_II, 4);
         helper.assertTrue(stats.getHackChance() <= 1.0, "Шанс взлома не выше 100%: " + stats.getHackChance());
-        int total = 0;
-        for (com.moonDark.player.tree.PlayerTreeNode node : com.moonDark.player.tree.PlayerTreeNode.values()) total += node.maxRank();
-        helper.assertTrue(total > com.moonDark.player.tree.PlayerTree.totalPoints(100),
-                "Всё дерево на 100 уровне не собрать — нужен выбор: узлов " + total);
+        helper.succeed();
+    }
+
+    /**
+     * Правки 8: на 100 уровне дерево собирается целиком. Вкладываем только в открытые узлы, пока можно —
+     * должно хватить ровно на всё, и ни одного свободного очка не остаётся лишним.
+     */
+    @GameTest(template = PLATFORM)
+    public static void fullTreeAtLevel100(GameTestHelper helper) {
+        com.moonDark.player.MonarchStats stats = new com.moonDark.player.MonarchStats();
+        stats.setLevel(100);
+        int cost = com.moonDark.player.tree.PlayerTreeNode.fullCost();
+        int points = com.moonDark.player.tree.PlayerTree.totalPoints(100);
+        helper.assertTrue(cost == points, "Цена дерева " + cost + " = очкам на 100 уровне " + points);
+        boolean progress = true;
+        while (progress) {
+            progress = false;
+            for (com.moonDark.player.tree.PlayerTreeNode node : com.moonDark.player.tree.PlayerTreeNode.values()) {
+                if (com.moonDark.player.tree.PlayerTree.state(stats, node) == com.moonDark.player.tree.PlayerTree.State.AVAILABLE) {
+                    stats.setTreeRank(node, stats.getTreeRank(node) + 1);
+                    progress = true;
+                }
+            }
+        }
+        for (com.moonDark.player.tree.PlayerTreeNode node : com.moonDark.player.tree.PlayerTreeNode.values()) {
+            helper.assertTrue(stats.getTreeRank(node) == node.maxRank(), "Узел " + node.id() + " вложен до конца: " + stats.getTreeRank(node));
+        }
+        helper.assertTrue(com.moonDark.player.tree.PlayerTree.freePoints(stats) == 0, "Очков не осталось: " + com.moonDark.player.tree.PlayerTree.freePoints(stats));
+        // Баланс воинов (правки 8): голем-танк 100 ❤ на 100 уровне со всем деревом и рангом 0
+        double bonus = stats.getHealthBonus();
+        double golem = 100 * (1 + bonus) * com.moonDark.entity.ShadowRole.TANK.healthMultiplier();
+        helper.assertTrue(golem <= 300, "Голем-танк не сильнее 300 ❤: " + golem);
+        helper.assertTrue(stats.getArmyLimit() == 5 + 25 + 5, "Коллекция на 100 уровне с деревом: " + stats.getArmyLimit());
         helper.succeed();
     }
 

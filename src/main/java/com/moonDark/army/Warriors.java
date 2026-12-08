@@ -97,6 +97,18 @@ public final class Warriors {
      * Свои: владелец воина или другой воин того же владельца.
      * Воин не нападает на своих, и свои не становятся его целью.
      */
+    /** «Собраться»: бить можно только того, кто вплотную, — за дальними целями воин не бежит. */
+    public static final double GATHER_REACH = 3.5;
+
+    /**
+     * Может ли воин взять эту цель при текущем приказе. При «Собраться» — только вплотную (правки 8:
+     * зомби шли к игроку и тут же переключались на монстра в стороне).
+     */
+    public static boolean mayEngage(Mob mob, @Nullable Entity target) {
+        if (target == null) return true;
+        return order(mob) != ArmyOrder.GATHER || mob.distanceToSqr(target) <= GATHER_REACH * GATHER_REACH;
+    }
+
     public static boolean isAlly(Entity warrior, @Nullable Entity other) {
         if (other == null) return false;
         UUID owner = owner(warrior);

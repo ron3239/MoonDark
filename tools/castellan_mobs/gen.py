@@ -296,60 +296,349 @@ def biped_idle(t=2.4, extra=None):
 # ===================== Мобы =====================
 
 
+# ===================== Стиль v2 (контрольная модель — Клинковик) =====================
+# Материалы рисуются по-разному: мраморные панели с фаской и сколами, золото с бликом и заклёпками,
+# тёмные суставы с рёбрами, энергия с ярким центром, клинок со светящейся кромкой.
+# Модификаторы после «+»: trim (золотая окантовка), seam (шов панели), circuit (энергоканал),
+# visor (Т-образная прорезь шлема), rivet (заклёпки), vents (решётка), emblem (ромб-эмблема), worn (сколы).
+PALETTE2 = {
+    "normal": {
+        "marble": {"base": (236, 234, 228), "hi": (250, 249, 245), "lo": (196, 194, 190), "vein": (176, 176, 184), "chip": (206, 200, 188)},
+        "marble2": {"base": (214, 210, 200), "hi": (228, 225, 216), "lo": (170, 166, 156), "vein": (160, 158, 160), "chip": (186, 180, 168)},
+        "gold": {"base": (212, 166, 62), "hi": (255, 224, 124), "lo": (148, 104, 34), "dot": (110, 74, 24)},
+        "joint": {"base": (72, 66, 62), "hi": (110, 102, 94), "lo": (40, 36, 34)},
+        "energy": {"base": (96, 228, 255), "hi": (214, 252, 255), "lo": (40, 150, 196)},
+        "blade": {"base": (176, 236, 248), "hi": (232, 255, 255), "lo": (110, 196, 220)},
+        "line": (96, 228, 255), "line_hi": (210, 252, 255), "groove": (118, 116, 120), "void": (22, 26, 34),
+    },
+    "shadow": {
+        "marble": {"base": (34, 32, 42), "hi": (54, 50, 66), "lo": (20, 18, 26), "vein": (60, 52, 78), "chip": (46, 40, 58)},
+        "marble2": {"base": (52, 36, 74), "hi": (68, 48, 94), "lo": (34, 22, 50), "vein": (80, 58, 108), "chip": (44, 30, 62)},
+        "gold": {"base": (80, 46, 116), "hi": (132, 88, 182), "lo": (50, 26, 74), "dot": (30, 16, 44)},
+        "joint": {"base": (24, 20, 30), "hi": (44, 38, 56), "lo": (12, 10, 16)},
+        "energy": {"base": (168, 88, 246), "hi": (226, 186, 255), "lo": (98, 44, 156)},
+        "blade": {"base": (62, 40, 96), "hi": (110, 72, 160), "lo": (36, 22, 56)},
+        "line": (168, 88, 246), "line_hi": (222, 180, 255), "groove": (14, 12, 18), "void": (8, 6, 12),
+    },
+}
+SIDES = ("north", "south", "east", "west")
+
+
+def paint2(bones, tw, th, variant, seed):
+    rnd = random.Random(seed)
+    px = [(0, 0, 0, 0)] * (tw * th)
+    glow = [(0, 0, 0, 0)] * (tw * th)
+    pal = PALETTE2[variant]
+    # Теневой облик: свечение умеренное — светятся только линии и центр ядра, без ореола
+    shadow = variant == "shadow"
+
+    def put(x, y, col, lit=False):
+        if 0 <= x < tw and 0 <= y < th:
+            px[y * tw + x] = (col[0], col[1], col[2], 255)
+            glow[y * tw + x] = (col[0], col[1], col[2], 255) if lit else (0, 0, 0, 0)
+
+    for b in bones:
+        for c in b.cubes:
+            mats = c.mat.split("+")
+            name, mods = mats[0], set(mats[1:])
+            m = pal[name]
+            for face, (fx, fy, fw, fh) in faces(c).items():
+                k = SHADE[face]
+                side = face in SIDES
+                at = lambda x, y, col, lit=False: put(fx + x, fy + y, mul(col, k) if not lit else col, lit)
+                # --- основа материала ---
+                for y in range(fh):
+                    for x in range(fw):
+                        if name in ("marble", "marble2"):
+                            # Плита с фаской: светлая верхняя кромка, тень снизу и справа
+                            n = 1 + (rnd.random() - 0.5) * 0.04
+                            col = mul(m["base"], n)
+                            if side and y == 0 and fh > 2:
+                                col = m["hi"]
+                            elif side and (y == fh - 1 or x == fw - 1) and fh > 2 and fw > 2:
+                                col = mul(m["lo"], 1.08)
+                            at(x, y, col)
+                        elif name == "gold":
+                            # Чеканная пластина: горизонтальная «шлифовка», блик сверху, тень снизу
+                            col = mul(m["base"], 1.04 if y % 2 == 0 else 0.97)
+                            if y == 0 or (not side and x == 0):
+                                col = m["hi"]
+                            elif y == fh - 1 and fh > 1:
+                                col = m["lo"]
+                            at(x, y, col)
+                        elif name == "joint":
+                            # Сустав: тёмный металл с рёбрами через строку
+                            col = m["hi"] if (y % 2 == 0 and side) else m["base"]
+                            if x == 0 or x == fw - 1:
+                                col = m["lo"]
+                            at(x, y, col)
+                        elif name == "energy":
+                            # Ядро: яркий центр, тёмная кайма
+                            cx, cy = (fw - 1) / 2, (fh - 1) / 2
+                            d = max(abs(x - cx) / max(1, cx + 0.5), abs(y - cy) / max(1, cy + 0.5))
+                            col = m["hi"] if d < 0.45 else m["base"] if d < 0.9 else m["lo"]
+                            at(x, y, col, lit=not shadow or d < 0.9)
+                        elif name == "blade":
+                            # Кристаллический клинок: светлый дол по середине плоскости, тёмные грани
+                            t = y / max(1, fh - 1) if face in ("east", "west") else x / max(1, fw - 1)
+                            col = m["hi"] if abs(t - 0.5) < 0.2 else m["base"] if abs(t - 0.5) < 0.45 else m["lo"]
+                            at(x, y, col)
+                # --- прожилки и сколы мрамора ---
+                if name in ("marble", "marble2") and fw * fh >= 9:
+                    for _ in range(max(1, fw * fh // 45)):
+                        sx, sy = rnd.randrange(fw), rnd.randrange(fh)
+                        dx = rnd.choice((-1, 1))
+                        for t in range(rnd.randint(3, 6)):
+                            x, y = sx + dx * (t // 2), sy + t
+                            if 0 <= x < fw and 1 <= y < fh - 1:
+                                at(x, y, m["vein"])
+                    chips = fw * fh // (14 if "worn" in mods else 30)
+                    for _ in range(chips):
+                        # Скол — у кромки: тёмная точка и светлая под ней
+                        edge = rnd.choice(("t", "b", "l", "r"))
+                        x = rnd.randrange(fw) if edge in "tb" else (0 if edge == "l" else fw - 1)
+                        y = rnd.randrange(fh) if edge in "lr" else (0 if edge == "t" else fh - 1)
+                        at(x, y, m["chip"])
+                        if 0 <= y + 1 < fh and edge == "t":
+                            at(x, y + 1, m["lo"])
+                # --- клинок: светятся лезвия (длинные узкие грани) и остриё ---
+                if name == "blade" and (face in ("up", "down", "north") or fw == 1 or fh == 1):
+                    for y in range(fh):
+                        for x in range(fw):
+                            at(x, y, pal["line"] if shadow else pal["line_hi"], True)
+                # --- модификаторы ---
+                big = fw >= 3 and fh >= 3
+                if "trim" in mods and big and face != "down":
+                    g = pal["gold"]
+                    if fw >= 6 and fh >= 5 or not side:
+                        # Крупная грань: золотая рамка с внутренней тенью
+                        for x in range(fw):
+                            at(x, 0, g["hi"])
+                            at(x, fh - 1, g["lo"])
+                        for y in range(1, fh - 1):
+                            at(0, y, g["base"])
+                            at(fw - 1, y, g["lo"])
+                        if fw >= 5 and fh >= 5:
+                            for x in range(1, fw - 1):
+                                at(x, 1, m["lo"] if name in ("marble", "marble2") else g["lo"])
+                    else:
+                        # Мелкая грань: только золотой обод сверху и тёмный шов снизу
+                        for x in range(fw):
+                            at(x, 0, g["hi"])
+                            at(x, fh - 1, pal["groove"])
+                if "seam" in mods and side and fw >= 4 and fh >= 3:
+                    sx = fw // 2
+                    for y in range(fh):
+                        at(sx, y, pal["groove"])
+                    if fh >= 4:
+                        at(sx - 1, 1, pal["gold"]["base"])
+                        at(sx + 1, fh - 2, pal["gold"]["base"])
+                if "circuit" in mods and side and fw >= 3 and fh >= 4:
+                    # Канал: вертикаль по центру грани в тёмной канавке, узел на 2/3 высоты
+                    cx, ny = fw // 2, max(2, fh * 2 // 3)
+                    for y in range(1, fh - 1):
+                        if cx - 1 >= 0:
+                            at(cx - 1, y, pal["groove"])
+                        if cx + 1 < fw:
+                            at(cx + 1, y, pal["groove"])
+                    for y in range(1, fh - 1):
+                        at(cx, y, pal["line"], True)
+                    for ox in (-1, 1):
+                        if 0 <= cx + ox < fw:
+                            at(cx + ox, ny, pal["line"], True)
+                    at(cx, ny, pal["line_hi"], True)
+                if "visor" in mods and face == "north":
+                    yv = fh // 2 - 1
+                    for x in range(fw):
+                        at(x, yv - 1, pal["void"])
+                        at(x, yv + 1, pal["void"])
+                    for x in range(1, fw - 1):
+                        at(x, yv, pal["line"], True)
+                    cx = fw // 2
+                    for y in range(yv + 1, fh - 1):
+                        at(cx - 1, y, pal["void"])
+                        at(cx, y, pal["line"], True)
+                    at(cx - 1, yv, pal["line_hi"], True)
+                    at(cx, yv, pal["line_hi"], True)
+                if "rivet" in mods and face != "down" and fw >= 4 and fh >= 3:
+                    g = pal["gold"]
+                    for x, y in ((1, 1), (fw - 2, 1), (1, fh - 2), (fw - 2, fh - 2)):
+                        at(x, y, g["dot"] if "dot" in g else pal["groove"])
+                if "vents" in mods and side and fw >= 3 and fh >= 4:
+                    for y in range(1, fh - 1, 2):
+                        for x in range(1, fw - 1):
+                            at(x, y, pal["void"])
+                        at(fw // 2, y, pal["line"], True)
+                if "sun" in mods and face == "north" and fw >= 5 and fh >= 5:
+                    g = pal["gold"]
+                    cx, cy = fw // 2, fh // 2
+                    for y in range(fh):
+                        for x in range(fw):
+                            dx, dy = x - cx, y - cy
+                            if dx == 0 or dy == 0 or abs(dx) == abs(dy):
+                                at(x, y, g["hi"])
+                            else:
+                                at(x, y, g["lo"])
+                    at(cx, cy, g["base"])
+                if "emblem" in mods and side and fw >= 5 and fh >= 5:
+                    cx, cy = fw // 2, fh // 2
+                    r = min(fw, fh) // 2 - 1
+                    for y in range(fh):
+                        for x in range(fw):
+                            d = abs(x - cx) + abs(y - cy)
+                            if d == r:
+                                at(x, y, pal["gold"]["hi"])
+                            elif d < r - 1:
+                                at(x, y, pal["line"], True)
+                            elif d == r - 1:
+                                at(x, y, pal["void"])
+                    at(cx, cy, pal["line_hi"], True)
+    return px, glow
+
+
+def check_uv(bones, tw, th):
+    """Области развёртки не пересекаются и лежат внутри текстуры."""
+    used = set()
+    for b in bones:
+        for c in b.cubes:
+            fw, fh = c.footprint()
+            u, v = c.uv
+            assert u + fw <= tw and v + fh <= th, (b.name, c.origin)
+            for face, (x0, y0, w, h) in faces(c).items():
+                for y in range(y0, y0 + h):
+                    for x in range(x0, x0 + w):
+                        assert (x, y) not in used, (b.name, c.origin, face)
+                        used.add((x, y))
+
+
 def klinkovik():
-    arm_r = [
-        C([-8, 22, -3.5], [4, 4, 7], "marble+gold"),
-        C([-7.5, 17, -1.5], [3, 5, 3]),
-        C([-7.5, 15, -1.5], [3, 2, 3], "gold"),
-        C([-7.5, 10, -2], [3, 5, 4], "marble+cyan"),
-        C([-7.5, 8, -1.5], [3, 2, 3], "dark"),
+    """
+    Клинковик — рядовой ближнего боя, контрольная модель стиля Цитадели (референс docs/refs/klinkovik.jpg).
+    Силуэт: высокий шлем с Т-визором и золотым гребнем, широкие наплечники с окантовкой,
+    клиновидная грудь с золотым солнцем, узкая талия с открытым суставом, длинный кристаллический
+    меч в правой руке. Суставы — золотые диски (плечи, локти, колени). Рост 2,3 блока (37 px).
+    """
+    shoulder = [
+        C([-9.5, 25, -1.5], [3, 3, 3], "gold+rivet"),        # плечевой диск
+        C([-12, 27, -3.5], [6, 4, 7], "marble+trim"),         # наплечник
+        C([-12.5, 24, -3], [2, 3, 6], "marble+worn"),         # нижняя пластина наплечника
     ]
-    leg_r = [
-        C([-3.5, 6, -2], [3, 5, 4]),
-        C([-3, 5, -1.5], [2, 1, 3], "dark"),
-        C([-3.5, 5, -2.5], [3, 2, 1], "gold"),
-        C([-3.5, 1, -2], [3, 4, 4], "marble+cyan"),
-        C([-4, 0, -3], [4, 1, 5], "gold"),
+    arm = [
+        C([-9, 20.5, -1.5], [3, 4, 3], "marble+circuit"),    # плечо
+        C([-9.5, 18.5, -2], [4, 2, 4], "gold"),              # локоть
+        C([-10, 15, -2.5], [5, 4, 5], "marble+trim+circuit"),  # наручь
+        C([-9.5, 13, -2], [4, 2, 4], "joint"),               # кулак
+    ]
+    leg = [
+        C([-5, 10.5, -2], [3, 6, 4], "marble+circuit"),      # бедро
+        C([-5, 9.5, -1.5], [3, 1, 3], "joint"),              # колено
+    ]
+    shin = [
+        C([-5.5, 8, -3], [3, 3, 1], "gold+rivet"),            # коленный диск
+        C([-6, 3, -2.5], [5, 6, 5], "marble+trim+circuit"),   # поножь — шире бедра
+        C([-5, 2, -1.5], [3, 1, 3], "joint"),                 # лодыжка
+        C([-6, 0, -3.5], [5, 2, 6], "marble+trim"),           # стопа
+        C([-5, 0, -5], [3, 1, 2], "gold"),                    # носок
     ]
     bones = [
-        Bone("body", None, [0, 12, 0], [
-            C([-4, 11, -2.5], [8, 3, 5]),
-            C([-3, 14, -2], [6, 3, 4], "dark"),
-            C([-4, 17, -3], [8, 8, 6], "marble+cyan"),
-            C([-1.5, 20, -4], [3, 3, 1], "gold"),
-            C([-3, 25, -2.5], [6, 1, 5], "gold"),
+        Bone("body", None, [0, 16, 0], [
+            C([-4, 14, -2.5], [8, 3, 5], "marble+trim"),      # таз
+            C([-1.5, 10.5, -3.5], [3, 5, 1], "marble+trim"),  # передняя пластина
+            C([-2.5, 17, -1.5], [5, 4, 3], "joint+vents"),    # открытый позвоночный сустав
+            C([-4.5, 21, -2.5], [9, 3, 5], "marble+circuit"), # низ груди
+            C([-5.5, 24, -3], [11, 6, 6], "marble+trim"),     # грудь
+            C([-3, 30, -2.5], [6, 1, 5], "gold"),             # воротник
+            C([-3.5, 22, 3], [7, 7, 1], "joint+vents"),       # спинной радиатор
         ]),
-        Bone("head", "body", [0, 26, 0], [
-            C([-3, 26, -3], [6, 7, 6]),
-            C([-2, 29, -4], [4, 1, 1], "cyan"),
-            C([-1, 30, -4], [2, 3, 1], "gold"),
-            C([-1, 33, -3], [2, 1, 6], "gold"),
+        Bone("core", "body", [0, 26.5, -3], [
+            C([-2.5, 24.5, -3.5], [5, 5, 1], "gold+sun"),     # золотое солнце
+            C([-0.5, 26.5, -4], [1, 1, 1], "energy"),         # искра в центре
         ]),
-        Bone("armR", "body", [-5, 24, 0], arm_r),
-        Bone("weapon", "armR", [-6, 9, 0], [
-            C([-6.5, 8.5, -2], [1, 1, 4], "dark"),
-            C([-8, 8, -3], [4, 2, 1], "gold"),
-            C([-7, 8.5, -16], [2, 1, 13], "steel"),
+        Bone("head", "body", [0, 30, 0], [
+            C([-1.5, 29.5, -1.5], [3, 2, 3], "joint"),        # шея
+            C([-3, 31, -3.5], [6, 7, 6], "marble+visor"),     # высокий шлем
+            C([-0.5, 34.5, -4], [1, 3.5, 1], "gold"),         # гребень над визором
+            C([-0.5, 38, -3.5], [1, 1, 7], "gold"),           # гребень по темени, за шлем
+            C([-3.5, 32, -2], [1, 3, 3], "gold"),             # височные диски
+            C([2.5, 32, -2], [1, 3, 3], "gold"),
         ]),
-        Bone("armL", "body", mp([-5, 24, 0]), mirror(arm_r)),
-        Bone("legR", "body", [-2, 11, 0], leg_r),
-        Bone("legL", "body", mp([-2, 11, 0]), mirror(leg_r)),
+        Bone("armR", "body", [-7.5, 26.5, 0], shoulder + arm),
+        # Меч: рукоять в кулаке, клинок вперёд и вниз (наклон костью)
+        Bone("weapon", "armR", [-7.5, 14, 0], [
+            C([-8, 13.5, 2], [1, 1, 1], "gold"),              # навершие
+            C([-8.5, 11.5, -3], [2, 5, 1], "gold"),           # гарда
+            C([-8, 13.5, -3.5], [1, 1, 1], "energy"),         # камень гарды
+            C([-8, 12.5, -17], [1, 2, 14], "blade"),          # клинок
+            C([-8, 13, -19], [1, 1, 2], "blade"),             # остриё
+        ], rotation=[40, 0, 0]),
+        Bone("armL", "body", [7.5, 26.5, 0], mirror(shoulder) + mirror(arm)),
+        Bone("legR", "body", [-3.5, 16, 0], leg),
+        Bone("shinR", "legR", [-3.5, 10, 0], shin),
+        Bone("legL", "body", [3.5, 16, 0], mirror(leg)),
+        Bone("shinL", "legL", [3.5, 10, 0], mirror(shin)),
     ]
+    t = 1.0
+    walk = anim(t, True, {
+        "legR": {"rotation": {0.0: [26, 0, 0], 0.5: [-26, 0, 0], 1.0: [26, 0, 0]}},
+        "legL": {"rotation": {0.0: [-26, 0, 0], 0.5: [26, 0, 0], 1.0: [-26, 0, 0]}},
+        # Колено сгибается, пока нога идёт вперёд
+        "shinR": {"rotation": {0.0: [0, 0, 0], 0.25: [38, 0, 0], 0.5: [4, 0, 0], 1.0: [0, 0, 0]}},
+        "shinL": {"rotation": {0.0: [4, 0, 0], 0.5: [0, 0, 0], 0.75: [38, 0, 0], 1.0: [4, 0, 0]}},
+        # Рука с клинком качается меньше: клинок длинный
+        "armR": {"rotation": {0.0: [-16, 0, 4], 0.5: [14, 0, 4], 1.0: [-16, 0, 4]}},
+        "armL": {"rotation": {0.0: [22, 0, -4], 0.5: [-22, 0, -4], 1.0: [22, 0, -4]}},
+        "body": {"position": {0.0: [0, 0, 0], 0.25: [0, 0.6, 0], 0.5: [0, 0, 0], 0.75: [0, 0.6, 0], 1.0: [0, 0, 0]},
+                 "rotation": {0.0: [3, -4, 0], 0.5: [3, 4, 0], 1.0: [3, -4, 0]}},
+        "head": {"rotation": {0.0: [-3, 4, 0], 0.5: [-3, -4, 0], 1.0: [-3, 4, 0]}},
+    })
     anims = {
-        "idle": biped_idle(extra={"weapon": {"rotation": {0.0: [0, 0, 0], 1.2: [3, 0, 0], 2.4: [0, 0, 0]}}}),
-        "walk": biped_walk(1.0),
-        # Рубящий удар сверху
-        "attack": anim(0.5, False, {
-            "armR": {"rotation": {0.0: [0, 0, 0], 0.15: [-150, 10, 0], 0.3: [30, -10, 0], 0.5: [0, 0, 0]}},
-            "body": {"rotation": {0.0: [0, 0, 0], 0.15: [0, -12, 0], 0.3: [0, 15, 0], 0.5: [0, 0, 0]}},
+        "idle": anim(2.4, True, {
+            "body": {"position": {0.0: [0, 0, 0], 1.2: [0, -0.3, 0], 2.4: [0, 0, 0]}},
+            "head": {"rotation": {0.0: [0, 0, 0], 1.2: [2, 5, 0], 2.4: [0, 0, 0]}},
+            "armR": {"rotation": {0.0: [-4, 0, 5], 1.2: [-7, 0, 7], 2.4: [-4, 0, 5]}},
+            "armL": {"rotation": {0.0: [-4, 0, -4], 1.2: [-6, 0, -6], 2.4: [-4, 0, -4]}},
+            "weapon": {"rotation": {0.0: [0, 0, 0], 1.2: [3, 0, 0], 2.4: [0, 0, 0]}},
         }),
-        # Строй: щитом-гардой вперёд
-        "guard": anim(0.6, True, {
-            "armR": {"rotation": {0.0: [-60, 20, 0], 0.6: [-60, 20, 0]}},
-            "armL": {"rotation": {0.0: [-40, -30, 0], 0.6: [-40, -30, 0]}},
+        "walk": walk,
+        # Удар клинком сверху: замах над плечом (0,15 с), рубка к 0,25 с — совпадает с уроном (5 тиков)
+        "attack": anim(0.6, False, {
+            "armR": {"rotation": {0.0: [0, 0, 0], 0.14: [-160, 0, 18], 0.26: [-30, 0, 8], 0.4: [-22, 0, 6], 0.6: [0, 0, 0]}},
+            "body": {"rotation": {0.0: [0, 0, 0], 0.14: [-6, -16, 0], 0.26: [10, 18, 0], 0.6: [0, 0, 0]}},
+            "armL": {"rotation": {0.0: [0, 0, 0], 0.14: [-20, 0, -10], 0.26: [10, 0, -6], 0.6: [0, 0, 0]}},
+            "legR": {"rotation": {0.14: [6, 0, 0], 0.26: [-14, 0, 0], 0.6: [0, 0, 0]}},
+            "legL": {"rotation": {0.14: [-6, 0, 0], 0.26: [12, 0, 0], 0.6: [0, 0, 0]}},
+        }),
+        # Строй: меч выставлен вперёд, левая рука у груди, шаг вперёд левой
+        "guard": anim(1.2, True, {
+            "armR": {"rotation": {0.0: [-44, 10, 0], 0.6: [-46, 10, 0], 1.2: [-44, 10, 0]}},
+            "armL": {"rotation": {0.0: [-40, -24, 0], 0.6: [-42, -24, 0], 1.2: [-40, -24, 0]}},
+            "body": {"rotation": {0.0: [6, 8, 0], 1.2: [6, 8, 0]}},
+            "legR": {"rotation": {0.0: [10, 0, 0], 1.2: [10, 0, 0]}},
+            "legL": {"rotation": {0.0: [-12, 0, 0], 1.2: [-12, 0, 0]}},
+            "shinL": {"rotation": {0.0: [12, 0, 0], 1.2: [12, 0, 0]}},
+        }),
+        # Получение урона: короткий откат корпуса назад
+        "hurt": anim(0.3, False, {
+            "body": {"rotation": {0.0: [0, 0, 0], 0.08: [-10, 0, 3], 0.3: [0, 0, 0]}},
+            "head": {"rotation": {0.0: [0, 0, 0], 0.08: [-12, 0, 0], 0.3: [0, 0, 0]}},
+            "armR": {"rotation": {0.0: [0, 0, 0], 0.08: [-12, 0, 10], 0.3: [0, 0, 0]}},
+            "armL": {"rotation": {0.0: [0, 0, 0], 0.08: [-12, 0, -10], 0.3: [0, 0, 0]}},
+        }),
+        # Смерть (20 тиков): колени подламываются, корпус оседает и клонится вперёд, клинок опускается
+        "death": anim(1.0, False, {
+            "body": {"position": {0.0: [0, 0, 0], 0.4: [0, -5.5, 0], 1.0: [0, -7.5, 0]},
+                     "rotation": {0.0: [0, 0, 0], 0.4: [14, 0, 0], 1.0: [38, 0, 6]}},
+            "legR": {"rotation": {0.0: [0, 0, 0], 0.4: [-52, 0, 0], 1.0: [-52, 0, 0]}},
+            "legL": {"rotation": {0.0: [0, 0, 0], 0.4: [-48, 0, 0], 1.0: [-48, 0, 0]}},
+            "shinR": {"rotation": {0.0: [0, 0, 0], 0.4: [92, 0, 0], 1.0: [92, 0, 0]}},
+            "shinL": {"rotation": {0.0: [0, 0, 0], 0.4: [88, 0, 0], 1.0: [88, 0, 0]}},
+            "head": {"rotation": {0.0: [0, 0, 0], 0.5: [26, 0, 0], 1.0: [34, 0, -8]}},
+            "armR": {"rotation": {0.0: [0, 0, 0], 0.4: [-18, 0, 10], 1.0: [-28, 0, 16]}},
+            "armL": {"rotation": {0.0: [0, 0, 0], 0.4: [-14, 0, -10], 1.0: [-30, 0, -14]}},
+            "weapon": {"rotation": {0.0: [0, 0, 0], 0.5: [20, 0, 0], 1.0: [30, 0, 0]}},
         }),
     }
-    return "klinkovik", bones, anims, (1.6, 2.4), 128
+    return "klinkovik", bones, anims, (2.0, 2.6), 128
 
 
 def topornik():
@@ -818,6 +1107,9 @@ def strazh():
     return "strazh_citadeli", bones, anims, (5.0, 5.0), 256
 
 
+# Модели в новом стиле (материальная покраска); остальные — пока в старом
+STYLE_V2 = {"klinkovik"}
+
 MOBS = [klinkovik, topornik, snayper, remontny, taran, komandor, strazh]
 
 
@@ -835,12 +1127,14 @@ def main(root):
                 assert bone in names, (name, bone)
         th = pack(bones, width)
         tw = width
+        check_uv(bones, tw, th)
+        painter = paint2 if name in STYLE_V2 else paint
         with open(os.path.join(geo_dir, f"{name}.geo.json"), "w", encoding="utf-8") as f:
             json.dump(geo_json(name, bones, tw, th, bounds), f, indent=1)
         with open(os.path.join(anim_dir, f"{name}.animation.json"), "w", encoding="utf-8") as f:
             json.dump({"format_version": "1.8.0", "animations": {f"{name}.{k}": v for k, v in anims.items()}}, f, indent=1)
         for variant, suffix in (("normal", ""), ("shadow", "_shadow")):
-            px, glow = paint(bones, tw, th, variant, 1000 + i)
+            px, glow = painter(bones, tw, th, variant, 1000 + i)
             write_png(os.path.join(tex_dir, f"{name}{suffix}.png"), tw, th, px)
             write_png(os.path.join(tex_dir, f"{name}{suffix}_glowmask.png"), tw, th, glow)
         cubes = sum(len(b.cubes) for b in bones)

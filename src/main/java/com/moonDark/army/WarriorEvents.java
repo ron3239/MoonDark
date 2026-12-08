@@ -208,7 +208,8 @@ public final class WarriorEvents {
     private static void driveBrain(Mob mob, Player owner, ShadowBond bond) {
         var brain = mob.getBrain();
         LivingEntity target = brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
-        if (target != null && (Warriors.isAlly(mob, target) || target instanceof Player || !target.isAlive())) {
+        if (target != null && (Warriors.isAlly(mob, target) || target instanceof Player || !target.isAlive()
+                || !Warriors.mayEngage(mob, target))) {
             brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
             brain.eraseMemory(MemoryModuleType.ANGRY_AT);
             target = null;

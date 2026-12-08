@@ -56,10 +56,29 @@ public class MonarchAuraLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
 
         float scroll = ageInTicks * 0.01F;
         VertexConsumer consumer = buffers.getBuffer(RenderType.energySwirl(SWIRL, scroll % 1F, (scroll * 0.7F) % 1F));
-        poseStack.pushPose();
-        poseStack.scale(1.04F, 1.02F, 1.04F);
-        getParentModel().renderToBuffer(poseStack, consumer, light, OverlayTexture.NO_OVERLAY,
-                FastColor.ARGB32.color(255, r, g, b));
-        poseStack.popPose();
+        // Своя модель шире брони (правки 8: аура была под бронёй — модель игрока ×1,04 у́же наплечников)
+        PlayerModel<AbstractClientPlayer> model = auraModel(player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM);
+        getParentModel().copyPropertiesTo(model);
+        model.hat.visible = model.jacket.visible = model.leftSleeve.visible = model.rightSleeve.visible = false;
+        model.leftPants.visible = model.rightPants.visible = false;
+        model.renderToBuffer(poseStack, consumer, light, OverlayTexture.NO_OVERLAY, FastColor.ARGB32.color(255, r, g, b));
+    }
+
+    /** Раздутие ауры: броня — 1,0 пикселя, аура — чуть дальше. */
+    private static final float AURA_INFLATE = 1.35F;
+    private static PlayerModel<AbstractClientPlayer> wide, slim;
+
+    private static PlayerModel<AbstractClientPlayer> auraModel(boolean slimArms) {
+        if (slimArms) {
+            if (slim == null) slim = bake(true);
+            return slim;
+        }
+        if (wide == null) wide = bake(false);
+        return wide;
+    }
+
+    private static PlayerModel<AbstractClientPlayer> bake(boolean slimArms) {
+        var mesh = PlayerModel.createMesh(new net.minecraft.client.model.geom.builders.CubeDeformation(AURA_INFLATE), slimArms);
+        return new PlayerModel<>(net.minecraft.client.model.geom.builders.LayerDefinition.create(mesh, 64, 64).bakeRoot(), slimArms);
     }
 }

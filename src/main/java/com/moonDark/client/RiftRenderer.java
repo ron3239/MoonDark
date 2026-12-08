@@ -150,39 +150,69 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
                 .setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0, 1, 0);
     }
 
+    /**
+     * Табличка разлома (правки 8): тёмная панель с полосой цвета темы. Сверху — тема, ниже — стадия
+     * и глубина значками, рекомендуемый уровень (красным, если стадия не по силам) и состояние входа.
+     * Издалека (дальше 14 блоков) — только название, чтобы не загромождать вид.
+     */
     private void label(RiftEntity rift, PoseStack pose, MultiBufferSource buffers, float height) {
-        Component top;
-        Component bottom = null;
+        java.util.List<Component> lines = new java.util.ArrayList<>();
+        int accent = 0xFF000000 | rift.theme().edgeColor();
+        Minecraft mc = Minecraft.getInstance();
+        boolean near = mc.player != null && mc.player.distanceToSqr(rift) < 14 * 14;
         if (rift.isExit()) {
-            top = Component.translatable("rift.moon_dark.label.exit");
+            lines.add(Component.translatable("rift.moon_dark.label.exit").withStyle(s -> s.withColor(accent & 0xFFFFFF).withBold(true)));
         } else {
-            top = Component.translatable("rift.moon_dark.label",
-                    Component.translatable("rift.moon_dark.theme." + rift.theme().id()),
-                    Component.translatable("rift.moon_dark.stage." + rift.stage().id()),
-                    ROMAN[Mth.clamp(rift.depth(), 1, 5) - 1]);
+            lines.add(Component.translatable("rift.moon_dark.label.title", Component.translatable("rift.moon_dark.theme." + rift.theme().id()))
+                    .withStyle(s -> s.withColor(accent & 0xFFFFFF).withBold(true)));
+            if (near) {
+                int depth = Mth.clamp(rift.depth(), 1, 5);
+                String pips = "◆".repeat(depth) + "◇".repeat(5 - depth);
+                lines.add(Component.translatable("rift.moon_dark.stage." + rift.stage().id()).withStyle(s -> s.withColor(STAGE_COLORS[rift.stage().ordinal()]))
+                        .append(Component.literal("  " + pips).withStyle(s -> s.withColor(0xC9A6FF))));
+                RiftStage own = mc.player == null ? rift.stage() : RiftStage.forLevel(RiftEntity.playerLevel(mc.player));
+                boolean fits = Math.abs(own.ordinal() - rift.stage().ordinal()) <= 1;
+                lines.add(Component.translatable("rift.moon_dark.label.level", rift.stage().minLevel())
+                        .withStyle(s -> s.withColor(fits ? 0x9A90AA : 0xFF7070)));
+            }
             switch (rift.state()) {
-                case COUNTDOWN -> bottom = Component.translatable("rift.moon_dark.label.countdown",
-                        (rift.countdownTicks() + 19) / 20, rift.partySize(), rift.partyMax());
-                case BUSY -> bottom = Component.translatable("rift.moon_dark.label.busy");
+                case COUNTDOWN -> lines.add(Component.translatable("rift.moon_dark.label.countdown",
+                        (rift.countdownTicks() + 19) / 20, rift.partySize(), rift.partyMax()).withStyle(s -> s.withColor(0xFFE070)));
+                case BUSY -> lines.add(Component.translatable("rift.moon_dark.label.busy").withStyle(s -> s.withColor(0xFF7070)));
                 default -> {
                 }
             }
         }
         pose.pushPose();
-        pose.translate(0, height + 0.9 + (rift.isExit() ? 0 : 0.5), 0);
+        pose.translate(0, height + 0.9 + (rift.isExit() ? 0 : 0.5) + lines.size() * 0.25, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
         pose.scale(0.025F, -0.025F, 0.025F);
         Matrix4f matrix = pose.last().pose();
         Font font = getFont();
-        int background = (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25F) * 255) << 24;
-        text(font, top, matrix, buffers, 0, background);
-        if (bottom != null) text(font, bottom, matrix, buffers, 10, background);
+        int w = 0;
+        for (Component c : lines) w = Math.max(w, font.width(c));
+        int h = lines.size() * 10 + 3;
+        float x0 = -w / 2F - 5, x1 = w / 2F + 5;
+        VertexConsumer bg = buffers.getBuffer(RenderType.textBackgroundSeeThrough());
+        rect(bg, matrix, x0, -4, x1, h, 0xB0100818);
+        rect(bg, matrix, x0, -4, x1, -3, accent);
+        rect(bg, matrix, x0, h - 1, x1, h, (accent & 0xFFFFFF) | 0x60000000);
+        for (int i = 0; i < lines.size(); i++) text(font, lines.get(i), matrix, buffers, i * 10);
         pose.popPose();
     }
 
-    private static void text(Font font, Component text, Matrix4f matrix, MultiBufferSource buffers, int y, int background) {
+    private static final int[] STAGE_COLORS = {0xB8B0C8, 0x9AD0FF, 0x80E0A0, 0xFFB050, 0xFF5070};
+
+    private static void rect(VertexConsumer c, Matrix4f m, float x0, float y0, float x1, float y1, int argb) {
+        c.addVertex(m, x0, y0, 0.01F).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        c.addVertex(m, x0, y1, 0.01F).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        c.addVertex(m, x1, y1, 0.01F).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        c.addVertex(m, x1, y0, 0.01F).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+    }
+
+    private static void text(Font font, Component text, Matrix4f matrix, MultiBufferSource buffers, int y) {
         float x = -font.width(text) / 2F;
-        font.drawInBatch(text, x, y, 0x20FFFFFF, false, matrix, buffers, Font.DisplayMode.SEE_THROUGH, background, LightTexture.FULL_BRIGHT);
+        font.drawInBatch(text, x, y, 0x40FFFFFF, false, matrix, buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
         font.drawInBatch(text, x, y, 0xFFFFFFFF, false, matrix, buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
     }
 

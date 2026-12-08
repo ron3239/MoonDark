@@ -183,7 +183,7 @@ public final class BuildingBlueprints {
         b.box(-5, -1, -5, 5, -1, 5, Blocks.TUFF);
         b.box(-2, -1, 0, 2, -1, 5, Blocks.POLISHED_DEEPSLATE);
         // Скала: купол в задней половине
-        int top = l >= 5 ? 6 : 4;
+        int top = l >= 9 ? 9 : l >= 5 ? 8 : l >= 2 ? 6 : 5;
         for (int x = -5; x <= 5; x++) {
             for (int z = -5; z <= 1; z++) {
                 double d = Math.sqrt(x * x * 0.8 + (z + 2.5) * (z + 2.5) * 1.3);
@@ -381,51 +381,63 @@ public final class BuildingBlueprints {
 
     // ===== Алтарь Возврата 9 × 9 =====
 
+    /**
+     * Алтарь Возвращения (референс: круглый помост со ступенью, светящийся рунный круг, столбы по
+     * углам и фонари по сторонам света, парящая фигура/кристалл над центром).
+     */
     private static void altar(Blueprint b, int l) {
         b.box(-4, -1, -4, 4, -1, 4, Blocks.POLISHED_DEEPSLATE);
-        b.disc(0, 0, 0, 3, Blocks.POLISHED_DEEPSLATE);
+        // Круглый помост: ступень-кольцо из плит и сам диск
+        b.ring(0, 0, 0, 3.6, 4.1, Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState());
+        b.disc(0, 0, 0, 3.2, Blocks.POLISHED_DEEPSLATE);
         b.set(0, 0, 0, ACCENT);
-        if (l >= 2) b.ring(0, 0, 0, 2, 2, Blocks.AMETHYST_BLOCK.defaultBlockState());
-        int obelisk = l >= 9 ? 5 : l >= 4 ? 3 : 2;
+        if (l >= 2) {
+            // Рунный круг, вровень с помостом
+            b.ring(0, 0, 0, 2.4, 2.6, Blocks.AMETHYST_BLOCK.defaultBlockState());
+        }
         if (l >= 3) {
-            for (int sx = -3; sx <= 3; sx += 6)
-                for (int sz = -3; sz <= 3; sz += 6) {
-                    b.pillar(sx, 0, sz, obelisk - 1, WALL);
-                    if (l >= 7) b.set(sx, 1, sz, TRIM);
-                    if (l >= 9) b.set(sx, obelisk, sz, GLOW);
-                    if (l >= 4) b.set(sx, obelisk + (l >= 9 ? 1 : 0), sz, Blocks.SOUL_LANTERN);
+            // Лучи от центра к кругу — «звезда»
+            for (Direction d : Direction.Plane.HORIZONTAL) b.set(d.getStepX(), 0, d.getStepZ(), Blocks.CRYING_OBSIDIAN);
+        }
+        int pillar = l >= 9 ? 5 : l >= 6 ? 4 : l >= 4 ? 3 : 2;
+        if (l >= 4) {
+            // Столбы по углам за помостом
+            for (int sx = -4; sx <= 4; sx += 8)
+                for (int sz = -4; sz <= 4; sz += 8) {
+                    b.pillar(sx, 0, sz, pillar - 1, WALL);
+                    b.set(sx, pillar, sz, l >= 9 ? GLOW : TRIM);
+                    if (l >= 7) b.set(sx, pillar + 1, sz, up(Blocks.AMETHYST_CLUSTER));
                 }
         }
         if (l >= 5) {
-            for (Direction d : Direction.Plane.HORIZONTAL) b.set(d.getStepX() * 2, 1, d.getStepZ() * 2, candles(3));
+            // Фонари по сторонам света на ступени
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int x = d.getStepX() * 4, z = d.getStepZ() * 4;
+                b.set(x, 0, z, Blocks.POLISHED_BLACKSTONE_WALL);
+                b.set(x, 1, z, Blocks.SOUL_LANTERN);
+            }
         }
         if (l >= 6) {
-            b.ring(0, 0, 0, 3.6, 4.1, Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState());
-            for (int sx = -3; sx <= 3; sx += 6)
-                for (int sz = -3; sz <= 3; sz += 6) b.pillar(sx, 0, sz, obelisk - 1, WALL);
-        }
-        if (l >= 7) {
-            for (int sx = -3; sx <= 3; sx += 6)
-                for (int sz = -3; sz <= 3; sz += 6) {
-                    b.set(sx - Integer.signum(sx), 0, sz, up(Blocks.AMETHYST_CLUSTER));
-                    b.set(sx, 0, sz - Integer.signum(sz), up(Blocks.AMETHYST_CLUSTER));
-                }
+            // Свечи внутри круга
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2) b.set(sx * 2, 1, sz * 2, candles(l >= 8 ? 4 : 2));
         }
         if (l >= 8) {
+            // Обелиск в центре
             b.pillar(0, 1, 0, 2, ACCENT);
             b.set(0, 3, 0, up(Blocks.AMETHYST_CLUSTER));
-            for (Direction d : Direction.Plane.HORIZONTAL) b.set(d.getStepX(), 2, d.getStepZ(), Blueprint.facing(Blocks.END_ROD, d));
         }
         if (l >= 10) {
-            // Арка над алтарём и парящий кристалл
-            b.pillar(-4, 0, 0, 6, WALL);
-            b.pillar(4, 0, 0, 6, WALL);
-            for (int x = -4; x <= 4; x++) b.set(x, 7, 0, x == 0 ? TRIM : WALL);
-            b.set(-3, 6, 0, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.EAST, true));
-            b.set(3, 6, 0, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.WEST, true));
-            b.set(0, 6, 0, Blocks.CHAIN);
-            b.set(0, 5, 0, Blocks.AMETHYST_BLOCK);
-            b.set(0, 4, 0, GLOW);
+            // Парящий кристалл и «нимб» над кругом
+            b.set(0, 6, 0, ACCENT);
+            b.set(0, 7, 0, Blocks.AMETHYST_BLOCK);
+            b.set(0, 8, 0, up(Blocks.AMETHYST_CLUSTER));
+            b.set(0, 5, 0, Blueprint.facing(Blocks.AMETHYST_CLUSTER, Direction.DOWN));
+            for (Direction d : Direction.Plane.HORIZONTAL) b.set(d.getStepX(), 6, d.getStepZ(), Blueprint.facing(Blocks.END_ROD, d));
+            for (int i = 0; i < 16; i++) {
+                double a = Math.PI * 2 * i / 16;
+                if ((i & 1) == 0) b.set((int) Math.round(Math.cos(a) * 2.6), 4, (int) Math.round(Math.sin(a) * 2.6), Blocks.AMETHYST_BLOCK);
+            }
         }
     }
 
@@ -440,8 +452,8 @@ public final class BuildingBlueprints {
         b.set(-1, 0, -1, Blueprint.facing(Blocks.BLAST_FURNACE, Direction.SOUTH));
         b.set(1, 0, -1, Blocks.SMITHING_TABLE);
         b.set(0, 0, 2, Blueprint.facing(Blocks.ANVIL, Direction.EAST));
-        int chimney = l >= 5 ? 8 : 5;
-        if (l >= 2) {
+        int chimney = l >= 5 ? 8 : l >= 2 ? 6 : 4;
+        {
             b.walls(-1, 3, -4, 1, chimney, -2, WALL.defaultBlockState());
             if (l >= 5) b.crenels(-1, chimney + 1, -4, 1, -2, WALL);
             if (l >= 10) {
@@ -500,61 +512,109 @@ public final class BuildingBlueprints {
 
     // ===== Скрипторий 7 × 7 =====
 
+    /**
+     * Башня-библиотека (референс: узкая башня, стрельчатые окна со светом, расширенный венец с зубцами,
+     * полумесяцы, парящий кристалл; столы с книгами у подножия). Уровни наращивают высоту ярусами,
+     * каждый ярус — карниз; с 6 уровня венец шире ствола.
+     */
     private static void scriptorium(Blueprint b, int l) {
         b.box(-3, -1, -3, 3, -1, 3, STONE);
-        int top = l >= 9 ? 15 : l >= 5 ? 12 : l >= 3 ? 9 : l >= 2 ? 6 : 3;
+        int top = l >= 9 ? 16 : l >= 7 ? 14 : l >= 5 ? 12 : l >= 3 ? 9 : l >= 2 ? 7 : 4;
+        // Ствол 5 × 5, углы — резные пилястры
         b.walls(-2, 0, -2, 2, top, 2, WALL.defaultBlockState());
+        for (int sx = -2; sx <= 2; sx += 4)
+            for (int sz = -2; sz <= 2; sz += 4) b.pillar(sx, 0, sz, top, l >= 4 ? TRIM : STONE);
         b.box(-1, top, -1, 1, top, 1, STONE);
+        // Цоколь вокруг ствола
+        b.ring(0, 0, 0, 3, 3, Blocks.POLISHED_BLACKSTONE_SLAB.defaultBlockState());
+        for (int sx = -3; sx <= 3; sx += 6)
+            for (int sz = -3; sz <= 3; sz += 6) b.clear(sx, 0, sz);
+        // Стрельчатый вход
         b.clear(0, 0, 2, 0, 1, 2);
+        b.clear(0, 0, 3);
         b.set(0, 2, 2, TRIM);
-        // Стол со свечой у входа
+        b.set(-1, 2, 2, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.EAST, true));
+        b.set(1, 2, 2, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.WEST, true));
+        // Стол со свечой у входа — рабочее место
         b.set(-3, 0, 1, Blueprint.facing(Blocks.LECTERN, Direction.EAST));
         b.set(-3, 0, 2, candles(2));
-        if (l >= 2) {
-            for (int y = 3; y < top - 1; y += 3) {
-                b.set(0, y, -2, GLASS);
-                b.set(-2, y, 0, GLASS);
-                b.set(2, y, 0, GLASS);
-                if (y > 3) b.set(0, y, 2, GLASS);
+        // Ярусы: стрельчатые окна со светом внутри и карниз
+        for (int y = 3; y + 2 < top; y += 4) {
+            if (l < 2) break;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (d == Direction.SOUTH && y < 4) continue;
+                int wx = d.getStepX() * 2, wz = d.getStepZ() * 2;
+                b.set(wx, y, wz, GLASS);
+                b.set(wx, y + 1, wz, GLASS);
+                b.set(wx - d.getStepX(), y, wz - d.getStepZ(), GLOW);
+            }
+            if (l >= 3 && y + 3 < top) {
+                // Карниз: ступени наружу по кругу ствола
+                for (int i = -2; i <= 2; i++) {
+                    b.set(i, y + 3, -3, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.SOUTH, true));
+                    b.set(i, y + 3, 3, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.NORTH, true));
+                    b.set(-3, y + 3, i, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.EAST, true));
+                    b.set(3, y + 3, i, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.WEST, true));
+                }
             }
         }
         if (l >= 3) {
             b.box(-1, 0, -1, 1, Math.min(top - 1, 5), -1, Blocks.BOOKSHELF);
-            int[][] moon = {{-1, 6}, {-1, 7}, {0, 5}, {0, 8}};
-            if (top > 8) for (int[] m : moon) b.set(m[0], m[1], 2, Blocks.GOLD_BLOCK);
+            // Золотой полумесяц на фасаде под венцом
+            int my = top - 4;
+            int[][] moon = {{-1, 0}, {-1, 1}, {0, -1}, {0, 2}};
+            if (top > 8) for (int[] m : moon) b.set(m[0], my + m[1], 3, Blocks.GOLD_BLOCK);
         }
-        if (l >= 4) b.crenels(-2, top + 1, -2, 2, 2, WALL);
+        if (l >= 4 && l < 6) b.crenels(-2, top + 1, -2, 2, 2, WALL);
         if (l >= 5) {
+            // Второй стол справа
             b.set(3, 0, -1, Blueprint.facing(Blocks.LECTERN, Direction.WEST));
             b.set(3, 0, 1, Blocks.POLISHED_BLACKSTONE_WALL);
             b.set(3, 1, 1, up(Blocks.AMETHYST_CLUSTER));
         }
         if (l >= 6) {
-            for (int sx = -3; sx <= 3; sx += 6) {
-                b.pillar(sx, 0, -3, 2, WALL);
-                b.set(sx, 3, -3, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, sx < 0 ? Direction.EAST : Direction.WEST, false));
+            // Венец шире ствола: машикули (перевёрнутые ступени) и зубцы по краю 7 × 7
+            for (int i = -3; i <= 3; i++) {
+                b.set(i, top, -3, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.SOUTH, true));
+                b.set(i, top, 3, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.NORTH, true));
+                b.set(-3, top, i, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.EAST, true));
+                b.set(3, top, i, Blueprint.stair(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.WEST, true));
             }
+            b.box(-3, top + 1, -3, 3, top + 1, 3, STONE);
+            b.crenels(-3, top + 2, -3, 3, 3, WALL);
+            // Угловые башенки с полумесяцем-светом
+            for (int sx = -3; sx <= 3; sx += 6)
+                for (int sz = -3; sz <= 3; sz += 6) {
+                    b.set(sx, top + 2, sz, WALL);
+                    b.set(sx, top + 3, sz, l >= 9 ? GLOW : WALL);
+                }
         }
+        int roof = l >= 6 ? top + 1 : top;
         if (l >= 7) {
-            b.set(0, top + 1, 0, Blocks.AMETHYST_BLOCK);
-            b.set(0, top + 2, 0, Blocks.AMETHYST_BLOCK);
-            b.set(0, top + 3, 0, up(Blocks.AMETHYST_CLUSTER));
+            // Кристалл знаний на пьедестале
+            b.set(0, roof + 1, 0, TRIM);
+            b.set(0, roof + 2, 0, Blocks.AMETHYST_BLOCK);
+            b.set(0, roof + 3, 0, up(Blocks.AMETHYST_CLUSTER));
         }
         if (l >= 8) {
-            b.set(1, top + 1, 1, Blocks.ENCHANTING_TABLE);
-            b.set(-1, top + 1, -1, Blueprint.facing(Blocks.LECTERN, Direction.NORTH));
+            b.set(1, roof + 1, 1, Blocks.ENCHANTING_TABLE);
+            b.set(-1, roof + 1, -1, Blueprint.facing(Blocks.LECTERN, Direction.NORTH));
+            // Стол у подножия слева сзади
+            b.set(-3, 0, -2, Blocks.CHISELED_BOOKSHELF);
+            b.set(-3, 1, -2, candles(3));
         }
         if (l >= 9) {
             for (int y = 1; y < top - 1; y++) b.set(0, y, 0, GLOW);
         }
         if (l >= 10) {
-            int cy = top + 7;
+            // Парящий кристалл над венцом: без опоры, с лучами
+            int cy = roof + 6;
             b.set(0, cy, 0, ACCENT);
             b.set(0, cy + 1, 0, Blocks.AMETHYST_BLOCK);
             b.set(0, cy - 1, 0, Blocks.AMETHYST_BLOCK);
+            b.set(0, cy + 2, 0, up(Blocks.AMETHYST_CLUSTER));
+            b.set(0, cy - 2, 0, Blueprint.facing(Blocks.AMETHYST_CLUSTER, Direction.DOWN));
             for (Direction d : Direction.Plane.HORIZONTAL) b.set(d.getStepX(), cy, d.getStepZ(), Blueprint.facing(Blocks.END_ROD, d));
-            b.set(0, top + 4, 0, Blocks.CHAIN);
-            b.set(0, top + 5, 0, Blocks.CHAIN);
         }
     }
 

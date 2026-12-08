@@ -48,6 +48,8 @@ public class TransmitterBlockEntity extends BlockEntity implements MenuProvider 
     private int tier = 1;
     private int status = STATUS_IDLE;
     private int sent;
+    /** Ступень уже определялась после загрузки — смена ступени настоящая, а не начальная. */
+    private boolean tierKnown;
 
     private final ItemStackHandler input = new ItemStackHandler(SLOTS) {
         @Override
@@ -196,9 +198,31 @@ public class TransmitterBlockEntity extends BlockEntity implements MenuProvider 
         };
     }
 
+    /** Вспышка сборки: лучи от кристаллов пилонов к ядру, звук маяка. */
+    private static void completed(ServerLevel level, BlockPos pos) {
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, net.minecraft.sounds.SoundSource.BLOCKS, 1F, 0.8F);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, net.minecraft.sounds.SoundSource.BLOCKS, 1F, 0.6F);
+        net.minecraft.world.phys.Vec3 core = net.minecraft.world.phys.Vec3.atCenterOf(pos);
+        for (int sx = -2; sx <= 2; sx += 4)
+            for (int sz = -2; sz <= 2; sz += 4) {
+                net.minecraft.world.phys.Vec3 top = new net.minecraft.world.phys.Vec3(pos.getX() + sx + 0.5, pos.getY() + 1.9, pos.getZ() + sz + 0.5);
+                for (int i = 0; i <= 12; i++) {
+                    net.minecraft.world.phys.Vec3 p = top.lerp(core, i / 12.0);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                }
+            }
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, core.x, core.y + 0.3, core.z, 60, 0.4, 0.5, 0.4, 0.15);
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, TransmitterBlockEntity be) {
         if (!(level instanceof ServerLevel server) || level.getGameTime() % PERIOD != Math.floorMod(pos.asLong(), PERIOD)) return;
-        if (level.getGameTime() % 40 < PERIOD) be.tier = detectTier(level, pos);
+        if (level.getGameTime() % 40 < PERIOD) {
+            int was = be.tier;
+            be.tier = detectTier(level, pos);
+            // Алтарь собран: вспышка и звук один раз — не при загрузке чанка
+            if (be.tierKnown && be.tier == 3 && was < 3) completed(server, pos);
+            be.tierKnown = true;
+        }
         if (be.owner == null) {
             be.status = STATUS_NO_OWNER;
             return;
@@ -223,20 +247,9 @@ public class TransmitterBlockEntity extends BlockEntity implements MenuProvider 
         }
     }
 
-    /**
-     * Ступень по постройке вокруг: II — четыре Пилона Пустоты по диагоналям через клетку (±2, 0, ±2);
-     * III — ещё и основание 3 × 3 из плачущего обсидиана под Передатчиком.
-     */
+    /** Ступень по постройке вокруг — схема «Алтаря» в {@link TransmitterStructure}. */
     public static int detectTier(Level level, BlockPos pos) {
-        for (int sx = -2; sx <= 2; sx += 4)
-            for (int sz = -2; sz <= 2; sz += 4) {
-                if (!level.getBlockState(pos.offset(sx, 0, sz)).is(ModBlocks.TRANSMITTER_PYLON.get())) return 1;
-            }
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++) {
-                if (!level.getBlockState(pos.offset(dx, -1, dz)).is(Blocks.CRYING_OBSIDIAN)) return 2;
-            }
-        return 3;
+        return TransmitterStructure.tier(level, pos);
     }
 
     @Override

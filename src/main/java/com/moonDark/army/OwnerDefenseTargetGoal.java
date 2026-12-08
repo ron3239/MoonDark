@@ -43,7 +43,8 @@ public class OwnerDefenseTargetGoal extends TargetGoal {
     }
 
     private boolean valid(LivingEntity target) {
-        return target.isAlive() && !Warriors.isAlly(mob, target) && canAttack(target, TargetingConditions.DEFAULT);
+        return target.isAlive() && !Warriors.isAlly(mob, target) && Warriors.mayEngage(mob, target)
+                && canAttack(target, TargetingConditions.DEFAULT);
     }
 
     @Override

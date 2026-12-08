@@ -213,7 +213,8 @@ public final class ShadowConversion {
         if (fights) {
             mob.targetSelector.addGoal(1, new OwnerDefenseTargetGoal(mob));
             mob.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(mob, LivingEntity.class, 10, true, false,
-                    target -> target instanceof Enemy && !(target instanceof Player) && !Warriors.isAlly(mob, target)));
+                    target -> target instanceof Enemy && !(target instanceof Player) && !Warriors.isAlly(mob, target)
+                            && Warriors.mayEngage(mob, target)));
         }
         mob.goalSelector.addGoal(1, new ArmyOrderGoal(mob));
         WarriorRoles.bind(mob); // танк, целитель, ремесленник

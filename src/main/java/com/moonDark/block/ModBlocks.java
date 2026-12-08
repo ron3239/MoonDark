@@ -36,7 +36,7 @@ public class ModBlocks {
     public static final DeferredItem<BlockItem> FLAME_ITEM = Items.ITEMS.register("flame",
             () -> new BlockItem(FLAME.get(), new Item.Properties()));
 
-    // ===== Передатчик Владений (правки 7): три варианта облика на выбор, порт для воронок, пилон ступени =====
+    // ===== Передатчик Владений: «Алтарь» (правки 8) — ядро, порт для воронок, пилон и камень алтаря =====
 
     private static Block.Properties transmitterProps() {
         return Block.Properties.of().strength(5F, 1200F).requiresCorrectToolForDrops().lightLevel(s -> 7)
@@ -44,14 +44,15 @@ public class ModBlocks {
     }
 
     public static final DeferredBlock<TransmitterBlock> TRANSMITTER = registerBlock("void_transmitter",
-            () -> new TransmitterBlock(transmitterProps(), TransmitterBlock.Variant.OBELISK));
-    public static final DeferredBlock<TransmitterBlock> TRANSMITTER_RIFT = registerBlock("void_transmitter_rift",
-            () -> new TransmitterBlock(transmitterProps(), TransmitterBlock.Variant.RIFT_CHEST));
-    public static final DeferredBlock<TransmitterBlock> TRANSMITTER_CRYSTAL = registerBlock("void_transmitter_crystal",
-            () -> new TransmitterBlock(transmitterProps(), TransmitterBlock.Variant.CRYSTAL));
+            () -> new TransmitterBlock(transmitterProps().lightLevel(s -> 10)));
     public static final DeferredBlock<TransmitterPortBlock> TRANSMITTER_PORT = registerBlock("void_transmitter_port",
             () -> new TransmitterPortBlock(Block.Properties.of().strength(4F, 1200F).requiresCorrectToolForDrops()
                     .sound(net.minecraft.world.level.block.SoundType.METAL)));
-    public static final DeferredBlock<Block> TRANSMITTER_PYLON = registerBlock("void_pylon",
-            () -> new Block(transmitterProps()));
+    public static final DeferredBlock<PylonBlock> TRANSMITTER_PYLON = registerBlock("void_pylon",
+            () -> new PylonBlock(Block.Properties.of().strength(5F, 1200F).requiresCorrectToolForDrops()
+                    .lightLevel(s -> s.getValue(PylonBlock.PART) == PylonBlock.Part.BOTTOM || s.getValue(PylonBlock.PART) == PylonBlock.Part.MIDDLE ? 4 : 9)
+                    .sound(net.minecraft.world.level.block.SoundType.DEEPSLATE_BRICKS).noOcclusion()));
+    public static final DeferredBlock<Block> ALTAR_STONE = registerBlock("void_altar_stone",
+            () -> new Block(Block.Properties.of().strength(5F, 1200F).requiresCorrectToolForDrops().lightLevel(s -> 2)
+                    .sound(net.minecraft.world.level.block.SoundType.DEEPSLATE_TILES)));
 }

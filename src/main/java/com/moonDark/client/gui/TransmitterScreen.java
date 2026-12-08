@@ -67,10 +67,46 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
             int px = cx - 22 + (int) ((t * 2 + i * 9) % 44);
             g.fill(px, y + 43, px + 3, y + 46, working ? 0xFFC9A6FF : 0xFF4A3A5A);
         }
-        // Таблица ресурсов
+        // Таблица ресурсов или сборка — вкладки над панелью
         int tx = x + imageWidth + 4;
-        panel(g, tx, y, TABLE_W, imageHeight);
+        panel(g, tx, y + TAB_H, TABLE_W, imageHeight);
+        tab(g, tx, y, TABLE_W / 2 - 1, !assembly, mouseX, mouseY);
+        tab(g, tx + TABLE_W / 2 + 1, y, TABLE_W / 2 - 1, assembly, mouseX, mouseY);
     }
+
+    private static final int TAB_H = 14;
+    /** Вкладка «Сборка» (правки 8): чек-лист, схема по слоям, призрак в мире. */
+    private boolean assembly;
+
+    /** Для сценариев проверки: открыть вкладку «Сборка». */
+    public void showAssembly() {
+        assembly = true;
+    }
+
+    private void tab(GuiGraphics g, int x, int y, int w, boolean active, int mx, int my) {
+        boolean hover = mx >= x && mx < x + w && my >= y && my < y + TAB_H;
+        g.fill(x, y, x + w, y + TAB_H, 0xFF0A060E);
+        g.fill(x + 1, y + 1, x + w - 1, y + TAB_H, active ? 0xFF2E2238 : hover ? 0xFF241A2C : 0xFF181020);
+        if (active) g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFC9A6FF);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        int tx = leftPos + imageWidth + 4;
+        if (my >= topPos && my < topPos + TAB_H && mx >= tx && mx < tx + TABLE_W) {
+            assembly = mx >= tx + TABLE_W / 2;
+            return true;
+        }
+        if (assembly && ghostButton != null && mx >= ghostButton[0] && mx < ghostButton[2] && my >= ghostButton[1] && my < ghostButton[3]) {
+            com.moonDark.client.TransmitterGhost.toggle(menu.pos());
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1F));
+            return true;
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+
+    /** Кнопка призрака в координатах экрана: x0, y0, x1, y1. */
+    private int[] ghostButton;
 
     private static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, 0xFF0A060E);
@@ -102,7 +138,11 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
         // Плата — над инвентарём во всю ширину окна
         clipped(g, Component.translatable("gui.moon_dark.transmitter.fee", DomainTransfer.ITEMS_PER_FEE), cx, 87, imageWidth / 2 - 8, 0xFF7A7090);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFB8A8D0, false);
-        renderTable(g);
+        int tabX = imageWidth + 4;
+        tabLabel(g, Component.translatable("gui.moon_dark.transmitter.tab_resources"), tabX, TABLE_W / 2 - 1, !assembly);
+        tabLabel(g, Component.translatable("gui.moon_dark.transmitter.tab_assembly"), tabX + TABLE_W / 2 + 1, TABLE_W / 2 - 1, assembly);
+        if (assembly) renderAssembly(g);
+        else renderTable(g);
     }
 
     /** Подпись по центру, не шире {@code half} в каждую сторону: длинная — уменьшенным шрифтом. */
@@ -120,11 +160,99 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
         g.pose().popPose();
     }
 
+    private void tabLabel(GuiGraphics g, Component text, int x, int w, boolean active) {
+        String t = font.plainSubstrByWidth(text.getString(), w - 6);
+        g.drawString(font, t, x + (w - font.width(t)) / 2, 4, active ? 0xFFE8D8FF : 0xFF8A7A9A, false);
+    }
+
+    private static final int CELL = 11;
+
+    /**
+     * Сборка Алтаря: ступени по шагам с числом готовых частей, схема двух слоёв сверху (пол и уровень
+     * Передатчика) — зелёным готовое, фиолетовым недостающее, красным чужой блок на месте схемы.
+     */
+    private void renderAssembly(GuiGraphics g) {
+        int x = imageWidth + 4 + 6, y = TAB_H + 5, w = TABLE_W - 12;
+        net.minecraft.core.BlockPos core = menu.pos();
+        var checks = com.moonDark.block.TransmitterStructure.check(minecraft.level, core);
+        int tier = com.moonDark.block.TransmitterStructure.tier(minecraft.level, core);
+        g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.moon_dark.transmitter.altar", roman(tier)).getString(), w), x, y, 0xFFE0C8FF, false);
+        y += 12;
+        y = step(g, x, y, w, 1, Component.translatable("gui.moon_dark.transmitter.step1"), 1, 1, 0);
+        for (int t = 2; t <= 3; t++) {
+            int[] pr = com.moonDark.block.TransmitterStructure.progress(checks, t);
+            int wrong = 0;
+            for (var c : checks) if (c.part().tier() == t && c.state() == com.moonDark.block.TransmitterStructure.State.WRONG) wrong++;
+            y = step(g, x, y, w, t, Component.translatable("gui.moon_dark.transmitter.step" + t), pr[0], pr[1], wrong);
+        }
+        // Схема: слой пола (−1) и слой Передатчика (0 и +1)
+        y += 2;
+        int gx0 = x + 2, gx1 = x + 2 + CELL * 5 + 10;
+        g.drawString(font, Component.translatable("gui.moon_dark.transmitter.layer_floor"), gx0, y, 0xFF9A90AA, false);
+        g.drawString(font, Component.translatable("gui.moon_dark.transmitter.layer_core"), gx1, y, 0xFF9A90AA, false);
+        y += 10;
+        for (int dz = -2; dz <= 2; dz++)
+            for (int dx = -2; dx <= 2; dx++) {
+                cell(g, gx0 + (dx + 2) * CELL, y + (dz + 2) * CELL, checks, dx, -1, dz, false);
+                cell(g, gx1 + (dx + 2) * CELL, y + (dz + 2) * CELL, checks, dx, 0, dz, dx == 0 && dz == 0);
+            }
+        y += CELL * 5 + 4;
+        // Кнопка призрака
+        boolean on = com.moonDark.client.TransmitterGhost.shownFor(core);
+        Component label = Component.translatable(tier >= 3 ? "gui.moon_dark.transmitter.ghost_done"
+                : on ? "gui.moon_dark.transmitter.ghost_off" : "gui.moon_dark.transmitter.ghost_on");
+        int bx0 = x, by0 = y, bx1 = x + w, by1 = y + 14;
+        ghostButton = tier >= 3 ? null : new int[]{leftPos + bx0, topPos + by0, leftPos + bx1, topPos + by1};
+        g.fill(bx0, by0, bx1, by1, tier >= 3 ? 0xFF1E3A24 : on ? 0xFF5A3A90 : 0xFF3A2456);
+        g.renderOutline(bx0, by0, w, 14, tier >= 3 ? 0xFF60C070 : 0xFF9A70D0);
+        String lt = font.plainSubstrByWidth(label.getString(), w - 4);
+        g.drawString(font, lt, x + (w - font.width(lt)) / 2, y + 3, 0xFFFFFFFF, false);
+    }
+
+    /** Строка шага: значок готовности, номер, текст с переносом, счётчик частей. */
+    private int step(GuiGraphics g, int x, int y, int w, int n, Component text, int ok, int all, int wrong) {
+        boolean done = ok >= all;
+        g.drawString(font, done ? "✔" : "•", x, y, done ? 0xFF70E080 : 0xFFC9A6FF, false);
+        String count = all > 1 ? ok + "/" + all : "";
+        int cw = font.width(count);
+        var lines = font.split(Component.literal(n + ". ").append(text), w - 10 - cw - 4);
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawString(font, lines.get(i), x + 9, y + i * 9, done ? 0xFFB0D8B8 : 0xFFE8D8FF, false);
+        }
+        if (!count.isEmpty()) g.drawString(font, count, x + w - cw, y, done ? 0xFF70E080 : 0xFFFFC070, false);
+        y += Math.max(1, lines.size()) * 9;
+        if (wrong > 0) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.moon_dark.transmitter.wrong", wrong).getString(), w - 9), x + 9, y, 0xFFFF7070, false);
+            y += 9;
+        }
+        return y + 2;
+    }
+
+    private void cell(GuiGraphics g, int x, int y, java.util.List<com.moonDark.block.TransmitterStructure.Check> checks, int dx, int dy, int dz, boolean core) {
+        g.fill(x, y, x + CELL - 1, y + CELL - 1, 0xFF181020);
+        if (core) {
+            g.fill(x + 1, y + 1, x + CELL - 2, y + CELL - 2, 0xFFB070F0);
+            return;
+        }
+        com.moonDark.block.TransmitterStructure.Check found = null;
+        for (var c : checks) {
+            var o = c.part().offset();
+            if (o.getX() == dx && o.getZ() == dz && o.getY() == dy) found = c;
+        }
+        if (found == null) return;
+        int color = switch (found.state()) {
+            case OK -> 0xFF50C060;
+            case MISSING -> 0xFF6A4A8A;
+            case WRONG -> 0xFFE04848;
+        };
+        g.fill(x + 1, y + 1, x + CELL - 2, y + CELL - 2, color);
+        String glyph = found.part().block() instanceof com.moonDark.block.PylonBlock ? "П" : "";
+        if (!glyph.isEmpty()) g.drawString(font, glyph, x + (CELL - 1 - font.width(glyph)) / 2, y + 2, 0xFFFFFFFF, false);
+    }
+
     private void renderTable(GuiGraphics g) {
         int x = imageWidth + 4 + 6;
-        int y = 6;
-        g.drawString(font, Component.translatable("gui.moon_dark.transmitter.table"), x, y, 0xFFE0C8FF, false);
-        y += 12;
+        int y = TAB_H + 5;
         int c1 = x + 18, c2 = x + 62, c3 = x + 102;
         g.drawString(font, Component.translatable("gui.moon_dark.transmitter.col_inv"), c1, y, 0xFF9A90AA, false);
         g.drawString(font, Component.translatable("gui.moon_dark.transmitter.col_tx"), c2, y, 0xFF9A90AA, false);

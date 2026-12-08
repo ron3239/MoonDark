@@ -39,7 +39,12 @@ public class ArmyOrderGoal extends Goal {
         if (owner == null) return false;
         return switch (Warriors.order(warrior)) {
             case HOLD -> true;
-            case FOLLOW, GATHER -> warrior.getTarget() == null;
+            case FOLLOW -> warrior.getTarget() == null;
+            case GATHER -> {
+                // Дальняя цель при сборе бросается: сначала к владельцу
+                if (!Warriors.mayEngage(warrior, warrior.getTarget())) warrior.setTarget(null);
+                yield warrior.getTarget() == null;
+            }
             case ATTACK -> false;
         };
     }

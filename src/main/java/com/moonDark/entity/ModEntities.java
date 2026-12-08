@@ -136,7 +136,8 @@ public class ModEntities {
     public static final Supplier<EntityType<com.moonDark.rift.castellan.Klinkovik>> KLINKOVIK =
             ENTITIES.register("klinkovik",
                     () -> EntityType.Builder.<com.moonDark.rift.castellan.Klinkovik>of(com.moonDark.rift.castellan.Klinkovik::new, MobCategory.MONSTER)
-                            .sized(0.7f, 2.1f)
+                            // По модели: шлем на 37 px (2,3 блока), корпус без наплечников ~13 px
+                            .sized(0.8f, 2.35f)
                             .clientTrackingRange(10)
                             .build("klinkovik"));
 

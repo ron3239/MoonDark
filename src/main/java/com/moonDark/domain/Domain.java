@@ -116,9 +116,9 @@ public final class Domain {
         if (target == null || RiftManager.isRiftLevel(target) || DomainManager.isDomainLevel(target)) {
             ServerLevel overworld = player.server.overworld();
             BlockPos spawn = overworld.getSharedSpawnPos();
-            player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), 0);
+            com.moonDark.utils.SafeSpot.teleport(player, overworld, net.minecraft.world.phys.Vec3.atBottomCenterOf(spawn), player.getYRot(), 0);
         } else {
-            player.teleportTo(target, plot.returnPos.x, plot.returnPos.y, plot.returnPos.z, plot.returnYaw, 0);
+            com.moonDark.utils.SafeSpot.teleport(player, target, plot.returnPos, plot.returnYaw, 0);
         }
         if (plot != null) DomainSync.send(player, plot);
     }

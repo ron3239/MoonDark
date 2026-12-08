@@ -25,7 +25,7 @@ public enum DomainResource {
     /** Леса и каркасы ранних уровней. */
     WOOD("wood", tag("minecraft", "logs"), Items.OAK_LOG),
     /** Стены и фундаменты. */
-    STONE("stone", tag("c", "cobblestones"), Items.COBBLESTONE),
+    STONE("stone", tag("c", "cobblestones"), Items.STONE), // значок и выдача — камень (правки 8), принимается и булыжник
     /** Механизмы, крепления: Шахта, Кузня. */
     IRON("iron", tag("c", "ingots/iron"), Items.IRON_INGOT),
     /** Трубы и проводка: Трансмутатор, Кузня. */

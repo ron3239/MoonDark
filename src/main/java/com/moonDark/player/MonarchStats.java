@@ -51,23 +51,32 @@ public class MonarchStats {
     //  БОНУСЫ
     // ============================================================
 
-    /** Бонус урона воинов: 2% за уровень (макс +200%) + «Теневой клинок» дерева. */
+    /**
+     * Прибавка уровня Монарха к силе воинов (правки 8): 0,5% за уровень, +50% на 100 уровне.
+     * Было 2% за уровень и множилось на ранг и роль — голем-танк выходил на 512 здоровья.
+     */
+    public static final double LEVEL_WARRIOR_BONUS = 0.005;
+
+    /** Версия устройства дерева: при смене старые вложения сбрасываются (очки возвращаются). */
+    private static final int TREE_VERSION = 2;
+
+    /** Бонус урона воинов: уровень + «Теневой клинок» дерева. Складывается с рангом, не множится. */
     public double getDamageBonus() {
-        return level * 0.02 + treeValue(com.moonDark.player.tree.PlayerTreeNode.SHADOW_BLADE);
+        return level * LEVEL_WARRIOR_BONUS + com.moonDark.player.tree.PlayerTree.sum(this, com.moonDark.player.tree.PlayerTreeNode.Effect.WARRIOR_DAMAGE);
     }
 
-    /** Бонус здоровья воинов: 2% за уровень (макс +200%) + «Теневая плоть» дерева. */
+    /** Бонус здоровья воинов: уровень + «Теневая плоть» дерева. Складывается с рангом, не множится. */
     public double getHealthBonus() {
-        return level * 0.02 + treeValue(com.moonDark.player.tree.PlayerTreeNode.SHADOW_FLESH);
+        return level * LEVEL_WARRIOR_BONUS + com.moonDark.player.tree.PlayerTree.sum(this, com.moonDark.player.tree.PlayerTreeNode.Effect.WARRIOR_HEALTH);
     }
 
     /** Лимит коллекции (вопрос В27): 5 + уровень/4, 30 на 100 уровне; + «Расширение легиона». */
     public int getArmyLimit() {
-        return 5 + level / 4 + getTreeRank(com.moonDark.player.tree.PlayerTreeNode.LEGION_SIZE);
+        return 5 + level / 4 + (int) Math.round(com.moonDark.player.tree.PlayerTree.sum(this, com.moonDark.player.tree.PlayerTreeNode.Effect.ARMY_LIMIT));
     }
 
-    private double treeValue(com.moonDark.player.tree.PlayerTreeNode node) {
-        return getTreeRank(node) * node.perRank();
+    private double treeValue(com.moonDark.player.tree.PlayerTreeNode.Effect effect) {
+        return com.moonDark.player.tree.PlayerTree.sum(this, effect);
     }
 
     /** Лимит боссов в коллекции: свой, растёт медленнее обычного (правки 2, п. 13). */
@@ -78,12 +87,12 @@ public class MonarchStats {
     /** Шанс взлома на текущем уровне, 0…1. */
     public double getHackChance() {
         // «Чутьё тени»: шанс уровня × (1 + прибавка), не выше 100%
-        return Math.min(1.0, MonarchLeveling.hackChance(level) * (1 + treeValue(com.moonDark.player.tree.PlayerTreeNode.INSTINCT)));
+        return Math.min(1.0, MonarchLeveling.hackChance(level) * (1 + treeValue(com.moonDark.player.tree.PlayerTreeNode.Effect.HACK)));
     }
 
     /** Множитель опыта Монарха («Жатва»). */
     public double getXpMultiplier() {
-        return 1 + treeValue(com.moonDark.player.tree.PlayerTreeNode.HARVEST);
+        return 1 + treeValue(com.moonDark.player.tree.PlayerTreeNode.Effect.XP);
     }
 
     // ============================================================
@@ -170,7 +179,7 @@ public class MonarchStats {
 
     public int getTreeSpent() {
         int sum = 0;
-        for (int rank : tree.values()) sum += rank;
+        for (var e : tree.entrySet()) sum += e.getValue() * e.getKey().cost(); // правки 8: у рангов своя цена
         return sum;
     }
 
@@ -209,6 +218,7 @@ public class MonarchStats {
         CompoundTag treeTag = new CompoundTag();
         tree.forEach((node, rank) -> treeTag.putInt(node.id(), rank));
         tag.put("Tree", treeTag);
+        tag.putInt("TreeVersion", TREE_VERSION);
     }
 
     public void load(CompoundTag tag) {
@@ -225,6 +235,8 @@ public class MonarchStats {
         }
         tree.clear();
         CompoundTag treeTag = tag.getCompound("Tree");
+        // Дерево правок 8 устроено иначе (цены рангов, родители): старые вложения возвращаются очками
+        if (tag.getInt("TreeVersion") < TREE_VERSION) treeTag = new CompoundTag();
         for (com.moonDark.player.tree.PlayerTreeNode node : com.moonDark.player.tree.PlayerTreeNode.values()) {
             int rank = Math.min(node.maxRank(), treeTag.getInt(node.id()));
             if (rank > 0) tree.put(node, rank);

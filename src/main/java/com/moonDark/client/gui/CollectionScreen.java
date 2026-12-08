@@ -165,6 +165,27 @@ public class CollectionScreen extends Screen {
         renderWarriorStatistics(graphics);
         renderWarriorCenter(graphics);
         renderButtons(graphics, mouseX, mouseY);
+        renderListTooltip(graphics, mouseX, mouseY);
+    }
+
+    /** Подсказка над строкой списка: всё, чем одна тень отличается от другой того же вида. */
+    private void renderListTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        List<ShadowRecord> pageRecords = getCurrentPageRecords();
+        for (int i = 0; i < pageRecords.size(); i++) {
+            float rowY = ROW_Y + i * ROW_H;
+            if (!layout.inside(mouseX, mouseY, RIGHT_X, rowY, RIGHT_X + RIGHT_W, rowY + ROW_H)) continue;
+            ShadowRecord r = pageRecords.get(i);
+            List<Component> tip = new java.util.ArrayList<>();
+            tip.add(Component.literal(marks(r) + "§f" + listName(r)));
+            tip.add(Component.literal("§d" + tr("tip_rank", r.getCurrentRank(), r.getCurrentXP(), r.getXPForNextRank())));
+            if (r.getRole() != null) tip.add(Component.literal("§b").append(r.getRole().displayName()));
+            tip.add(Component.literal("§7" + tr("tip_record", r.getKillsCount(), r.getSummonCount(), (long) r.getTotalDamage())));
+            if (r.isWorking()) tip.add(Component.literal("§3" + tr("tip_working")));
+            if (!r.isReady()) tip.add(Component.literal("§c" + tr("tip_cooldown", r.getCooldownSeconds())));
+            if (r.hasEquipment()) tip.add(Component.literal("§6" + tr("tip_equipped")));
+            graphics.renderComponentTooltip(font, tip, mouseX, mouseY);
+            return;
+        }
     }
 
     private void renderButtons(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -212,8 +233,8 @@ public class CollectionScreen extends Screen {
             float textTop = rowY + (ROW_H - lineGap - layout.textHeight(LIST_TEXT)) / 2;
             String status = record.isReady() ? "§a" : "§c";
             float maxW = RIGHT_X + RIGHT_W - ROW_TEXT_X - 1;
-            layout.text(graphics, font, status + displayName(record), ROW_TEXT_X, textTop, LIST_TEXT, maxW, 0xFFFFFFFF);
-            String stats = "§c❤" + (int) StatsCalculator.calculateHealthForRecord(record, player)
+            layout.text(graphics, font, marks(record) + status + listName(record), ROW_TEXT_X, textTop, LIST_TEXT, maxW, 0xFFFFFFFF);
+            String stats = "§b" + roleGlyph(record) + "§d" + tr("rank_short", record.getCurrentRank()) + " §c❤" + (int) StatsCalculator.calculateHealthForRecord(record, player)
                     + " §6⚔" + (int) (StatsCalculator.calculateDamageForRecord(record, player) + gear(record, Attributes.ATTACK_DAMAGE))
                     + (record.isReady() ? "" : " §7⏱" + tr("seconds", record.getCooldownSeconds()));
             layout.text(graphics, font, stats, ROW_TEXT_X, textTop + lineGap, LIST_TEXT, maxW, 0xFFFFFFFF);
@@ -336,6 +357,39 @@ public class CollectionScreen extends Screen {
 
     private static String tr(String key, Object... args) {
         return Component.translatable("gui.moon_dark.collection." + key, args).getString();
+    }
+
+    /** Имя в списке: одинаковые тени получают порядковый номер «#2» — по порядку в коллекции. */
+    private String listName(ShadowRecord record) {
+        String name = displayName(record);
+        int same = 0, ordinal = 0;
+        for (ShadowRecord r : records) {
+            if (!displayName(r).equals(name)) continue;
+            same++;
+            if (r == record) ordinal = same;
+        }
+        return same > 1 ? name + " §7#" + ordinal : name;
+    }
+
+    /** Пометки перед именем: избранный, командир, работает во владениях. */
+    private static String marks(ShadowRecord record) {
+        StringBuilder sb = new StringBuilder();
+        if (record.isFavorite()) sb.append("§e★");
+        if (record.isCommander()) sb.append("§6⚑");
+        if (record.isWorking()) sb.append("§3⚒");
+        return sb.isEmpty() ? "" : sb.append(' ').toString();
+    }
+
+    private static String roleGlyph(ShadowRecord record) {
+        com.moonDark.entity.ShadowRole role = record.getRole();
+        if (role == null) return "";
+        return switch (role) {
+            case CRAFTSMAN -> "⚒ ";
+            case MAGE -> "✦ ";
+            case TANK -> "⛨ ";
+            case HEALER -> "✚ ";
+            default -> "";
+        };
     }
 
     static String displayName(ShadowRecord record) {
