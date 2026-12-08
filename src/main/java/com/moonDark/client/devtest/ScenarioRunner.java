@@ -61,7 +61,8 @@ public final class ScenarioRunner {
             Map.entry("castellan", CastellanScenario::build),
             Map.entry("boss", BossScenario::build),
             Map.entry("travel", TravelScenario::build),
-            Map.entry("model", ModelScenario::build));
+            Map.entry("model", ModelScenario::build),
+            Map.entry("exit", ExitScenario::build));
 
     private interface Step {
         /** @return true, когда шаг закончен */
