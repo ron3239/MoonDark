@@ -55,7 +55,6 @@ public class ShadowEntity extends Monster implements GeoEntity {
     public String sourceId() { return sourceId; }
     public boolean bossOrigin() { return bossOrigin; }
     protected AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
-    protected double lastDamageDealt = 0;
 
     protected double baseDamage = 0;
     protected double baseHealth = 0;
@@ -156,29 +155,6 @@ public class ShadowEntity extends Monster implements GeoEntity {
         this.role = role;
     }
 
-    public void addXPToRecord(int damage, boolean isKill, boolean isBoss) {
-        if (recordId == null || level().isClientSide) return;
-        Player owner = getOwner();
-        if (owner == null) return;
-
-        ShadowArmy army = ArmyManager.getArmy(owner);
-        ShadowRecord record = army.getFromCollection(recordId);
-
-        if (record != null) {
-            int oldRank = record.getCurrentRank();
-            record.addDamage(damage, isKill, isBoss);
-            army.markDirty(); // опыт виден в коллекции
-
-            int newRank = record.getCurrentRank();
-            if (newRank > oldRank) {
-                owner.sendSystemMessage(Component.literal(
-                        "§5⚔ Теневой воин §d" + record.getName() +
-                                " §5повышен до ранга §d" + record.getRankName() + "§5! ⚔"
-                ));
-                updateStatsFromRecord(record);
-            }
-        }
-    }
 
     public void updateStatsFromRecord(ShadowRecord record) {
         StatsCalculator.applyStats(this);
@@ -211,12 +187,6 @@ public class ShadowEntity extends Monster implements GeoEntity {
         }
     }
 
-    public boolean isBossEntity(LivingEntity target) {
-        if (target == null) return false;
-        String type = target.getType().toString().toLowerCase();
-        return type.contains("warden") || type.contains("wither") ||
-                type.contains("ender_dragon") || type.contains("elder_guardian");
-    }
 
     @Override
     public void die(DamageSource source) {

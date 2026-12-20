@@ -131,19 +131,6 @@ public class ShadowWarriorEntity extends ShadowEntity {
     //  АТАКА
     // ============================================================
 
-    @Override
-    public boolean doHurtTarget(Entity target) {
-        boolean hurt = super.doHurtTarget(target);
-
-        if (hurt && target instanceof LivingEntity livingTarget) {
-            double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            lastDamageDealt = damage;
-            boolean wasKill = !livingTarget.isAlive();
-
-            addXPToRecord((int) damage, wasKill, false);
-        }
-        return hurt;
-    }
 
     // ============================================================
     //  АНИМАЦИИ
@@ -165,8 +152,8 @@ public class ShadowWarriorEntity extends ShadowEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 10000)
-                .add(Attributes.ATTACK_DAMAGE, 10000)
+                .add(Attributes.MAX_HEALTH, 20)
+                .add(Attributes.ATTACK_DAMAGE, 3)
                 .add(Attributes.MOVEMENT_SPEED, 0.3)
                 .add(Attributes.FOLLOW_RANGE, 16.0);
     }

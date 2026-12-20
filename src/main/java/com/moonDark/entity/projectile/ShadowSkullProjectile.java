@@ -1,6 +1,7 @@
 package com.moonDark.entity.projectile;
 
-import com.moonDark.entity.ShadowEntity;
+import com.moonDark.army.SkillCombat;
+import com.moonDark.army.WarriorSkill;
 import com.moonDark.entity.shadowType.ShadowMageEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -29,9 +30,6 @@ public class ShadowSkullProjectile extends Projectile implements GeoEntity {
     private final AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
 
     private double damage = 8.0;
-    private ShadowMageEntity mageOwner = null;
-    private LivingEntity target;
-    private float speed = 1.5f;
     private int lifeTicks = 0;
     private final int maxLifeTicks = 100;
 
@@ -42,13 +40,11 @@ public class ShadowSkullProjectile extends Projectile implements GeoEntity {
     public ShadowSkullProjectile(Level level, ShadowMageEntity shooter, LivingEntity target, double damage) {
         super(SHADOW_SKULL.get(), level);
         this.damage = damage;
-        this.target = target;
-        this.mageOwner = shooter;
         this.setOwner(shooter);
 
         this.setPos(shooter.getX(), shooter.getY() + 1.5, shooter.getZ());
-        Vec3 toTarget = target.position().subtract(this.position()).normalize();
-        this.setDeltaMovement(toTarget.scale(speed));
+        Vec3 toTarget = target.getBoundingBox().getCenter().subtract(this.position()).normalize();
+        this.setDeltaMovement(toTarget.scale(1.5));
 
         // Начальный поворот
         float yaw = (float) (Math.atan2(toTarget.x, toTarget.z) * (180.0 / Math.PI));
@@ -94,10 +90,12 @@ public class ShadowSkullProjectile extends Projectile implements GeoEntity {
         }
 
         // Столкновения
-        HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
-        if (hitResult.getType() != HitResult.Type.MISS) {
-            this.onHit(hitResult);
-            return;
+        if (!level().isClientSide) {
+            HitResult hitResult = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+            if (hitResult.getType() != HitResult.Type.MISS) {
+                this.onHit(hitResult);
+                return;
+            }
         }
 
         // Движение
@@ -115,20 +113,18 @@ public class ShadowSkullProjectile extends Projectile implements GeoEntity {
         this.discard();
     }
 
+    protected boolean canHitEntity(Entity entity) {
+        return super.canHitEntity(entity) && getOwner() instanceof ShadowMageEntity mage
+                && entity instanceof LivingEntity living && SkillCombat.enemy(mage, living);
+    }
+
+    @Override
     protected void onHitEntity(EntityHitResult result) {
-        Entity target = result.getEntity();
-        Entity owner = this.getOwner();
-
-        if (owner != null && (target == owner || (target instanceof ShadowEntity && owner instanceof ShadowEntity))) {
-            return;
-        }
-
-        if (owner != null && target instanceof LivingEntity livingTarget) {
-            livingTarget.hurt(this.damageSources().indirectMagic(this, owner), (float) damage);
-            if (this.mageOwner != null && !level().isClientSide) {
-                this.mageOwner.addXPToRecord((int) damage, !livingTarget.isAlive(), this.mageOwner.isBossEntity(livingTarget));
-            }
-            this.createHitEffects();
+        if (getOwner() instanceof ShadowMageEntity mage && result.getEntity() instanceof LivingEntity victim
+                && SkillCombat.enemy(mage, victim) && victim.hurt(damageSources().indirectMagic(this, mage), (float) damage)
+                && WarriorSkill.WITHER.active(mage)) {
+            victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.WEAKNESS, 80), mage);
         }
     }
 

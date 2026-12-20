@@ -1,6 +1,7 @@
 package com.moonDark.gametest;
 
 import com.moonDark.MoonDark;
+import com.moonDark.army.WarriorSkill;
 import com.moonDark.attachment.ModAttachments;
 import com.moonDark.attachment.DreamData;
 import com.moonDark.dungeon.DungeonSession;
@@ -560,6 +561,38 @@ public class MoonDarkGameTests {
         float b1 = com.moonDark.item.MoonDark.MoonDarkSword.monarchBonus(1);
         float b10 = com.moonDark.item.MoonDark.MoonDarkSword.monarchBonus(10);
         helper.assertTrue(Math.abs(b1 - 5.5F) < 1e-4 && Math.abs(b10 - 28F) < 1e-4, "Бонус меча 3 + 2,5×уровень: " + b1 + ", " + b10);
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void skillsFollowMonarchProgress(GameTestHelper helper) {
+        var stats = new MonarchStats();
+        stats.learn(WarriorSkill.RAIN);
+        stats.resetTree();
+        CompoundTag tag = new CompoundTag();
+        stats.save(tag);
+        var copy = new MonarchStats();
+        copy.load(tag);
+        helper.assertTrue(copy.knows(WarriorSkill.RAIN) && !copy.knows(WarriorSkill.VOLLEY),
+                "Сохраняются только изученные навыки, отдельно от дерева игрока");
+        copy.reset();
+        helper.assertTrue(!copy.knows(WarriorSkill.RAIN), "Смена класса сбрасывает исследования");
+        copy.load(tag);
+        tag.remove("WarriorSkills");
+        copy.load(tag);
+        helper.assertTrue(!copy.knows(WarriorSkill.RAIN), "В старом сохранении исследования пусты");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void mageStartsWithOneSkull(GameTestHelper helper) {
+        var mage = helper.spawn(ModEntities.SHADOW_MAGE.get(), CENTER);
+        var victim = helper.spawn(net.minecraft.world.entity.EntityType.HUSK, CENTER.east());
+        mage.performRangedAttack(victim, 1);
+        var shots = helper.getLevel().getEntitiesOfClass(com.moonDark.entity.projectile.ShadowSkullProjectile.class,
+                mage.getBoundingBox().inflate(3), shot -> shot.getOwner() == mage);
+        helper.assertTrue(shots.size() == 1 && !mage.isAueAttacking(), "Маг без исследований стреляет одним черепом");
+        shots.forEach(net.minecraft.world.entity.Entity::discard);
         helper.succeed();
     }
 

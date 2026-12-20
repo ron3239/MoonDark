@@ -77,6 +77,19 @@ public final class WarriorCombat {
             event.setCanceled(true);
             return;
         }
+        if (culprit instanceof Mob attacker && !Warriors.isAlly(attacker, victim)
+                && !(victim instanceof Player) && source.getDirectEntity() == attacker) {
+            if (victim instanceof Mob defender && WarriorSkill.PARRY.active(defender)
+                    && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
+                    && SkillCombat.ready(defender, WarriorSkill.PARRY, 160)) {
+                event.setCanceled(true);
+                defender.playSound(SoundEvents.SHIELD_BLOCK, 1, 1);
+                return;
+            }
+            if (victim.getHealth() <= victim.getMaxHealth() * 0.25F && WarriorSkill.EXECUTE.active(attacker)) {
+                event.setAmount(event.getAmount() * 1.5F);
+            }
+        }
     }
 
     /** Снаряд воина (стрела, зелье, огненный шар) пролетает сквозь своих. */
@@ -102,8 +115,7 @@ public final class WarriorCombat {
     public static void onDamageDealt(LivingDamageEvent.Post event) {
         LivingEntity victim = event.getEntity();
         if (victim.level().isClientSide || !(event.getSource().getEntity() instanceof Mob warrior)) return;
-        // Шаблонные воины MoonDark начисляют опыт сами (ShadowEntity#addXPToRecord)
-        if (warrior instanceof ShadowEntity || !Warriors.isWarrior(warrior)) return;
+        if (!Warriors.isWarrior(warrior)) return;
         String recordId = Warriors.recordId(warrior);
         Player owner = Warriors.ownerPlayer(warrior);
         if (recordId == null || owner == null || event.getNewDamage() <= 0) return;
@@ -116,7 +128,8 @@ public final class WarriorCombat {
                 1 + com.moonDark.domain.DomainLogic.scriptoriumXp(owner));
         army.markDirty();
         if (record.getCurrentRank() > oldRank) {
-            ShadowConversion.applyStats(warrior, owner, record);
+            if (warrior instanceof ShadowEntity shadow) shadow.updateStatsFromRecord(record);
+            else ShadowConversion.applyStats(warrior, owner, record);
             owner.sendSystemMessage(Component.translatable("message.moon_dark.warrior.rank_up",
                     record.displayName(), com.moonDark.utils.XPCalculator.rankComponent(record.getCurrentRank())));
         }

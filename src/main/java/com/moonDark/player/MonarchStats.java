@@ -1,5 +1,8 @@
 package com.moonDark.player;
 
+import com.moonDark.army.WarriorSkill;
+import java.util.EnumSet;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 
@@ -155,7 +158,18 @@ public class MonarchStats {
     }
 
     /** Сбросить прогресс. */
+    private final EnumSet<WarriorSkill> skills = EnumSet.noneOf(WarriorSkill.class);
+
+    public boolean knows(WarriorSkill skill) {
+        return skills.contains(skill);
+    }
+
+    public void learn(WarriorSkill skill) {
+        if (skills.add(skill)) dirty = true;
+    }
+
     public void reset() {
+        skills.clear();
         this.level = MonarchLeveling.MIN_LEVEL;
         this.xp = 0;
         this.totalXp = 0;
@@ -211,6 +225,9 @@ public class MonarchStats {
     // ============================================================
 
     public void save(CompoundTag tag) {
+        CompoundTag learned = new CompoundTag();
+        skills.forEach(skill -> learned.putBoolean(skill.id, true));
+        tag.put("WarriorSkills", learned);
         tag.putInt("MonarchLevel", level);
         tag.putInt("MonarchXp", xp);
         tag.putInt("MonarchTotalXp", totalXp);
@@ -222,6 +239,11 @@ public class MonarchStats {
     }
 
     public void load(CompoundTag tag) {
+        skills.clear();
+        CompoundTag learned = tag.getCompound("WarriorSkills");
+        for (WarriorSkill skill : WarriorSkill.values()) {
+            if (learned.getBoolean(skill.id)) skills.add(skill);
+        }
         this.totalXp = tag.getInt("MonarchTotalXp");
         if (tag.getInt("CurveVersion") >= CURVE_VERSION) {
             this.level = Math.max(MonarchLeveling.MIN_LEVEL, tag.getInt("MonarchLevel"));
