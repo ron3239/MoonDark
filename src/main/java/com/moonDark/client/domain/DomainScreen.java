@@ -18,6 +18,7 @@ import com.moonDark.stats.ArmyManager;
 import com.moonDark.stats.ShadowArmy;
 import com.moonDark.stats.ShadowRecord;
 import net.minecraft.ChatFormatting;
+import com.moonDark.army.WarriorSkill;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -53,7 +54,7 @@ import java.util.Map;
  */
 public class DomainScreen extends Screen {
 
-    private enum Panel { NONE, WORKERS, STORAGE, TRANSMUTE, FORGE }
+    private enum Panel { NONE, WORKERS, STORAGE, TRANSMUTE, FORGE, RESEARCH }
 
     private static final int BAR_H = 18;
     private static final int ICON = 22;
@@ -188,6 +189,7 @@ public class DomainScreen extends Screen {
         if (panel == Panel.STORAGE) renderStorage(g, plot);
         if (panel == Panel.TRANSMUTE && sel != null) renderTransmute(g, sel);
         if (panel == Panel.FORGE && sel != null) renderForge(g, plot, sel);
+        if (panel == Panel.RESEARCH && sel != null) renderResearch(g, plot, sel);
         renderHint(g);
 
         if (placing != null && placeError != null && !overUi(mouseX, mouseY)) {
@@ -395,6 +397,10 @@ public class DomainScreen extends Screen {
             icons.add(new Object[]{"transmute", (Runnable) () -> panel = panel == Panel.TRANSMUTE ? Panel.NONE : Panel.TRANSMUTE,
                     List.of(Component.translatable("gui.moon_dark.domain.transmute")), true});
         }
+        if (b.type == BuildingType.SCRIPTORIUM && b.level > 0) {
+            icons.add(new Object[]{"research", (Runnable) () -> panel = panel == Panel.RESEARCH ? Panel.NONE : Panel.RESEARCH,
+                    List.of(Component.translatable("research.moon_dark.title")), true});
+        }
         if (b.type == BuildingType.FORGE && b.level > 0) {
             icons.add(new Object[]{"forge", (Runnable) () -> panel = panel == Panel.FORGE ? Panel.NONE : Panel.FORGE,
                     List.of(Component.translatable("gui.moon_dark.domain.forge")), true});
@@ -414,7 +420,10 @@ public class DomainScreen extends Screen {
         for (Object[] ic : icons) {
             boolean enabled = (Boolean) ic[3];
             @SuppressWarnings("unchecked") List<Component> tip = (List<Component>) ic[2];
-            framedButton(g, x, y, ICON, icon((String) ic[0]), enabled ? (Runnable) ic[1] : () -> {
+            if ("research".equals(ic[0])) {
+                textButton(g, x, y, x + ICON, y + ICON, "", (Runnable) ic[1], tip);
+                g.renderItem(net.minecraft.world.item.Items.ENCHANTED_BOOK.getDefaultInstance(), x + (ICON - 16) / 2, y + (ICON - 16) / 2);
+            } else framedButton(g, x, y, ICON, icon((String) ic[0]), enabled ? (Runnable) ic[1] : () -> {
             }, tip);
             if (!enabled) g.fill(x + 1, y + 1, x + ICON - 1, y + ICON - 1, 0x90000000);
             x += ICON + 3;
@@ -561,6 +570,8 @@ public class DomainScreen extends Screen {
     /** Строки эффекта уровня по характеристикам здания. */
     static List<Component> effectLines(BuildingType type, BuildingDefs.Level def, ChatFormatting color) {
         List<Component> out = new ArrayList<>();
+        if (type == BuildingType.SCRIPTORIUM)
+            out.add(Component.translatable("research.moon_dark.hint").withStyle(color));
         for (Map.Entry<String, Double> e : def.stats().entrySet()) {
             double v = e.getValue();
             String value = e.getKey().endsWith("_bonus") && !e.getKey().equals("armor_bonus") || e.getKey().equals("cooldown_reduction")
@@ -736,6 +747,48 @@ public class DomainScreen extends Screen {
      * Кузня (правки 8): снаряжение по ступеням строками — меч, топор, шлем, грудь, поножи, ботинки.
      * Закрытое уровнем — затемнено с номером уровня; выбранное — подсвечено, под ним ход работы.
      */
+    private void renderResearch(GuiGraphics g, DomainManager.Plot plot, Building b) {
+        int w = ROSTER_W, x = width - w - 4, y = BAR_H + 18;
+        int row = Math.min(20, (height - y - 64) / WarriorSkill.values().length);
+        int h = 52 + row * WarriorSkill.values().length;
+        hits.add(new Hit(x, y, x + w, y + h, () -> {}, List.of()));
+        g.fill(x, y, x + w, y + h, 0xF0100818);
+        g.renderOutline(x, y, w, h, 0xFF7A5A92);
+        var stats = com.moonDark.player.MonarchManager.getClientStats(Minecraft.getInstance().player);
+        long pearls = plot.storage.get(DomainResource.VOID_PEARL);
+        g.drawString(font, Component.translatable("research.moon_dark.title"), x + 6, y + 6, 0xFFE8D8FF);
+        g.renderItem(DomainResource.VOID_PEARL.icon(), x + w - 48, y + 2);
+        g.drawString(font, Long.toString(pearls), x + w - 31, y + 6, 0xFFFFFFFF);
+        if (b.workers.isEmpty())
+            g.drawString(font, Component.translatable("research.moon_dark.worker"), x + 6, y + 17, 0xFFFF9999);
+        int ry = y + 27;
+        com.moonDark.entity.ShadowRole role = null;
+        for (WarriorSkill skill : WarriorSkill.values()) {
+            if (role != skill.role) {
+                role = skill.role;
+                g.drawString(font, role.displayName(), x + 6, ry, 0xFFFFD780);
+                ry += 11;
+            }
+            boolean known = stats.knows(skill);
+            boolean available = !known && !b.workers.isEmpty() && pearls >= skill.pearls;
+            boolean hover = mouseGx >= x + 4 && mouseGx < x + w - 4 && mouseGy >= ry && mouseGy < ry + row;
+            g.fill(x + 4, ry, x + w - 4, ry + row - 1, hover ? 0xFF583975 : 0xFF28183A);
+            int color = known ? 0xFF95E8BA : available ? 0xFFFFFFFF : 0xFFAB98BA;
+            int ty = ry + (row - 9) / 2;
+            g.drawString(font, skill.title(), x + 8, ty, color);
+            g.drawString(font, known ? "✓" : Integer.toString(skill.pearls), x + w - 18, ty, color);
+            List<Component> tip = new ArrayList<>();
+            tip.add(skill.title().copy().withStyle(ChatFormatting.GOLD));
+            tip.add(Component.translatable("skill.moon_dark." + skill.id + ".desc"));
+            tip.add(known ? Component.translatable("research.moon_dark.known").withStyle(ChatFormatting.GREEN)
+                    : Component.translatable("research.moon_dark.cost", skill.pearls).withStyle(available ? ChatFormatting.AQUA : ChatFormatting.RED));
+            hits.add(new Hit(x + 4, ry, x + w - 4, ry + row, () -> {
+                if (available) send(ServerboundDomainActionPacket.of("research").with("Id", b.id).with("Skill", skill.id));
+            }, tip));
+            ry += row;
+        }
+    }
+
     private void renderForge(GuiGraphics g, DomainManager.Plot plot, Building b) {
         int w = ROSTER_W;
         var recipes = com.moonDark.domain.ForgeRecipes.all();
@@ -933,6 +986,7 @@ public class DomainScreen extends Screen {
         if (b == null && panel != Panel.STORAGE) panel = Panel.NONE;
         if (b != null && panel == Panel.TRANSMUTE && b.type != BuildingType.TRANSMUTER) panel = Panel.NONE;
         if (b != null && panel == Panel.FORGE && b.type != BuildingType.FORGE) panel = Panel.NONE;
+        if (b != null && panel == Panel.RESEARCH && b.type != BuildingType.SCRIPTORIUM) panel = Panel.NONE;
         return true;
     }
 
@@ -960,7 +1014,7 @@ public class DomainScreen extends Screen {
                 return true;
             }
         }
-        if ((panel == Panel.STORAGE || panel == Panel.TRANSMUTE || panel == Panel.FORGE) && overUi(mouseX, mouseY) && mouseY > BAR_H) {
+        if ((panel == Panel.STORAGE || panel == Panel.TRANSMUTE || panel == Panel.FORGE || panel == Panel.RESEARCH) && overUi(mouseX, mouseY) && mouseY > BAR_H) {
             listScroll -= (int) Math.signum(scrollY);
             return true;
         }
@@ -1022,6 +1076,11 @@ public class DomainScreen extends Screen {
     public void debugPlacing(@Nullable BuildingType type, int rot) {
         placing = type;
         rotation = rot;
+    }
+
+    public void debugResearch(int id) {
+        selectedId = id;
+        panel = Panel.RESEARCH;
     }
 
     public void debugForge(int id) {

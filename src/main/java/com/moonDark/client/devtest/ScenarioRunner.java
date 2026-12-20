@@ -58,6 +58,7 @@ public final class ScenarioRunner {
             Map.entry("growth", GrowthScenario::build),
             Map.entry("rift", RiftScenario::build),
             Map.entry("domain", DomainScenario::build),
+            Map.entry("skills", SkillsScenario::build),
             Map.entry("castellan", CastellanScenario::build),
             Map.entry("boss", BossScenario::build),
             Map.entry("travel", TravelScenario::build),
