@@ -1,7 +1,6 @@
 package com.moonDark.entity;
 
 import com.moonDark.stats.ShadowRecord;
-import com.moonDark.utils.WarriorTypeDetector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -9,11 +8,20 @@ import net.minecraft.world.level.Level;
 public class ShadowEntityFactory {
 
     public static ShadowEntity createEliteFromRecord(ShadowRecord record, Level level, Player owner) {
-        return record.getWarriorType().createElite(record, level, owner);
+        ShadowEntity warrior = record.getWarriorType().createElite(record, level, owner);
+        if (warrior != null) {
+            warrior.setRole(record.getRole());
+            warrior.setOrigin(record.getSourceType() == null ? "" : record.getSourceType(), record.isBoss());
+        }
+        return warrior;
     }
 
     public static ShadowEntity createTemporaryFromMob(LivingEntity original, Player owner) {
-        return WarriorTypeDetector.determineWarriorType(original).createTemporary(original, owner);
+        WarriorType type = ShadowAssignments.template(original.getType());
+        ShadowEntity warrior = (type == null ? WarriorType.WARRIOR : type).createTemporary(original, owner);
+        warrior.setOrigin(net.minecraft.world.entity.EntityType.getKey(original.getType()).toString(),
+                com.moonDark.player.MonarchLeveling.isBoss(original));
+        return warrior;
     }
 
     public static ShadowEntity createPreviewEntity(ShadowRecord record, Level level) {

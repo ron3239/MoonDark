@@ -41,7 +41,7 @@ import java.util.Set;
  * (вариант А). ИИ перенастраивается: цели — враги владельца и враждебные мобы, свои не трогает.
  * <p>
  * Если сохранить оригинал нельзя (не {@link Mob}, тип в теге {@code moon_dark:shadow_template_only},
- * мод с типом удалён), используется шаблон MoonDark — воин или маг по существующей проверке.
+ * мод с типом удалён), используется резервный шаблон. Явное назначение имеет приоритет.
  */
 public final class ShadowConversion {
 
@@ -70,7 +70,8 @@ public final class ShadowConversion {
     }
 
     public static boolean canKeepOriginal(LivingEntity entity) {
-        return entity instanceof Mob && !(entity instanceof ShadowEntity) && !entity.getType().is(TEMPLATE_ONLY);
+        return entity instanceof Mob && !(entity instanceof ShadowEntity) && !entity.getType().is(TEMPLATE_ONLY)
+                && com.moonDark.entity.ShadowAssignments.template(entity.getType()) == null;
     }
 
     /** Снимок облика и снаряжения моба для возрождения. */
@@ -152,7 +153,7 @@ public final class ShadowConversion {
                 return mob;
             }
         }
-        Mob template = ShadowEntityFactory.createEliteFromRecord(record, level, owner);
+        ShadowEntity template = ShadowEntityFactory.createEliteFromRecord(record, level, owner);
         if (template != null) com.moonDark.army.WarriorEquipment.applyTo(template, record);
         return template;
     }

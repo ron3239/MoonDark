@@ -111,6 +111,7 @@
   "message.moon_dark.unlock.castling": "Рокировка откроется на %s уровне Монарха",
   "shadow_role.moon_dark.swordsman": "Мечник",
   "shadow_role.moon_dark.mage": "Маг",
+  "shadow_role.moon_dark.unassigned": "Без класса",
   "shadow_role.moon_dark.tank": "Танк",
   "shadow_role.moon_dark.healer": "Целитель",
   "shadow_role.moon_dark.craftsman": "Ремесленник",

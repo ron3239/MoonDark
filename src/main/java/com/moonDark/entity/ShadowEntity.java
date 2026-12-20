@@ -44,6 +44,16 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     /** Класс воина: определяется исходным мобом при взломе. */
     protected ShadowRole role = ShadowRole.SWORDSMAN;
+    private String sourceId = "";
+    private boolean bossOrigin;
+
+    public void setOrigin(String sourceId, boolean boss) {
+        this.sourceId = sourceId;
+        this.bossOrigin = boss;
+    }
+
+    public String sourceId() { return sourceId; }
+    public boolean bossOrigin() { return bossOrigin; }
     protected AnimatableInstanceCache cache = new SingletonAnimatableInstanceCache(this);
     protected double lastDamageDealt = 0;
 
@@ -229,6 +239,8 @@ public class ShadowEntity extends Monster implements GeoEntity {
             tag.putUUID("OwnerUUID", ownerUUID);
         }
         tag.putString("ShadowRole", role.id());
+        if (!sourceId.isEmpty()) tag.putString("ShadowOrigin", sourceId);
+        tag.putBoolean("BossOrigin", bossOrigin);
         if (recordId != null) {
             tag.putString("RecordId", recordId);
         }
@@ -250,6 +262,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
             this.recordId = tag.getString("RecordId");
         }
         this.baseDamage = tag.getDouble("BaseDamage");
+        setOrigin(tag.getString("ShadowOrigin"), tag.getBoolean("BossOrigin"));
         this.baseHealth = tag.getDouble("BaseHealth");
     }
 

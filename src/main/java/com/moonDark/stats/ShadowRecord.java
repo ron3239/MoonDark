@@ -9,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
-import static com.moonDark.utils.WarriorTypeDetector.determineWarriorType;
 
 /**
  * Запись о сохранённом теневом воине.
@@ -80,7 +79,8 @@ public class ShadowRecord {
         this.id = id;
         this.name = original.getName().getString();
         this.autoName = !original.hasCustomName();
-        this.warriorType = determineWarriorType(original);
+        // Запоминаем реально созданный шаблон. Изменение датапака не меняет коллекцию.
+        this.warriorType = com.moonDark.utils.WarriorTypeDetector.determineWarriorType(original);
         this.role = com.moonDark.utils.ShadowRoles.determine(original);
         this.boss = com.moonDark.player.MonarchLeveling.isBoss(original);
         if (original instanceof net.minecraft.world.entity.Mob mob && !(original instanceof com.moonDark.entity.ShadowEntity)) {
@@ -103,6 +103,11 @@ public class ShadowRecord {
         com.moonDark.army.ShadowBond bond = com.moonDark.army.Warriors.bond(original);
         if (bond != null && bond.baseHealth() >= 0) this.maxHealth = bond.baseHealth();
         if (bond != null && bond.baseDamage() > 0) this.attackDamage = bond.baseDamage();
+        if (original instanceof com.moonDark.entity.ShadowEntity template) {
+            if (!template.sourceId().isEmpty()) this.sourceType = template.sourceId();
+            if (template.getBaseHealth() > 0) this.maxHealth = template.getBaseHealth();
+            if (template.getBaseDamage() > 0) this.attackDamage = template.getBaseDamage();
+        }
 
         // Состояние
         this.isFavorite = false;

@@ -570,13 +570,52 @@ public class MoonDarkGameTests {
                 com.moonDark.entity.ShadowRole> role = type -> com.moonDark.utils.ShadowRoles.determine(type.create(level));
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.WITCH) == com.moonDark.entity.ShadowRole.HEALER, "Ведьма — целитель (тег)");
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.EVOKER) == com.moonDark.entity.ShadowRole.HEALER, "Эвокер — целитель (тег)");
-        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.SKELETON) == com.moonDark.entity.ShadowRole.MAGE, "Скелет — маг (дальняя атака)");
-        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.IRON_GOLEM) == com.moonDark.entity.ShadowRole.TANK, "Железный голем — танк");
-        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.RAVAGER) == com.moonDark.entity.ShadowRole.TANK, "Разоритель — танк");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.SKELETON) == com.moonDark.entity.ShadowRole.MAGE, "Скелет - маг по JSON");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.IRON_GOLEM) == com.moonDark.entity.ShadowRole.UNASSIGNED, "Здоровье не назначает роль");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.RAVAGER) == com.moonDark.entity.ShadowRole.UNASSIGNED, "Размер не назначает роль");
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.ZOMBIE) == com.moonDark.entity.ShadowRole.SWORDSMAN, "Зомби — мечник");
         var villager = role.apply(net.minecraft.world.entity.EntityType.VILLAGER);
-        helper.assertTrue(villager == com.moonDark.entity.ShadowRole.CRAFTSMAN || villager == com.moonDark.entity.ShadowRole.SWORDSMAN,
-                "Житель — ремесленник с шансом, иначе мечник");
+        helper.assertTrue(villager == com.moonDark.entity.ShadowRole.UNASSIGNED, "Нет случайных назначений");
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void assignedTemplatesSurviveCollection(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        for (var type : java.util.List.of(net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.SKELETON)) {
+            var source = type.create(helper.getLevel());
+            source.setPos(helper.absolutePos(CENTER).getCenter());
+            var warrior = com.moonDark.army.ShadowConversion.convert(source, owner);
+            boolean mage = source instanceof net.minecraft.world.entity.monster.Skeleton;
+            var expected = mage ? ModEntities.SHADOW_MAGE.get() : ModEntities.SHADOW_WARRIOR.get();
+            helper.assertTrue(warrior.getType() == expected, "Подготовленный воин из JSON");
+            var record = new com.moonDark.stats.ShadowRecord(warrior, "assigned");
+            warrior.discard();
+            var copy = new com.moonDark.stats.ShadowRecord(record.save());
+            helper.assertTrue(net.minecraft.world.entity.EntityType.getKey(source.getType()).toString().equals(copy.getSourceType())
+                    && copy.getSourceNbt() == null, "Запись хранит происхождение, не подменяя шаблон оригиналом");
+            var elite = com.moonDark.army.ShadowConversion.createElite(copy, helper.getLevel(), owner);
+            helper.assertTrue(elite.getType() == expected && com.moonDark.army.Warriors.role(elite) == record.getRole(),
+                    "Тип и класс сохраняются при повторном призыве");
+            helper.assertTrue(owner.getUUID().equals(com.moonDark.army.Warriors.owner(elite)), "Владелец сохранён");
+            elite.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = PLATFORM)
+    public static void templateRemembersBossOrigin(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        var warrior = ModEntities.SHADOW_WARRIOR.get().create(helper.getLevel());
+        warrior.setOwner(owner);
+        warrior.setOrigin("moon_dark:komandor_avtomat", true);
+        var record = new com.moonDark.stats.ShadowRecord(warrior, "boss");
+        var copy = new com.moonDark.stats.ShadowRecord(record.save());
+        var elite = com.moonDark.army.ShadowConversion.createElite(copy, helper.getLevel(), owner);
+        helper.assertTrue(copy.isBoss() && com.moonDark.player.MonarchLeveling.isBoss(elite),
+                "Босс в виде шаблона сохраняет отдельный лимит и время восстановления");
+        helper.assertTrue(elite instanceof com.moonDark.entity.ShadowEntity shadow
+                && "moon_dark:komandor_avtomat".equals(shadow.sourceId()), "Тип босса сохранён");
         helper.succeed();
     }
 
@@ -627,25 +666,25 @@ public class MoonDarkGameTests {
     @GameTest(template = PLATFORM)
     public static void hackKeepsOriginalMob(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
-        var skeleton = helper.spawn(net.minecraft.world.entity.EntityType.SKELETON, CENTER);
+        var skeleton = helper.spawn(net.minecraft.world.entity.EntityType.STRAY, CENTER);
         skeleton.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
 
         var warrior = com.moonDark.army.ShadowConversion.convert(skeleton, owner);
-        helper.assertTrue(warrior.getType() == net.minecraft.world.entity.EntityType.SKELETON,
+        helper.assertTrue(warrior.getType() == net.minecraft.world.entity.EntityType.STRAY,
                 "Скелет остаётся скелетом (родные анимации и стрельба): " + warrior.getType());
         helper.assertTrue(warrior.getMainHandItem().is(Items.BOW), "Снаряжение оригинала сохраняется");
         helper.assertTrue(owner.getUUID().equals(com.moonDark.army.Warriors.owner(warrior)), "Воин верен владельцу");
         helper.assertTrue(com.moonDark.hackvisual.ShadowMark.isMarked(warrior), "Воин теневой на вид (вариант А)");
-        helper.assertTrue(com.moonDark.army.Warriors.role(warrior) == com.moonDark.entity.ShadowRole.MAGE, "Скелет — маг");
+        helper.assertTrue(com.moonDark.army.Warriors.role(warrior) == com.moonDark.entity.ShadowRole.UNASSIGNED, "Лук не назначает класс");
         helper.assertTrue(warrior.isPersistenceRequired(), "Воин не деспаунится");
         helper.assertTrue(com.moonDark.army.Warriors.isAlly(warrior, owner), "Владелец — свой");
 
         // Запись коллекции хранит тип и облик, призыв возрождает того же скелета с луком
         var record = new com.moonDark.stats.ShadowRecord(warrior, "skeleton_test");
-        helper.assertTrue("minecraft:skeleton".equals(record.getSourceType()), "Запись помнит тип: " + record.getSourceType());
+        helper.assertTrue("minecraft:stray".equals(record.getSourceType()), "Запись помнит тип: " + record.getSourceType());
         var copy = com.moonDark.stats.ShadowRecord.class.cast(new com.moonDark.stats.ShadowRecord(record.save()));
         var elite = com.moonDark.army.ShadowConversion.createElite(copy, helper.getLevel(), owner);
-        helper.assertTrue(elite.getType() == net.minecraft.world.entity.EntityType.SKELETON && elite.getMainHandItem().is(Items.BOW),
+        helper.assertTrue(elite.getType() == net.minecraft.world.entity.EntityType.STRAY && elite.getMainHandItem().is(Items.BOW),
                 "Коллекционный воин — тот же скелет с луком");
         helper.assertTrue("skeleton_test".equals(com.moonDark.army.Warriors.recordId(elite)), "Коллекционный воин знает свою запись");
         warrior.discard();

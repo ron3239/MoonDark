@@ -81,6 +81,7 @@ public final class MonarchLeveling {
 
     /** Босс или элитный моб (тег {@code moon_dark:elite}). */
     public static boolean isBoss(LivingEntity entity) {
+        if (entity instanceof com.moonDark.entity.ShadowEntity shadow && shadow.bossOrigin()) return true;
         return entity.getType().is(ELITE) || entity.getType().is(BOSSES);
     }
 

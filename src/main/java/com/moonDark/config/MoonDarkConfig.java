@@ -45,13 +45,10 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue AURA_COOLDOWN_TICKS;
     public static final ModConfigSpec.IntValue AMULET_COOLDOWN_TICKS;
     public static final ModConfigSpec.DoubleValue AMULET_PAY_FRACTION;
-    public static final ModConfigSpec.DoubleValue CRAFTSMAN_CHANCE;
     public static final ModConfigSpec.IntValue HEALER_INTERVAL_TICKS;
     public static final ModConfigSpec.DoubleValue HEALER_HEAL_FRACTION;
     public static final ModConfigSpec.DoubleValue HEALER_RANGE;
     public static final ModConfigSpec.DoubleValue TANK_KNOCKBACK_RESISTANCE;
-    public static final ModConfigSpec.DoubleValue TANK_MIN_HEALTH;
-    public static final ModConfigSpec.DoubleValue TANK_MIN_WIDTH;
     public static final ModConfigSpec.IntValue UNLOCK_CASTLING_LEVEL;
     public static final ModConfigSpec.IntValue UNLOCK_AMULET_LEVEL;
     public static final ModConfigSpec.IntValue UNLOCK_ULTIMATES_LEVEL;
@@ -166,11 +163,7 @@ public final class MoonDarkConfig {
         ARMY_BOSS_LIMIT_PER_LEVELS = b.comment("+1 слот каждые N уровней; 0 — не растёт. TODO(balance)")
                 .defineInRange("perLevels", 20, 0, 100);
         b.pop();
-        b.comment("Класс воина «по мобу» (В33): тег moon_dark:shadow_role/<роль> важнее этих правил").push("roles");
-        CRAFTSMAN_CHANCE = b.comment("Шанс, что взломанный житель станет ремесленником. TODO(balance)")
-                .defineInRange("craftsmanChance", 0.5, 0.0, 1.0);
-        TANK_MIN_HEALTH = b.comment("Танк: здоровье моба не меньше").defineInRange("tankMinHealth", 40.0, 1.0, 10000.0);
-        TANK_MIN_WIDTH = b.comment("Танк: или ширина моба не меньше, блоки").defineInRange("tankMinWidth", 1.4, 0.1, 50.0);
+        b.comment("Параметры способностей классов воинов").push("roles");
         TANK_KNOCKBACK_RESISTANCE = b.comment("Танк: сопротивление отбрасыванию (держит строй). TODO(balance)")
                 .defineInRange("tankKnockbackResistance", 0.6, 0.0, 1.0);
         HEALER_INTERVAL_TICKS = b.comment("Целитель, «Исцеление» (есть с начала): как часто лечит, тики. TODO(balance)")

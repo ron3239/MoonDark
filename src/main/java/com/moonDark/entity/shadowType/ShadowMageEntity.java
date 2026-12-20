@@ -100,6 +100,7 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     public ShadowMageEntity(EntityType<? extends ShadowEntity> type, Level level) {
         super(type, level);
+        setRole(com.moonDark.entity.ShadowRole.MAGE);
         this.setPersistenceRequired();
     }
 
@@ -222,8 +223,10 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
         mage.setPos(original.getX(), original.getY(), original.getZ());
 
         double maxHealth = original.getMaxHealth();
-        double attackDamage = original.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        double speed = original.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        double attackDamage = original.getAttribute(Attributes.ATTACK_DAMAGE) == null
+                ? mage.getAttributeValue(Attributes.ATTACK_DAMAGE) : original.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        double speed = original.getAttribute(Attributes.MOVEMENT_SPEED) == null
+                ? mage.getAttributeValue(Attributes.MOVEMENT_SPEED) : original.getAttributeValue(Attributes.MOVEMENT_SPEED);
 
         mage.baseDamage = attackDamage;
         mage.baseHealth = maxHealth;

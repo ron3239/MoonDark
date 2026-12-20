@@ -72,7 +72,7 @@ final class ArmyScenario {
     private static Mob warrior(ServerPlayer p, EntityType<? extends Mob> type, double x, double z) {
         Mob mob = type.create(p.serverLevel());
         mob.moveTo(x, -60, z, 0, 0);
-        if (type == EntityType.SKELETON) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.BOW));
+        if (type == EntityType.STRAY) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.BOW));
         if (type == EntityType.ZOMBIE) mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
         Mob w = ShadowConversion.convert(mob, p);
         ArmyManager.getArmy(p).addTemporaryWarrior(w);
@@ -122,8 +122,8 @@ final class ArmyScenario {
         });
         // Игрок между стрелками и врагом: стрелы и зелья летят сквозь него
         r.server("лучник, ведьма, крипер и враг за спиной игрока", p -> {
-            warrior(p, EntityType.SKELETON, 0.5, -7.5);
-            warrior(p, EntityType.SKELETON, 2.5, -7.5);
+            warrior(p, EntityType.STRAY, 0.5, -7.5);
+            warrior(p, EntityType.STRAY, 2.5, -7.5);
             warrior(p, EntityType.WITCH, -1.5, -6.5);
             warrior(p, EntityType.CREEPER, -3.5, -3.5);
             dummy = EntityType.HUSK.create(p.serverLevel());
@@ -403,15 +403,25 @@ final class ArmyScenario {
     }
 
     /** Этап 3: танк держит фронт, целитель лечит с самого начала, ремесленник не воюет. */
+    private static Mob roleFixture(ServerPlayer p, EntityType<? extends Mob> type, double x, double z,
+                                   com.moonDark.entity.ShadowRole role) {
+        Mob mob = ShadowConversion.create(type, ShadowConversion.snapshot(type.create(p.serverLevel())),
+                p.serverLevel(), p, null, role);
+        if (mob == null) throw new IllegalStateException("Не создан тестовый воин " + type);
+        mob.moveTo(x, -60, z, 0, 0);
+        ShadowConversion.applyStats(mob, p, null);
+        p.serverLevel().addFreshEntity(mob);
+        ArmyManager.getArmy(p).addTemporaryWarrior(mob);
+        return mob;
+    }
+
     private static void roles(ScenarioRunner r) {
         r.server("роли: ведьма, житель, белый медведь", p -> {
             warriors(p).forEach(Mob::discard);
             p.teleportTo(p.server.overworld(), 200.5, -60, 0.5, 0, 0);
-            com.moonDark.config.MoonDarkConfig.CRAFTSMAN_CHANCE.set(1.0);
             healer = warrior(p, EntityType.WITCH, 198.5, -2.5);
-            craftsman = warrior(p, EntityType.VILLAGER, 202.5, -2.5);
-            tank = warrior(p, EntityType.POLAR_BEAR, 200.5, 3.5);
-            com.moonDark.config.MoonDarkConfig.CRAFTSMAN_CHANCE.set(0.5);
+            craftsman = roleFixture(p, EntityType.VILLAGER, 202.5, -2.5, com.moonDark.entity.ShadowRole.CRAFTSMAN);
+            tank = roleFixture(p, EntityType.POLAR_BEAR, 200.5, 3.5, com.moonDark.entity.ShadowRole.TANK);
         });
         r.expect("классы по мобу: целитель, ремесленник, танк", 5, p -> Warriors.role(healer) == com.moonDark.entity.ShadowRole.HEALER
                 && Warriors.role(craftsman) == com.moonDark.entity.ShadowRole.CRAFTSMAN

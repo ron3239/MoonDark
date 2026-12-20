@@ -14,7 +14,8 @@ public enum ShadowRole {
     MAGE("mage", 0.85, 1.0),
     TANK("tank", 1.6, 0.7),
     HEALER("healer", 0.9, 0.6),
-    CRAFTSMAN("craftsman", 1.0, 0.6);
+    CRAFTSMAN("craftsman", 1.0, 0.6),
+    UNASSIGNED("unassigned", 1.0, 1.0);
 
     private final String id;
     /** Множители здоровья и урона относительно исходного моба. TODO(balance) */

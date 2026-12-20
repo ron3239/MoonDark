@@ -48,11 +48,10 @@ public class ShadowAbilitiesSword {
         for (com.moonDark.stats.ShadowRecord record : army.getAllRecords()) {
             if (type.equals(record.getSourceType())) return true;
         }
-        for (net.minecraft.world.entity.Mob mob : army.getTemporaryWarriors()) {
-            if (mob.isAlive() && mob.getType() == target.getType()) return true;
-        }
-        for (net.minecraft.world.entity.Mob mob : army.getEliteWarriors()) {
-            if (mob.isAlive() && mob.getType() == target.getType()) return true;
+        for (net.minecraft.world.entity.Mob mob : army.getAllActiveWarriors()) {
+            if (!mob.isAlive()) continue;
+            if (mob.getType() == target.getType()
+                    || mob instanceof com.moonDark.entity.ShadowEntity shadow && type.equals(shadow.sourceId())) return true;
         }
         return false;
     }

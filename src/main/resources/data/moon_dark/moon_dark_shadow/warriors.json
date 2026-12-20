@@ -1,0 +1,6 @@
+{
+  "assignments": {
+    "minecraft:zombie": "swordsman",
+    "minecraft:skeleton": "mage"
+  }
+}

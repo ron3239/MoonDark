@@ -111,6 +111,7 @@
   "message.moon_dark.unlock.castling": "Castling unlocks at Monarch level %s",
   "shadow_role.moon_dark.swordsman": "Swordsman",
   "shadow_role.moon_dark.mage": "Mage",
+  "shadow_role.moon_dark.unassigned": "Unassigned",
   "shadow_role.moon_dark.tank": "Tank",
   "shadow_role.moon_dark.healer": "Healer",
   "shadow_role.moon_dark.craftsman": "Craftsman",
