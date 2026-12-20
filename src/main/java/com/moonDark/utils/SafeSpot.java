@@ -61,6 +61,9 @@ public final class SafeSpot {
         Vec3 at = find(level, wanted);
         player.fallDistance = 0;
         player.setDeltaMovement(Vec3.ZERO);
+        // getOnPos() иначе читает опору из прошлого мира по старым координатам
+        // и синхронно загружает удалённый чанк на первом такте движения.
+        player.setOnGround(false);
         player.teleportTo(level, at.x, at.y, at.z, yaw, pitch);
         player.fallDistance = 0;
     }

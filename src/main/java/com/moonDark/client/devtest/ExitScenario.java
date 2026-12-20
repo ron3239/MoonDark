@@ -26,10 +26,11 @@ import java.util.List;
 final class ExitScenario {
 
     private static volatile long lastTick = System.nanoTime();
-    private static volatile long maxGapMs;
+    private static long maxGapMs;
     private static final List<String> stalls = new ArrayList<>();
     private static boolean installed;
     private static double startY, minClientY, minServerY;
+    private static net.minecraft.core.BlockPos platform;
     private static int ticks;
 
     private ExitScenario() {
@@ -43,17 +44,20 @@ final class ExitScenario {
         }
         if (installed) return;
         installed = true;
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> lastTick = System.nanoTime());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+            long now = System.nanoTime();
+            maxGapMs = Math.max(maxGapMs, (now - lastTick) / 1_000_000);
+            lastTick = now;
+        });
         Thread watch = new Thread(() -> {
             boolean dumped = false;
-            while (true) {
+            while (server.isRunning()) {
                 try {
                     Thread.sleep(250);
                 } catch (InterruptedException ex) {
                     return;
                 }
                 long gap = (System.nanoTime() - lastTick) / 1_000_000;
-                if (gap > maxGapMs) maxGapMs = gap;
                 if (gap > 2000 && !dumped) {
                     dumped = true;
                     Thread t = server.getRunningThread();
@@ -82,15 +86,32 @@ final class ExitScenario {
         }
     }
 
+    /** Начинаем до отправки пакета: ожидание подтверждения выхода тоже может зависнуть. */
+    private static void beforeExit(ScenarioRunner r) {
+        r.server("начать замер выхода", p -> {
+            platform = p.blockPosition().below();
+            if (p.server.overworld().hasChunkAt(platform)) {
+                r.fail("до выхода", "чанк площадки уже загружен в обычном мире: " + platform);
+            }
+            maxGapMs = 0;
+            lastTick = System.nanoTime();
+            synchronized (stalls) {
+                stalls.clear();
+            }
+        });
+    }
+
     /** Десять секунд после выхода: клиент и сервер не падают, сервер не подвисает. */
     private static void watch(ScenarioRunner r, String what) {
         r.server(what + ": начать наблюдение", p -> {
+            if (p.server.overworld().hasChunkAt(platform)) {
+                r.fail(what, "загружен удалённый чанк по координатам опоры из владений: " + platform);
+            }
             startY = p.getY();
             minServerY = p.getY();
             var c = Minecraft.getInstance().player;
             minClientY = c == null ? p.getY() : c.getY();
             ticks = 0;
-            maxGapMs = 0;
         });
         r.repeat(what + ": 10 секунд", 400, p -> {
             minServerY = Math.min(minServerY, p.getY());
@@ -133,6 +154,7 @@ final class ExitScenario {
         // 1. Первый вход (участок строится), 8 секунд, выход клавишей H в окне владений
         enter(r, "первый вход", 160);
         r.shot("exit_in_domain");
+        beforeExit(r);
         r.client("H в окне владений", mc -> {
             if (mc.screen != null) mc.screen.keyPressed(KeyBindings.DOMAIN.getKey().getValue(), 0, 0);
         });
@@ -142,12 +164,14 @@ final class ExitScenario {
 
         // 2. Вход, выход кнопкой «Выйти»
         enter(r, "второй вход", 100);
+        beforeExit(r);
         r.client("кнопка «Выйти»", mc -> PacketDistributor.sendToServer(ServerboundDomainActionPacket.of("leave")));
         r.expect("дома после кнопки", 200, p -> p.level().dimension() == Level.OVERWORLD, p -> "");
         watch(r, "после кнопки");
 
         // 3. Выход почти сразу, пока остров ещё появляется
         enter(r, "третий вход", 10);
+        beforeExit(r);
         r.client("H сразу", mc -> {
             if (mc.screen != null) mc.screen.keyPressed(KeyBindings.DOMAIN.getKey().getValue(), 0, 0);
             else PacketDistributor.sendToServer(ServerboundDomainActionPacket.of("leave"));

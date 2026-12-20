@@ -95,6 +95,8 @@ public final class Domain {
         fade(player);
         Vec3 at = park(domain, plot);
         player.getPersistentData().putBoolean(RTS_TAG, true);
+        // Сбросить опору из прежнего измерения, как при возврате через SafeSpot.
+        player.setOnGround(false);
         player.teleportTo(domain, at.x, at.y, at.z, 180, 60);
         DomainLogic.reconcile(player, plot);
         DomainSync.send(player, plot);
