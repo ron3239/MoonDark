@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " B ",
+    "BCB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "moon_dark:gallery_bricks"
+    },
+    "C": {
+      "item": "moon_dark:gallery_crystal"
+    }
+  },
+  "result": {
+    "id": "moon_dark:gallery_lamp",
+    "count": 4
+  }
+}

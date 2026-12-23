@@ -1,0 +1,9 @@
+{
+  "parent": "moon_dark:block/template/column_glow",
+  "textures": {
+    "particle": "moon_dark:block/pact_pillar",
+    "side": "moon_dark:block/pact_pillar",
+    "end": "moon_dark:block/pact_pillar_top",
+    "glow": "moon_dark:block/pact_pillar_glow"
+  }
+}

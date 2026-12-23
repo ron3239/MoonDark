@@ -102,15 +102,25 @@ public final class ForgeRecipes {
     static boolean tick(MinecraftServer server, DomainManager.Plot plot, Building b) {
         Recipe r = byId(b.transmuteTarget);
         if (r == null || b.level < r.level()) return false;
-        if (!plot.storage.has(r.cost())) {
-            b.buffer = 0; // нечем ковать — работа не копится впрок
-            return false;
-        }
         b.buffer += b.workSpeed() * DomainLogic.debugSpeed;
-        if (b.buffer < r.work()) return true; // прогресс виден в окне
-        b.buffer -= r.work();
-        plot.storage.take(r.cost());
-        plot.storage.addGoods(r.item(), 1);
+        do {
+            if (b.paid == 0) {
+                // Ресурсы берутся в начале штуки: их не потратит стройка, пока идёт ковка
+                if (!plot.storage.take(r.cost())) {
+                    b.buffer = 0; // нечем ковать — работа не копится впрок
+                    return false;
+                }
+                b.paid = 1;
+            }
+            if (b.buffer < r.work()) return true; // прогресс виден в окне
+            b.buffer -= r.work();
+            b.paid = 0;
+            // «Запасливость»: у ремесленника иногда остаются ресурсы на ещё одну штуку
+            if (plot.thrift && b.hasRole(com.moonDark.entity.ShadowRole.CRAFTSMAN) && server.overworld().random.nextFloat() < 0.2F) {
+                plot.storage.refund(r.cost());
+            }
+            plot.storage.addProduct(r.item(), 1);
+        } while (!Production.made(server, plot, b, r.item()));
         return true;
     }
 }

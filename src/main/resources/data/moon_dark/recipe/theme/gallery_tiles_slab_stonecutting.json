@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "moon_dark:gallery_bricks"
+  },
+  "result": {
+    "id": "moon_dark:gallery_tiles_slab",
+    "count": 2
+  }
+}

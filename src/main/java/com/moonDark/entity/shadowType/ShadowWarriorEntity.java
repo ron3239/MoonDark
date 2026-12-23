@@ -3,9 +3,6 @@ package com.moonDark.entity.shadowType;
 import com.moonDark.entity.ModEntities;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.stats.ShadowRecord;
-import com.moonDark.utils.StatsCalculator;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -42,68 +39,17 @@ public class ShadowWarriorEntity extends ShadowEntity {
     //  ФАБРИКИ СОЗДАНИЯ
     // ============================================================
 
-    /**
-     * Создание элитного воина из записи.
-     *
-     * @param record запись воина
-     * @param level  мир
-     * @param owner  владелец
-     * @return элитный воин
-     */
+    /** Воин коллекции. */
     public static ShadowWarriorEntity createFromRecord(ShadowRecord record, Level level, Player owner) {
         ShadowWarriorEntity warrior = new ShadowWarriorEntity(ModEntities.SHADOW_WARRIOR.get(), level);
-
-        warrior.setRecordId(record.getId());
-        warrior.setOwner(owner);
-        warrior.setPos(owner.getX(), owner.getY() + 1, owner.getZ());
-
-        warrior.baseDamage = record.getAttackDamage();
-        warrior.baseHealth = record.getMaxHealth();
-
-        warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(warrior.baseHealth);
-        warrior.setHealth((float) warrior.baseHealth);
-        warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(warrior.baseDamage);
-        warrior.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(record.getMovementSpeed());
-
-        StatsCalculator.applyStats(warrior);
-
-        String rankPrefix = "§7[" + record.getRankName() + "§7] ";
-        warrior.setCustomName(Component.literal(rankPrefix).append(record.displayName()));
-        warrior.setCustomNameVisible(true);
-
+        warrior.initFromRecord(record, owner);
         return warrior;
     }
 
-    /**
-     * Создание временного воина из живого моба.
-     *
-     * @param original оригинальный моб
-     * @param owner    владелец
-     * @return временный воин
-     */
+    /** Временный воин из взломанного моба. */
     public static ShadowWarriorEntity createFrom(LivingEntity original, Player owner) {
         ShadowWarriorEntity warrior = new ShadowWarriorEntity(ModEntities.SHADOW_WARRIOR.get(), original.level());
-
-        //warrior.setOwner(owner);
-        warrior.setPos(original.getX(), original.getY(), original.getZ());
-
-        float maxHealth = original.getMaxHealth();
-        double attackDamage = original.getAttribute(Attributes.ATTACK_DAMAGE) == null
-                ? warrior.getAttributeValue(Attributes.ATTACK_DAMAGE) : original.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        double speed = original.getAttribute(Attributes.MOVEMENT_SPEED) == null
-                ? warrior.getAttributeValue(Attributes.MOVEMENT_SPEED) : original.getAttributeValue(Attributes.MOVEMENT_SPEED);
-
-        warrior.baseDamage = attackDamage;
-        warrior.baseHealth = maxHealth;
-
-        warrior.getAttribute(Attributes.MAX_HEALTH).setBaseValue(maxHealth);
-        warrior.setHealth(maxHealth);
-        warrior.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(attackDamage);
-        warrior.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed);
-
-        warrior.setCustomName(Component.literal("§7⚔ Временный воин"));
-        warrior.setCustomNameVisible(true);
-
+        warrior.initFromMob(original, "entity.moon_dark.temporary_warrior");
         return warrior;
     }
 
@@ -126,11 +72,6 @@ public class ShadowWarriorEntity extends ShadowEntity {
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0f));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
     }
-
-    // ============================================================
-    //  АТАКА
-    // ============================================================
-
 
     // ============================================================
     //  АНИМАЦИИ

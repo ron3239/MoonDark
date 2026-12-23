@@ -1,6 +1,16 @@
 {
+  "_comment": "Класс теневого воина по типу моба. Значение: класс (swordsman, mage, tank, healer, craftsman) или объект { \"class\": …, \"model\": \"shadow\" | \"original\" }. shadow — облик теневого воина или мага мода, original — моб сохраняет свой облик. Строкой swordsman и mage дают облик мода, остальные классы — свой. Мобы, которых здесь нет, остаются без класса. Мобов отсутствующих модов можно не убирать: они пропускаются. Личные правки без датапака — в config/moon_dark/shadow_classes.json.",
   "assignments": {
     "minecraft:zombie": "swordsman",
-    "minecraft:skeleton": "mage"
+    "minecraft:skeleton": "mage",
+    "minecraft:witch": "healer",
+    "minecraft:evoker": "healer",
+    "moon_dark:klinkovik": { "class": "swordsman", "model": "original" },
+    "moon_dark:topornik": { "class": "swordsman", "model": "original" },
+    "moon_dark:komandor_avtomat": { "class": "swordsman", "model": "original" },
+    "moon_dark:snayper": { "class": "mage", "model": "original" },
+    "moon_dark:remontny_avtomat": { "class": "tank", "model": "original" },
+    "moon_dark:porshnevoy_taran": { "class": "tank", "model": "original" },
+    "moon_dark:strazh_citadeli": { "class": "tank", "model": "original" }
   }
 }

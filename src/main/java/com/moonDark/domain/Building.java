@@ -37,8 +37,13 @@ public final class Building {
     public final List<Worker> workers = new ArrayList<>();
     /** Накопленная доля единицы продукции (Шахта, Трансмутатор, Казарма). */
     public double buffer;
-    /** Трансмутатор: что делает (id предмета) и сколько материи потратил за текущие сутки. */
+    /** Трансмутатор и Кузня: что делает (id предмета), Скрипторий: что изучает (id навыка); и сколько материи потратил за текущие сутки. */
     public String transmuteTarget = "";
+    /** Осталось сделать штук; {@link Production#ENDLESS} — без числа. */
+    public int orderLeft;
+    public int orderTotal;
+    /** Уже взято со склада: Трансмутатор — материи, Кузня — 1, если ресурсы взяты, Скрипторий — жемчужин. */
+    public long paid;
     public long day;
     public long dayUsed;
 
@@ -81,10 +86,13 @@ public final class Building {
         return Math.abs(rx - x) <= halfWidth() && Math.abs(rz - z) <= halfDepth();
     }
 
+    /** Навык «Быстрые руки» владельца: ремесленник ускоряет всех, кто работает с ним в одном здании. */
+    boolean quickHands;
+
     public double workSpeed() {
         double s = 0;
         for (Worker w : workers) s += w.speed();
-        return s;
+        return quickHands && hasRole(ShadowRole.CRAFTSMAN) ? s * 1.25 : s;
     }
 
     public boolean hasRole(ShadowRole role) {
@@ -106,6 +114,9 @@ public final class Building {
         tag.putDouble("Progress", progress);
         tag.putDouble("Buffer", buffer);
         tag.putString("Transmute", transmuteTarget);
+        tag.putInt("Order", orderLeft);
+        tag.putInt("OrderTotal", orderTotal);
+        tag.putLong("Paid", paid);
         tag.putLong("Day", day);
         tag.putLong("DayUsed", dayUsed);
         ListTag list = new ListTag();
@@ -128,6 +139,10 @@ public final class Building {
         b.progress = tag.getDouble("Progress");
         b.buffer = tag.getDouble("Buffer");
         b.transmuteTarget = tag.getString("Transmute");
+        // Заказ до правок 4 был без числа
+        b.orderLeft = tag.contains("Order") ? tag.getInt("Order") : b.transmuteTarget.isEmpty() ? 0 : Production.ENDLESS;
+        b.orderTotal = tag.getInt("OrderTotal");
+        b.paid = tag.getLong("Paid");
         b.day = tag.getLong("Day");
         b.dayUsed = tag.getLong("DayUsed");
         ListTag list = tag.getList("Workers", Tag.TAG_COMPOUND);

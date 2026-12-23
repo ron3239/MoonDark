@@ -3,6 +3,8 @@
     "moon_dark:void_transmitter",
     "moon_dark:void_transmitter_port",
     "moon_dark:void_pylon",
-    "moon_dark:void_altar_stone"
+    "moon_dark:void_altar_stone",
+    "#moon_dark:theme_blocks",
+    "moon_dark:storage_gate"
   ]
 }

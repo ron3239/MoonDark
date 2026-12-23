@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "moon_dark:block/citadel_tiles_slab"
+    },
+    "type=top": {
+      "model": "moon_dark:block/citadel_tiles_slab_top"
+    },
+    "type=double": {
+      "model": "moon_dark:block/citadel_tiles"
+    }
+  }
+}

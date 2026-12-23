@@ -79,6 +79,7 @@ public final class WarriorCombat {
         }
         if (culprit instanceof Mob attacker && !Warriors.isAlly(attacker, victim)
                 && !(victim instanceof Player) && source.getDirectEntity() == attacker) {
+            if (victim instanceof Mob tank && SkillCombat.bastion(tank)) event.setAmount(event.getAmount() * 0.5F);
             if (victim instanceof Mob defender && WarriorSkill.PARRY.active(defender)
                     && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
                     && SkillCombat.ready(defender, WarriorSkill.PARRY, 160)) {
@@ -108,6 +109,16 @@ public final class WarriorCombat {
                 && isFriendlyFire(event.getEffectSource(), event.getEntity())) {
             event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
         }
+    }
+
+    /** «Контрудар» танка: 30% полученного в ближнем бою возвращается атакующему. */
+    @SubscribeEvent
+    public static void onCounter(LivingDamageEvent.Post event) {
+        if (!(event.getEntity() instanceof Mob tank) || tank.level().isClientSide || event.getNewDamage() <= 0) return;
+        if (!(event.getSource().getDirectEntity() instanceof LivingEntity attacker) || attacker == tank
+                || event.getSource().is(net.minecraft.world.damagesource.DamageTypes.THORNS)
+                || !SkillCombat.enemy(tank, attacker) || !WarriorSkill.COUNTER.active(tank)) return;
+        attacker.hurt(tank.damageSources().thorns(tank), event.getNewDamage() * 0.3F);
     }
 
     /** Опыт ранга воину из коллекции за нанесённый урон и убийство. */

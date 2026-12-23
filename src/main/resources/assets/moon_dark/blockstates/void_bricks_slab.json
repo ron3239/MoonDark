@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "moon_dark:block/void_bricks_slab"
+    },
+    "type=top": {
+      "model": "moon_dark:block/void_bricks_slab_top"
+    },
+    "type=double": {
+      "model": "moon_dark:block/void_bricks"
+    }
+  }
+}

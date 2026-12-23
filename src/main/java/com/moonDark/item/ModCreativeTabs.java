@@ -17,7 +17,10 @@ public final class ModCreativeTabs {
     public static final Supplier<CreativeModeTab> MOON_DARK = TABS.register("moon_dark", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.moon_dark"))
             .icon(() -> new ItemStack(Items.MOONDARK_SWORD.get()))
-            .displayItems((params, output) -> Items.ITEMS.getEntries().forEach(item -> output.accept(item.get())))
+            .displayItems((params, output) -> Items.ITEMS.getEntries().forEach(item -> {
+                // Строительные блоки тем — на своей вкладке, их восемьдесят
+                if (!com.moonDark.block.ThemeBlocks.isThemeItem(item.get())) output.accept(item.get());
+            }))
             .build());
 
     private ModCreativeTabs() {

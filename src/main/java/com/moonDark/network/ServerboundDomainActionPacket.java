@@ -60,13 +60,14 @@ public record ServerboundDomainActionPacket(CompoundTag tag) implements CustomPa
             if (!Domain.inRts(player)) return;
             Component error = switch (action) {
                 case "research" -> com.moonDark.domain.Scriptorium.research(player, t.getInt("Id"), t.getString("Skill"));
+                case "research_stop" -> com.moonDark.domain.Scriptorium.cancel(player, t.getInt("Id"));
                 case "place" -> DomainLogic.place(player, BuildingType.byId(t.getString("Type")), t.getInt("X"), t.getInt("Z"), t.getInt("Rot"));
                 case "upgrade" -> DomainLogic.upgrade(player, t.getInt("Id"));
                 case "cancel" -> DomainLogic.cancel(player, t.getInt("Id"));
                 case "demolish" -> DomainLogic.demolish(player, t.getInt("Id"));
                 case "assign" -> DomainLogic.assign(player, t.getString("Record"), t.getInt("Id"));
                 case "unassign" -> DomainLogic.unassign(player, t.getString("Record"));
-                case "transmute" -> DomainLogic.setTransmute(player, t.getInt("Id"), t.getString("Item"));
+                case "transmute" -> DomainLogic.setTransmute(player, t.getInt("Id"), t.getString("Item"), t.getInt("Count"));
                 case "withdraw" -> DomainTransfer.requestWithdraw(player, t.getString("Item"), t.getInt("Count"));
                 default -> null;
             };

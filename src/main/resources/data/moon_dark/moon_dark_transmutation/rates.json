@@ -1,0 +1,50 @@
+{
+  "_comment": "Цена предмета в Тёмной материи. Ключ — id предмета или #тег. Другой датапак может добавить свой файл рядом: точный id важнее тега, более поздний файл важнее раннего. Предметы модов, которых здесь нет, оцениваются сами: по прочности и урону снаряжения из них, редкости и огнестойкости.",
+  "rates": {
+    "minecraft:coal": 1,
+    "minecraft:copper_ingot": 1,
+    "minecraft:redstone": 1,
+    "minecraft:lapis_lazuli": 1,
+    "minecraft:iron_ingot": 2,
+    "minecraft:quartz": 2,
+    "minecraft:amethyst_shard": 2,
+    "minecraft:gold_ingot": 4,
+    "minecraft:emerald": 24,
+    "minecraft:diamond": 32,
+    "minecraft:netherite_scrap": 96,
+
+    "#c:ingots/tin": 3,
+    "#c:ingots/zinc": 3,
+    "#c:ingots/lead": 4,
+    "#c:ingots/aluminum": 4,
+    "#c:ingots/nickel": 5,
+    "#c:ingots/bronze": 5,
+    "#c:ingots/brass": 5,
+    "#c:ingots/silver": 6,
+    "#c:ingots/osmium": 8,
+    "#c:ingots/electrum": 8,
+    "#c:ingots/invar": 8,
+    "#c:ingots/constantan": 6,
+    "#c:ingots/steel": 12,
+    "#c:ingots/uranium": 32,
+    "#c:ingots/platinum": 48,
+    "#c:ingots/iridium": 96,
+
+    "iceandfire:silver_ingot": 6,
+    "iceandfire:sapphire_gem": 32,
+    "iceandfire:ghost_ingot": 160,
+    "iceandfire:dragonsteel_fire_ingot": 1200,
+    "iceandfire:dragonsteel_ice_ingot": 1200,
+    "iceandfire:dragonsteel_lightning_ingot": 1200
+  },
+  "blacklist": [
+    "minecraft:nether_star",
+    "minecraft:dragon_egg",
+    "minecraft:bedrock",
+    "minecraft:elytra",
+    "minecraft:heavy_core",
+    "minecraft:totem_of_undying",
+    "moon_dark:void_pearl",
+    "moon_dark:dark_matter"
+  ]
+}

@@ -63,7 +63,20 @@ final class DomainScenario {
     private static final int SHOW_Z = 24;
 
     private static int mineId = -1;
-    private static int forgeId = -1;
+    private static int forgeId = -1, transId = -1;
+    private static long goods0;
+
+    private static void clickOrder(DomainScreen screen, String item) {
+        int[] at = screen.debugCell(item);
+        if (at == null) throw new IllegalStateException("В списке нет " + item);
+        screen.mouseClicked(at[0], at[1], 0);
+    }
+
+    private static void clickStart(DomainScreen screen) {
+        int[] at = screen.debugStartButton();
+        screen.mouseClicked(at[0], at[1], 0);
+    }
+
     private static long stone0, dm0, wood0;
     private static String workerId = "";
 
@@ -334,6 +347,50 @@ final class DomainScenario {
         });
         r.waitTicks(40);
         r.shot("forge_panel");
+        // Заказ настоящими щелчками (правки 4): раньше фон панели съедал щелчки, и заказ не уходил
+        r.server("остановить Кузню", p -> DomainLogic.setTransmute(p, forgeId, ""));
+        r.waitTicks(10);
+        r.client("щелчок по топору", mc -> clickOrder((DomainScreen) mc.screen, "moon_dark:dusk_axe"));
+        r.waitTicks(5);
+        r.client("ввести 2", mc -> mc.screen.charTyped('2', 0));
+        r.waitTicks(5);
+        r.shot("forge_order");
+        r.client("щелчок «Начать»", mc -> clickStart((DomainScreen) mc.screen));
+        r.expect("заказ на 2 топора дошёл до сервера", 40, p -> {
+            Building f = plot(p).buildings.get(forgeId);
+            return f.transmuteTarget.equals("moon_dark:dusk_axe") && f.orderTotal == 2;
+        }, p -> plot(p).buildings.get(forgeId).transmuteTarget + " × " + plot(p).buildings.get(forgeId).orderTotal);
+        r.server("ускорить", p -> DomainLogic.debugSpeed = 200);
+        r.expect("заказ выполнен ровно", 400, p -> plot(p).buildings.get(forgeId).transmuteTarget.isEmpty()
+                && plot(p).storage.goods(com.moonDark.item.ShadowGear.ITEMS.get(com.moonDark.item.ShadowGear.Grade.DUSK)
+                .get(com.moonDark.item.ShadowGear.Piece.AXE).get()) == 2, DomainScenario::state);
+        // Трансмутатор — тем же путём
+        r.server("Трансмутатор, рабочий — в него", p -> {
+            DomainManager.Plot plot = plot(p);
+            Building t = new Building(plot.nextBuildingId(), BuildingType.TRANSMUTER, 0, 18, 0);
+            t.targetLevel = 1;
+            plot.buildings.put(t.id, t);
+            transId = t.id;
+            DomainLogic.finishAll(p.server, plot);
+            Component e = DomainLogic.assign(p, workerId, transId);
+            if (e != null) r.fail("рабочий в Трансмутатор", e.getString());
+            goods0 = plot.storage.goods(Items.EMERALD);
+        });
+        r.waitTicks(10);
+        r.client("окно Трансмутатора", mc -> ((DomainScreen) mc.screen).debugTransmute(transId));
+        r.waitTicks(10);
+        r.client("щелчок по изумруду", mc -> clickOrder((DomainScreen) mc.screen, "minecraft:emerald"));
+        r.waitTicks(5);
+        r.client("ввести 3", mc -> mc.screen.charTyped('3', 0));
+        r.waitTicks(5);
+        r.shot("transmute_order");
+        r.client("щелчок «Начать»", mc -> clickStart((DomainScreen) mc.screen));
+        r.expect("Трансмутатор сделал 3 изумруда", 400, p -> plot(p).storage.goods(Items.EMERALD) == goods0 + 3, DomainScenario::state);
+        r.server("скорость и рабочий обратно", p -> {
+            DomainLogic.debugSpeed = 1;
+            DomainLogic.assign(p, workerId, forgeId);
+            DomainLogic.setTransmute(p, forgeId, "moon_dark:dusk_sword");
+        });
         r.client("Кузня без панели — рабочий у наковальни", mc -> {
             if (mc.screen instanceof DomainScreen s) s.debugSelect(-1, false);
             DomainRts.debugFocus(-16, 0, 6, 60);

@@ -62,6 +62,17 @@ public class ModMessages {
                 ClientboundDomainDefsPacket.CODEC,
                 ClientboundDomainDefsPacket::handle
         );
+        // Окна строителя и Врат Склада
+        registrar.playToServer(
+                ServerboundBlockEditPacket.TYPE,
+                ServerboundBlockEditPacket.CODEC,
+                ServerboundBlockEditPacket::handle
+        );
+        registrar.playToClient(
+                ClientboundNamesPacket.TYPE,
+                ClientboundNamesPacket.CODEC,
+                ClientboundNamesPacket::handle
+        );
         // Дерево развития игрока: вложить очки или сбросить
         registrar.playToServer(
                 ServerboundPlayerTreePacket.TYPE,

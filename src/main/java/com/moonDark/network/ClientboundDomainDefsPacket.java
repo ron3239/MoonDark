@@ -11,15 +11,17 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Сервер → клиент: данные уровней зданий владений (JSON по зданиям) — для окна и подсказок. */
-public record ClientboundDomainDefsPacket(Map<String, String> defs) implements CustomPacketPayload {
+/** Сервер → клиент: данные уровней зданий владений (JSON по зданиям) и курс Трансмутатора — для окна и подсказок. */
+public record ClientboundDomainDefsPacket(Map<String, String> defs, Map<String, Integer> rates) implements CustomPacketPayload {
 
     public static final Type<ClientboundDomainDefsPacket> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "domain_defs"));
 
     public static final StreamCodec<ByteBuf, ClientboundDomainDefsPacket> CODEC =
-            ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.stringUtf8(262144))
-                    .map(ClientboundDomainDefsPacket::new, p -> new HashMap<>(p.defs()));
+            StreamCodec.composite(
+                    ByteBufCodecs.<ByteBuf, String, String, Map<String, String>>map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.stringUtf8(262144)), ClientboundDomainDefsPacket::defs,
+                    ByteBufCodecs.<ByteBuf, String, Integer, Map<String, Integer>>map(java.util.LinkedHashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.VAR_INT), ClientboundDomainDefsPacket::rates,
+                    ClientboundDomainDefsPacket::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -27,6 +29,10 @@ public record ClientboundDomainDefsPacket(Map<String, String> defs) implements C
     }
 
     public static void handle(ClientboundDomainDefsPacket packet, IPayloadContext context) {
-        context.enqueueWork(() -> com.moonDark.domain.BuildingDefs.acceptClient(packet.defs()));
+        context.enqueueWork(() -> {
+            com.moonDark.domain.BuildingDefs.acceptClient(packet.defs());
+            com.moonDark.domain.Transmutation.acceptClient(packet.rates());
+            com.moonDark.client.ClientHooks.onTransmutationRates();
+        });
     }
 }

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " B ",
+    "BCB",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "moon_dark:citadel_bricks"
+    },
+    "C": {
+      "item": "moon_dark:citadel_crystal"
+    }
+  },
+  "result": {
+    "id": "moon_dark:citadel_lamp",
+    "count": 4
+  }
+}

@@ -52,6 +52,9 @@ public class CommonEvents {
 
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        // Опора под ногами хранится блоком прежнего измерения: без сброса сервер грузит чанк с теми же
+        // координатами здесь и встаёт (падение после выхода из владений). Касается всех переходов мода
+        event.getEntity().setOnGround(false);
         // Живые воины коллекции идут за владельцем; оставшиеся в выгруженных чанках возвращаются в коллекцию
         // Во владения воины не идут: возвращаются в коллекцию, а работу им даёт Монарх (правки 7)
         if (com.moonDark.domain.DomainManager.isDomainLevel(event.getEntity().level())) {

@@ -62,32 +62,59 @@ final class SkillsScenario {
             plot.buildings.put(id, b);
             DomainLogic.finishAll(p.server, plot);
             plot.storage.add(VOID_PEARL, 3, plot.capacity(false));
-            check(Scriptorium.research(p, id, "dash") != null, "Покупка без рабочего");
+            check(Scriptorium.research(p, id, "dash") != null, "Изучение без рабочего");
             String worker = ArmyManager.getArmy(p).getAllRecords().iterator().next().getId();
             check(DomainLogic.assign(p, worker, id) == null, "Назначение рабочего");
             check(Scriptorium.research(p, id, "rain") != null, "Не хватает жемчужин");
             check(Scriptorium.research(p, id, "unknown") != null, "Неизвестный навык");
             check(Scriptorium.research(p, -1, "dash") != null, "Неверное здание");
             check(plot.storage.get(VOID_PEARL) == 3, "Списание при отказе");
-            plot.storage.add(VOID_PEARL, 34, plot.capacity(false));
+            plot.storage.add(VOID_PEARL, 34, plot.capacity(false)); // 37: «Рывок» и ещё 34
             DomainLogic.changed(p.server, plot);
             r.ok("Сервер отклонил 4 неверных запроса", "3/3");
         });
         r.waitTicks(20);
         r.client("Исследования", mc -> ((DomainScreen) mc.screen).debugResearch(id));
         r.waitTicks(10);
-        r.client("Купить рывок", mc -> mc.screen.mouseClicked(mc.screen.width - 80, 80, 0));
+        r.shot("research_panel");
+        r.client("Начать «Рывок»", mc -> {
+            int[] at = ((DomainScreen) mc.screen).debugSkill("dash");
+            check(at != null, "Навыка нет в списке");
+            mc.screen.mouseClicked(at[0], at[1], 0);
+        });
+        r.expect("Изучение началось, но не закончилось", 40, p -> plot(p).buildings.get(id).transmuteTarget.equals("dash")
+                && !MonarchManager.get(p).knows(WarriorSkill.DASH), p -> plot(p).buildings.get(id).transmuteTarget);
+        r.waitTicks(40);
+        r.shot("research_progress");
+        r.server("Второй навык сразу нельзя", p -> {
+            check(Scriptorium.research(p, id, "parry") != null, "Два навыка сразу");
+            DomainLogic.debugSpeed = 1000;
+        });
         r.expect("Рывок на сервере и клиенте", 50, p -> MonarchManager.get(p).knows(WarriorSkill.DASH)
                 && MonarchManager.getClientStats(Minecraft.getInstance().player).knows(WarriorSkill.DASH)
                 && plot(p).storage.get(VOID_PEARL) == 34, p -> "Остаток " + plot(p).storage.get(VOID_PEARL));
         r.shot("skills");
         r.server("Все исследования", p -> {
             check(Scriptorium.research(p, id, "dash") != null, "Повторная покупка");
+            var plot = plot(p);
+            int sum = 0;
             for (var skill : WarriorSkill.values()) {
-                if (skill != WarriorSkill.DASH) check(Scriptorium.research(p, id, skill.id) == null, skill.id);
+                if (skill == WarriorSkill.DASH) continue;
+                sum += skill.pearls;
+                plot.storage.add(VOID_PEARL, skill.pearls, 100000);
+                check(Scriptorium.research(p, id, skill.id) == null, skill.id);
+                for (int i = 0; i < 10 && !plot.buildings.get(id).transmuteTarget.isEmpty(); i++) DomainLogic.tick(p.server);
+                DomainLogic.tick(p.server);
+                check(MonarchManager.get(p).knows(skill), "Изучен " + skill.id);
             }
-            check(plot(p).storage.get(VOID_PEARL) == 0, "Остаток");
-            r.ok("Цена семи навыков", "37");
+            check(plot.storage.get(VOID_PEARL) == 34, "Остаток " + plot.storage.get(VOID_PEARL));
+            r.ok("Изучены все навыки", WarriorSkill.values().length + ", жемчужин " + (sum + 3));
+            DomainLogic.debugSpeed = 1;
+            DomainLogic.changed(p.server, plot);
+        });
+        r.waitTicks(20);
+        r.shot("research_done");
+        r.server("Выход", p -> {
             Domain.leave(p);
         });
         r.waitTicks(20);

@@ -17,6 +17,20 @@ public class ModBlockEntities {
             BLOCK_ENTITIES.register("void_transmitter", () -> BlockEntityType.Builder.of(TransmitterBlockEntity::new,
                     ModBlocks.TRANSMITTER.get()).build(null));
 
+    public static final Supplier<BlockEntityType<StorageGateBlockEntity>> STORAGE_GATE =
+            BLOCK_ENTITIES.register("storage_gate", () -> BlockEntityType.Builder.of(StorageGateBlockEntity::new,
+                    ModBlocks.STORAGE_GATE.get()).build(null));
+
+    public static final Supplier<BlockEntityType<com.moonDark.structure.StructureConstructorBlockEntity>> STRUCTURE_CONSTRUCTOR =
+            BLOCK_ENTITIES.register("structure_constructor", () -> BlockEntityType.Builder.of(com.moonDark.structure.StructureConstructorBlockEntity::new,
+                    ModBlocks.STRUCTURE_CONSTRUCTOR.get()).build(null));
+    public static final Supplier<BlockEntityType<com.moonDark.structure.LootCacheBlockEntity>> LOOT_CACHE =
+            BLOCK_ENTITIES.register("loot_cache", () -> BlockEntityType.Builder.of(com.moonDark.structure.LootCacheBlockEntity::new,
+                    ModBlocks.LOOT_CACHE.get()).build(null));
+    public static final Supplier<BlockEntityType<com.moonDark.structure.SpawnPointBlockEntity>> SPAWN_POINT =
+            BLOCK_ENTITIES.register("spawn_point", () -> BlockEntityType.Builder.of(com.moonDark.structure.SpawnPointBlockEntity::new,
+                    ModBlocks.SPAWN_POINT.get()).build(null));
+
     public static void capabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
         // Воронки — через порт: вход сверху и сбоку, выход снизу
         event.registerBlock(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, (level, pos, state, be, side) -> {

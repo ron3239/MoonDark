@@ -55,4 +55,29 @@ public class ModBlocks {
     public static final DeferredBlock<Block> ALTAR_STONE = registerBlock("void_altar_stone",
             () -> new Block(Block.Properties.of().strength(5F, 1200F).requiresCorrectToolForDrops().lightLevel(s -> 2)
                     .sound(net.minecraft.world.level.block.SoundType.DEEPSLATE_TILES)));
+
+    // ===== Инструменты строителя данжей (правки 4): не зависят от владений, классов и теней =====
+
+    private static Block.Properties toolProps() {
+        return Block.Properties.of().strength(-1F, 3600000F).noLootTable().lightLevel(s -> 6)
+                .sound(net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK);
+    }
+
+    private static <T extends Block> DeferredBlock<T> registerTool(String name, Supplier<T> block) {
+        DeferredBlock<T> out = BLOCKS.register(name, block);
+        Items.ITEMS.register(name, () -> new net.minecraft.world.item.GameMasterBlockItem(out.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+        return out;
+    }
+
+    public static final DeferredBlock<com.moonDark.structure.StructureConstructorBlock> STRUCTURE_CONSTRUCTOR = registerTool("structure_constructor",
+            () -> new com.moonDark.structure.StructureConstructorBlock(toolProps()));
+    public static final DeferredBlock<com.moonDark.structure.LootCacheBlock> LOOT_CACHE = registerTool("loot_cache",
+            () -> new com.moonDark.structure.LootCacheBlock(toolProps()));
+    public static final DeferredBlock<com.moonDark.structure.SpawnPointBlock> SPAWN_POINT = registerTool("spawn_point",
+            () -> new com.moonDark.structure.SpawnPointBlock(toolProps().noOcclusion()));
+
+    /** Ядро «Врат Склада» — забрать ресурсы владений в обычном мире (правки 4). */
+    public static final DeferredBlock<StorageGateBlock> STORAGE_GATE = registerBlock("storage_gate",
+            () -> new StorageGateBlock(Block.Properties.of().strength(5F, 1200F).requiresCorrectToolForDrops().lightLevel(s -> 9)
+                    .sound(net.minecraft.world.level.block.SoundType.DEEPSLATE_TILES)));
 }

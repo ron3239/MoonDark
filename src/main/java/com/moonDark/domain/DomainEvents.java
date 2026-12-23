@@ -32,6 +32,7 @@ public final class DomainEvents {
     @SubscribeEvent
     public static void onReload(AddReloadListenerEvent event) {
         event.addListener(new BuildingDefs());
+        event.addListener(new Transmutation.Loader());
     }
 
     @SubscribeEvent

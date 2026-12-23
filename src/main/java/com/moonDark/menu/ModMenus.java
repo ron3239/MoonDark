@@ -17,6 +17,9 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<TransmitterMenu>> TRANSMITTER =
             MENUS.register("void_transmitter", () -> IMenuTypeExtension.create(TransmitterMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<LootCacheMenu>> LOOT_CACHE =
+            MENUS.register("loot_cache", () -> IMenuTypeExtension.create(LootCacheMenu::new));
+
     private ModMenus() {
     }
 }

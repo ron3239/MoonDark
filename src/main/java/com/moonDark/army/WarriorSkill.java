@@ -15,7 +15,20 @@ public enum WarriorSkill {
     EXECUTE("execute", SWORDSMAN, 4),
     VOLLEY("volley", MAGE, 6),
     WITHER("wither", MAGE, 3),
-    RAIN("rain", MAGE, 9);
+    RAIN("rain", MAGE, 9),
+    TAUNT("taunt", TANK, 4),
+    BASTION("bastion", TANK, 5),
+    COUNTER("counter", TANK, 5),
+    SLAM("slam", TANK, 7),
+    CLEANSE("cleanse", HEALER, 3),
+    THREAD("thread", HEALER, 4),
+    DOME("dome", HEALER, 7),
+    TRANSFUSE("transfuse", HEALER, 8),
+    QUICK_HANDS("quick_hands", CRAFTSMAN, 4),
+    THRIFT("thrift", CRAFTSMAN, 4);
+
+    /** Секунд работы одного обычного воина на жемчужину цены. TODO(balance) */
+    private static final int WORK_PER_PEARL = 90;
 
     public final String id;
     public final ShadowRole role;
@@ -26,6 +39,17 @@ public enum WarriorSkill {
         this.id = id;
         this.role = role;
         this.pearls = pearls;
+    }
+
+    /** Секунды изучения одним обычным воином; рабочие Скриптория складывают скорость. */
+    public int work() {
+        return pearls * WORK_PER_PEARL;
+    }
+
+    @javax.annotation.Nullable
+    public static WarriorSkill byId(String id) {
+        for (WarriorSkill s : values()) if (s.id.equals(id)) return s;
+        return null;
     }
 
     public Component title() {

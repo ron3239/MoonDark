@@ -56,7 +56,7 @@ public class DomainScreen extends Screen {
 
     private enum Panel { NONE, WORKERS, STORAGE, TRANSMUTE, FORGE, RESEARCH }
 
-    private static final int BAR_H = 18;
+    static final int BAR_H = 18;
     private static final int ICON = 22;
     private static final int ROSTER_W = 150;
     private static final int CARD_W = 262, CARD_H = 74;
@@ -67,14 +67,21 @@ public class DomainScreen extends Screen {
     /** На сколько поднять чат над нижним краем, чтобы не лез под панели. */
     static int chatLift;
 
+    /** Фон панели: только не пропускает клик в мир. Клик сначала ищет кнопки, потом фон. */
+    static final Runnable NOTHING = () -> {
+    };
+
+    private final OrderPanel orders = new OrderPanel(this);
+    private final ResearchPanel research = new ResearchPanel(this);
+
     /** Прямоугольник с действием и подсказкой — пересобирается каждый кадр. */
-    private record Hit(int x0, int y0, int x1, int y1, Runnable action, List<Component> tip) {
+    record Hit(int x0, int y0, int x1, int y1, Runnable action, List<Component> tip) {
         boolean inside(double x, double y) {
             return x >= x0 && x < x1 && y >= y0 && y < y1;
         }
     }
 
-    private final List<Hit> hits = new ArrayList<>();
+    final List<Hit> hits = new ArrayList<>();
     /** Панели прошлого кадра: подписи зданий под ними не рисуются (панели полупрозрачные). */
     private final List<Hit> lastHits = new ArrayList<>();
     @Nullable
@@ -87,7 +94,7 @@ public class DomainScreen extends Screen {
     private int rosterScroll;
     private int listScroll;
     private boolean rotatingDrag;
-    private double mouseGx, mouseGy;
+    double mouseGx, mouseGy;
     @Nullable
     private Component placeError;
     private int placeX, placeZ;
@@ -167,6 +174,7 @@ public class DomainScreen extends Screen {
         lastHits.clear();
         lastHits.addAll(hits);
         hits.clear();
+        hoveredItem = ItemStack.EMPTY;
         mouseGx = mouseX;
         mouseGy = mouseY;
         Minecraft mc = Minecraft.getInstance();
@@ -187,9 +195,8 @@ public class DomainScreen extends Screen {
         }
         if (panel == Panel.WORKERS || carried != null) renderRoster(g, plot, sel);
         if (panel == Panel.STORAGE) renderStorage(g, plot);
-        if (panel == Panel.TRANSMUTE && sel != null) renderTransmute(g, sel);
-        if (panel == Panel.FORGE && sel != null) renderForge(g, plot, sel);
-        if (panel == Panel.RESEARCH && sel != null) renderResearch(g, plot, sel);
+        if ((panel == Panel.TRANSMUTE || panel == Panel.FORGE) && sel != null) orders.render(g, plot, sel);
+        if (panel == Panel.RESEARCH && sel != null) research.render(g, plot, sel);
         renderHint(g);
 
         if (placing != null && placeError != null && !overUi(mouseX, mouseY)) {
@@ -337,7 +344,7 @@ public class DomainScreen extends Screen {
             int bx = x;
             g.fill(bx, y0, bx + size, y0 + size, active ? 0xFF7A5AB0 : 0xD0181020);
             g.renderOutline(bx, y0, size, size, active ? 0xFFFFE070 : 0xFF7A5A92);
-            g.renderItem(type.icon(), bx + 3, y0 + 3);
+            buildingIcon(g, type, bx + 1, y0 + 1, size - 2);
             if (locked || limit) {
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 200);
@@ -420,10 +427,7 @@ public class DomainScreen extends Screen {
         for (Object[] ic : icons) {
             boolean enabled = (Boolean) ic[3];
             @SuppressWarnings("unchecked") List<Component> tip = (List<Component>) ic[2];
-            if ("research".equals(ic[0])) {
-                textButton(g, x, y, x + ICON, y + ICON, "", (Runnable) ic[1], tip);
-                g.renderItem(net.minecraft.world.item.Items.ENCHANTED_BOOK.getDefaultInstance(), x + (ICON - 16) / 2, y + (ICON - 16) / 2);
-            } else framedButton(g, x, y, ICON, icon((String) ic[0]), enabled ? (Runnable) ic[1] : () -> {
+            framedButton(g, x, y, ICON, icon((String) ic[0]), enabled ? (Runnable) ic[1] : () -> {
             }, tip);
             if (!enabled) g.fill(x + 1, y + 1, x + ICON - 1, y + ICON - 1, 0x90000000);
             x += ICON + 3;
@@ -458,6 +462,8 @@ public class DomainScreen extends Screen {
         BuildingDefs.Level cur = BuildingDefs.level(b.type, Math.max(1, b.level), true);
         if (!b.constructing() && cur != null && b.level > 0) {
             for (Component line : effectLines(b.type, cur, ChatFormatting.WHITE)) body.addAll(font.split(line, CARD_W - pad * 2));
+            Component stop = com.moonDark.domain.Production.problem(plot, b, day(), true);
+            if (stop != null) body.addAll(font.split(stop.copy().withStyle(ChatFormatting.RED), CARD_W - pad * 2));
         }
         int bodyH = b.constructing() ? 20 : body.size() * lineH;
         int h = 22 + bodyH + 4 + rows * step + 3;
@@ -475,7 +481,7 @@ public class DomainScreen extends Screen {
         }
         g.fill(x, y, x + CARD_W, y + h, 0xE0100818);
         g.renderOutline(x, y, CARD_W, h, 0xFF7A5A92);
-        g.renderItem(b.type.icon(), x + 4, y + 2);
+        buildingIcon(g, b.type, x + 3, y + 1, 18);
         String lvl = b.level > 0 ? Component.translatable("gui.moon_dark.domain.level", b.level).getString()
                 : Component.translatable("gui.moon_dark.domain.foundation").getString();
         int lvlW = font.width(lvl);
@@ -528,11 +534,10 @@ public class DomainScreen extends Screen {
             String need = Component.translatable("gui.moon_dark.domain.need_mage").getString();
             g.drawString(font, font.plainSubstrByWidth(need, x + CARD_W - pad - nx), nx, wy0 + 5, 0xFFFF9090);
         }
-        hits.add(new Hit(x, y, x + CARD_W, y + h, () -> {
-        }, List.of()));
+        hits.add(new Hit(x, y, x + CARD_W, y + h, NOTHING, List.of()));
     }
 
-    private static String roleGlyph(com.moonDark.entity.ShadowRole role) {
+    static String roleGlyph(com.moonDark.entity.ShadowRole role) {
         return switch (role) {
             case CRAFTSMAN -> "⚒";
             case MAGE -> "✦";
@@ -592,8 +597,7 @@ public class DomainScreen extends Screen {
         g.drawString(font, "§l" + Component.translatable("gui.moon_dark.domain.roster").getString(), x + 6, y + 5, 0xFFE8D8FF);
         String count = plot.workerCount() + "/" + plot.slots(true);
         g.drawString(font, count, x + ROSTER_W - 6 - font.width(count), y + 5, plot.workerCount() >= plot.slots(true) ? 0xFFFF9090 : 0xFFB8A8D0);
-        hits.add(new Hit(x, y, x + ROSTER_W, y + h, () -> {
-        }, List.of(Component.translatable("gui.moon_dark.domain.castle_slots", plot.slots(true)).withStyle(ChatFormatting.GRAY))));
+        hits.add(new Hit(x, y, x + ROSTER_W, y + h, NOTHING, List.of(Component.translatable("gui.moon_dark.domain.castle_slots", plot.slots(true)).withStyle(ChatFormatting.GRAY))));
         String hint = target != null ? Component.translatable("gui.moon_dark.domain.roster_to", target.type.displayName()).getString()
                 : Component.translatable("gui.moon_dark.domain.roster_pick").getString();
         int ty = y + 16;
@@ -691,6 +695,7 @@ public class DomainScreen extends Screen {
             g.drawString(font, num, -font.width(num), 0, n > 0 ? 0xFFFFFFFF : 0xFF6A6078);
             g.pose().popPose();
             boolean canSend = (Boolean) it[2] && n > 0;
+            if (hover(cx, cy, cx + cell - 2, cy + cell - 2)) hoveredItem = stack;
             List<Component> tip = new ArrayList<>();
             tip.add(((Component) it[3]).copy().withStyle(ChatFormatting.LIGHT_PURPLE));
             tip.add(Component.literal(Long.toString(n)).withStyle(ChatFormatting.WHITE));
@@ -704,145 +709,7 @@ public class DomainScreen extends Screen {
         }
         String tx = Component.translatable("gui.moon_dark.domain.transmitters", plot.transmitters.size(), com.moonDark.domain.DomainTransfer.MAX_TRANSMITTERS).getString();
         g.drawString(font, tx, x + 6, y + h - 12, plot.transmitters.isEmpty() ? 0xFFFF9090 : 0xFF9A90AA);
-        hits.add(new Hit(x, y, x + w, y + h, () -> {
-        }, List.of()));
-    }
-
-    private void renderTransmute(GuiGraphics g, Building b) {
-        int w = ROSTER_W;
-        int x = width - w - 4, y = BAR_H + 18;
-        int h = Math.min(30 + ((Transmutation.targets().size() + 5) / 6) * 24 + 6, height - y - 6);
-        g.fill(x, y, x + w, y + h, 0xE8100818);
-        g.renderOutline(x, y, w, h, 0xFF7A5A92);
-        g.drawString(font, "§l" + Component.translatable("gui.moon_dark.domain.transmute").getString(), x + 6, y + 5, 0xFFE8D8FF);
-        BuildingDefs.Level def = BuildingDefs.level(b.type, Math.max(1, b.level), true);
-        if (def != null) {
-            String lim = Component.translatable("gui.moon_dark.domain.daily", b.dayUsed, (long) def.stat("daily_limit")).getString();
-            g.drawString(font, lim, x + 6, y + 16, 0xFF9A90AA);
-        }
-        List<Item> targets = Transmutation.targets();
-        int cols = 6, cell = 23;
-        int gx = x + (w - cols * cell) / 2, gy = y + 30;
-        int rows = (h - 36) / cell;
-        int maxScroll = Math.max(0, (targets.size() + cols - 1) / cols - rows);
-        listScroll = Mth.clamp(listScroll, 0, maxScroll);
-        for (int i = listScroll * cols; i < targets.size() && i < (listScroll + rows) * cols; i++) {
-            Item item = targets.get(i);
-            String id = BuiltInRegistries.ITEM.getKey(item).toString();
-            int cx = gx + (i % cols) * cell, cy = gy + (i / cols - listScroll) * cell;
-            boolean chosen = id.equals(b.transmuteTarget);
-            g.fill(cx, cy, cx + cell - 2, cy + cell - 2, chosen ? 0xFF5A3A90 : 0xFF1C1424);
-            g.renderItem(new ItemStack(item), cx + 3, cy + 3);
-            hits.add(new Hit(cx, cy, cx + cell - 2, cy + cell - 2,
-                    () -> send(ServerboundDomainActionPacket.of("transmute").with("Id", b.id).with("Item", chosen ? "" : id)),
-                    List.of(item.getDescription().copy().withStyle(ChatFormatting.LIGHT_PURPLE),
-                            Component.translatable("gui.moon_dark.domain.rate", Transmutation.rate(id)).withStyle(ChatFormatting.GRAY),
-                            Component.translatable(chosen ? "gui.moon_dark.domain.transmute_stop" : "gui.moon_dark.domain.transmute_pick").withStyle(ChatFormatting.DARK_GRAY))));
-        }
-        hits.add(new Hit(x, y, x + w, y + h, () -> {
-        }, List.of()));
-    }
-
-    /**
-     * Кузня (правки 8): снаряжение по ступеням строками — меч, топор, шлем, грудь, поножи, ботинки.
-     * Закрытое уровнем — затемнено с номером уровня; выбранное — подсвечено, под ним ход работы.
-     */
-    private void renderResearch(GuiGraphics g, DomainManager.Plot plot, Building b) {
-        int w = ROSTER_W, x = width - w - 4, y = BAR_H + 18;
-        int row = Math.min(20, (height - y - 64) / WarriorSkill.values().length);
-        int h = 52 + row * WarriorSkill.values().length;
-        hits.add(new Hit(x, y, x + w, y + h, () -> {}, List.of()));
-        g.fill(x, y, x + w, y + h, 0xF0100818);
-        g.renderOutline(x, y, w, h, 0xFF7A5A92);
-        var stats = com.moonDark.player.MonarchManager.getClientStats(Minecraft.getInstance().player);
-        long pearls = plot.storage.get(DomainResource.VOID_PEARL);
-        g.drawString(font, Component.translatable("research.moon_dark.title"), x + 6, y + 6, 0xFFE8D8FF);
-        g.renderItem(DomainResource.VOID_PEARL.icon(), x + w - 48, y + 2);
-        g.drawString(font, Long.toString(pearls), x + w - 31, y + 6, 0xFFFFFFFF);
-        if (b.workers.isEmpty())
-            g.drawString(font, Component.translatable("research.moon_dark.worker"), x + 6, y + 17, 0xFFFF9999);
-        int ry = y + 27;
-        com.moonDark.entity.ShadowRole role = null;
-        for (WarriorSkill skill : WarriorSkill.values()) {
-            if (role != skill.role) {
-                role = skill.role;
-                g.drawString(font, role.displayName(), x + 6, ry, 0xFFFFD780);
-                ry += 11;
-            }
-            boolean known = stats.knows(skill);
-            boolean available = !known && !b.workers.isEmpty() && pearls >= skill.pearls;
-            boolean hover = mouseGx >= x + 4 && mouseGx < x + w - 4 && mouseGy >= ry && mouseGy < ry + row;
-            g.fill(x + 4, ry, x + w - 4, ry + row - 1, hover ? 0xFF583975 : 0xFF28183A);
-            int color = known ? 0xFF95E8BA : available ? 0xFFFFFFFF : 0xFFAB98BA;
-            int ty = ry + (row - 9) / 2;
-            g.drawString(font, skill.title(), x + 8, ty, color);
-            g.drawString(font, known ? "✓" : Integer.toString(skill.pearls), x + w - 18, ty, color);
-            List<Component> tip = new ArrayList<>();
-            tip.add(skill.title().copy().withStyle(ChatFormatting.GOLD));
-            tip.add(Component.translatable("skill.moon_dark." + skill.id + ".desc"));
-            tip.add(known ? Component.translatable("research.moon_dark.known").withStyle(ChatFormatting.GREEN)
-                    : Component.translatable("research.moon_dark.cost", skill.pearls).withStyle(available ? ChatFormatting.AQUA : ChatFormatting.RED));
-            hits.add(new Hit(x + 4, ry, x + w - 4, ry + row, () -> {
-                if (available) send(ServerboundDomainActionPacket.of("research").with("Id", b.id).with("Skill", skill.id));
-            }, tip));
-            ry += row;
-        }
-    }
-
-    private void renderForge(GuiGraphics g, DomainManager.Plot plot, Building b) {
-        int w = ROSTER_W;
-        var recipes = com.moonDark.domain.ForgeRecipes.all();
-        int cols = com.moonDark.item.ShadowGear.Piece.values().length, cell = 23;
-        int rows = (recipes.size() + cols - 1) / cols;
-        int x = width - w - 4, y = BAR_H + 18;
-        int h = Math.min(44 + rows * (cell + 9) + 4, height - y - 6);
-        g.fill(x, y, x + w, y + h, 0xE8100818);
-        g.renderOutline(x, y, w, h, 0xFF7A5A92);
-        g.drawString(font, "§l" + Component.translatable("gui.moon_dark.domain.forge").getString(), x + 6, y + 5, 0xFFE8D8FF);
-        var chosen = com.moonDark.domain.ForgeRecipes.byId(b.transmuteTarget);
-        String state = chosen == null ? Component.translatable("gui.moon_dark.domain.forge_idle").getString()
-                : Component.translatable("gui.moon_dark.domain.forge_making", chosen.item().getDescription()).getString();
-        g.drawString(font, font.plainSubstrByWidth(state, w - 12), x + 6, y + 16, chosen == null ? 0xFF9A90AA : 0xFFA0FFA0);
-        if (chosen != null) {
-            float pr = (float) Math.min(1, b.buffer / Math.max(1, chosen.work()));
-            g.fill(x + 6, y + 27, x + w - 6, y + 30, 0xFF1C1424);
-            g.fill(x + 6, y + 27, x + 6 + (int) ((w - 12) * pr), y + 30, plot.storage.has(chosen.cost()) ? 0xFFB080FF : 0xFF804050);
-        }
-        int gx = x + (w - cols * cell) / 2, gy = y + 36;
-        for (int i = 0; i < recipes.size(); i++) {
-            var r = recipes.get(i);
-            int row = i / cols;
-            int cx = gx + (i % cols) * cell, cy = gy + row * (cell + 9);
-            if (cy + cell > y + h) break;
-            if (i % cols == 0) {
-                String grade = Component.translatable("gui.moon_dark.domain.grade." + r.grade().id).getString();
-                g.drawString(font, font.plainSubstrByWidth(grade, w - 12), x + 6, cy - 9 + 1, 0xFF8A7A9A);
-            }
-            boolean open = b.level >= r.level();
-            boolean on = chosen == r;
-            g.fill(cx, cy, cx + cell - 2, cy + cell - 2, on ? 0xFF5A3A90 : 0xFF1C1424);
-            g.renderItem(new ItemStack(r.item()), cx + 3, cy + 3);
-            if (!open) {
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 200);
-                g.fill(cx, cy, cx + cell - 2, cy + cell - 2, 0xB0100818);
-                g.drawCenteredString(font, Integer.toString(r.level()), cx + (cell - 2) / 2, cy + 7, 0xFFFF9090);
-                g.pose().popPose();
-            }
-            List<Component> tip = new ArrayList<>();
-            tip.add(r.item().getDescription().copy().withStyle(ChatFormatting.LIGHT_PURPLE));
-            tip.add(costLine(plot, r.cost()));
-            double speed = Math.max(0.01, b.workSpeed());
-            tip.add(Component.translatable("gui.moon_dark.domain.time", duration((int) Math.ceil(r.work() / speed))).withStyle(ChatFormatting.GRAY));
-            if (!open) tip.add(Component.translatable("gui.moon_dark.domain.forge_needs", r.level()).withStyle(ChatFormatting.RED));
-            else tip.add(Component.translatable(on ? "gui.moon_dark.domain.transmute_stop" : "gui.moon_dark.domain.forge_pick").withStyle(ChatFormatting.DARK_GRAY));
-            String id = r.id();
-            hits.add(new Hit(cx, cy, cx + cell - 2, cy + cell - 2, open
-                    ? () -> send(ServerboundDomainActionPacket.of("transmute").with("Id", b.id).with("Item", on ? "" : id)) : () -> {
-            }, tip));
-        }
-        hits.add(new Hit(x, y, x + w, y + h, () -> {
-        }, List.of()));
+        hits.add(new Hit(x, y, x + w, y + h, NOTHING, List.of()));
     }
 
     private void renderHint(GuiGraphics g) {
@@ -857,7 +724,35 @@ public class DomainScreen extends Screen {
 
     // ===== Элементы =====
 
-    private static ResourceLocation icon(String name) {
+    /** Предмет под курсором на последнем кадре: по нему клавиши JEI показывают рецепты. */
+    ItemStack hoveredItem = ItemStack.EMPTY;
+
+    net.minecraft.client.gui.Font font() {
+        return font;
+    }
+
+    static long day() {
+        var level = Minecraft.getInstance().level;
+        return level == null ? 0 : com.moonDark.domain.Production.day(level);
+    }
+
+    boolean hover(int x0, int y0, int x1, int y1) {
+        return mouseGx >= x0 && mouseGx < x1 && mouseGy >= y0 && mouseGy < y1;
+    }
+
+    /** Значок здания: свой рисунок, если он есть, иначе предмет. */
+    private void buildingIcon(GuiGraphics g, BuildingType type, int x, int y, int size) {
+        String name = switch (type) {
+            case FORGE -> "forge";
+            case SCRIPTORIUM -> "research";
+            case TRANSMUTER -> "transmute";
+            default -> null;
+        };
+        if (name != null) g.blit(icon(name), x, y, size, size, 0, 0, 64, 64, 64, 64);
+        else g.renderItem(type.icon(), x + (size - 16) / 2, y + (size - 16) / 2);
+    }
+
+    static ResourceLocation icon(String name) {
         return ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "textures/gui/domain/" + name + ".png");
     }
 
@@ -871,14 +766,14 @@ public class DomainScreen extends Screen {
     }
 
     /** Кнопка с готовой иконкой в собственной рамке: без подложки, при наведении — золотой контур. */
-    private void framedButton(GuiGraphics g, int x, int y, int size, ResourceLocation icon, Runnable action, List<Component> tip) {
+    void framedButton(GuiGraphics g, int x, int y, int size, ResourceLocation icon, Runnable action, List<Component> tip) {
         boolean hover = mouseGx >= x && mouseGx < x + size && mouseGy >= y && mouseGy < y + size;
         g.blit(icon, x, y, 0, 0, size, size, size, size);
         if (hover) g.renderOutline(x - 1, y - 1, size + 2, size + 2, 0xFFFFE070);
         hits.add(new Hit(x, y, x + size, y + size, action, tip));
     }
 
-    private void textButton(GuiGraphics g, int x0, int y0, int x1, int y1, String text, Runnable action, List<Component> tip) {
+    void textButton(GuiGraphics g, int x0, int y0, int x1, int y1, String text, Runnable action, List<Component> tip) {
         boolean hover = mouseGx >= x0 && mouseGx < x1 && mouseGy >= y0 && mouseGy < y1;
         g.fill(x0, y0, x1, y1, hover ? 0xFF7A3A50 : 0xE0281018);
         g.renderOutline(x0, y0, x1 - x0, y1 - y0, hover ? 0xFFFFA0A0 : 0xFF925A6A);
@@ -886,7 +781,7 @@ public class DomainScreen extends Screen {
         hits.add(new Hit(x0, y0, x1, y1, action, tip));
     }
 
-    private void renderItemScaled(GuiGraphics g, ItemStack stack, int x, int y, float scale) {
+    void renderItemScaled(GuiGraphics g, ItemStack stack, int x, int y, float scale) {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(scale, scale, 1);
@@ -935,7 +830,7 @@ public class DomainScreen extends Screen {
         return y < BAR_H;
     }
 
-    private static void send(ServerboundDomainActionPacket packet) {
+    static void send(ServerboundDomainActionPacket packet) {
         PacketDistributor.sendToServer(packet);
     }
 
@@ -959,11 +854,15 @@ public class DomainScreen extends Screen {
             else selectedId = -1;
             return true;
         }
-        for (int i = hits.size() - 1; i >= 0; i--) {
-            Hit h = hits.get(i);
-            if (h.inside(mouseX, mouseY)) {
-                h.action().run();
-                return true;
+        // Фон добавляется после кнопок и лежит поверх них: раньше он забирал каждый клик по ячейкам
+        // склада, Кузни, Трансмутатора и по рабочим в карточке
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                Hit h = hits.get(i);
+                if ((h.action() == NOTHING) == (pass == 1) && h.inside(mouseX, mouseY)) {
+                    h.action().run();
+                    return true;
+                }
             }
         }
         DomainManager.Plot plot = DomainClientState.plot();
@@ -1014,7 +913,11 @@ public class DomainScreen extends Screen {
                 return true;
             }
         }
-        if ((panel == Panel.STORAGE || panel == Panel.TRANSMUTE || panel == Panel.FORGE || panel == Panel.RESEARCH) && overUi(mouseX, mouseY) && mouseY > BAR_H) {
+        if ((panel == Panel.TRANSMUTE || panel == Panel.FORGE) && overUi(mouseX, mouseY) && mouseY > BAR_H && mouseX >= width - OrderPanel.W - 4) {
+            orders.scroll((int) Math.signum(scrollY), mouseX, mouseY);
+            return true;
+        }
+        if (panel == Panel.STORAGE && overUi(mouseX, mouseY) && mouseY > BAR_H) {
             listScroll -= (int) Math.signum(scrollY);
             return true;
         }
@@ -1025,6 +928,9 @@ public class DomainScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         Minecraft mc = Minecraft.getInstance();
+        if ((panel == Panel.TRANSMUTE || panel == Panel.FORGE) && orders.key(keyCode)) return true;
+        ItemStack hovered = hoveredItem;
+        if (!hovered.isEmpty() && com.moonDark.compat.jei.JeiBridge.key(hovered, keyCode, scanCode)) return true;
         if (KeyBindings.DOMAIN.matches(keyCode, scanCode)) {
             leave();
             return true;
@@ -1058,6 +964,12 @@ public class DomainScreen extends Screen {
     }
 
     @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (panel == Panel.TRANSMUTE || panel == Panel.FORGE) orders.typed(c);
+        return true;
+    }
+
+    @Override
     public boolean shouldCloseOnEsc() {
         return false;
     }
@@ -1083,9 +995,30 @@ public class DomainScreen extends Screen {
         panel = Panel.RESEARCH;
     }
 
+    /** Середина строки навыка в панели Скриптория. */
+    @Nullable
+    public int[] debugSkill(String skillId) {
+        return research.rows.get(skillId);
+    }
+
     public void debugForge(int id) {
         selectedId = id;
         panel = Panel.FORGE;
+    }
+
+    public void debugTransmute(int id) {
+        selectedId = id;
+        panel = Panel.TRANSMUTE;
+    }
+
+    /** Середина ячейки предмета в панели заказов (координаты окна) — чтобы сценарий щёлкал по-настоящему. */
+    @Nullable
+    public int[] debugCell(String itemId) {
+        return orders.cells.get(itemId);
+    }
+
+    public int[] debugStartButton() {
+        return orders.startButton;
     }
 
     public void debugStorage() {

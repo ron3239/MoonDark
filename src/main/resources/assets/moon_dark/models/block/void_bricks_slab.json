@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "moon_dark:block/void_bricks",
+    "top": "moon_dark:block/void_bricks",
+    "side": "moon_dark:block/void_bricks"
+  }
+}

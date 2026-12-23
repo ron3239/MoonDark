@@ -39,6 +39,10 @@ public final class DomainManager extends SavedData {
         public final Map<Integer, Building> buildings = new LinkedHashMap<>();
         int nextBuildingId = 1;
         public DomainStorage storage = new DomainStorage();
+        /** Изучено в Скриптории, пока владельца не было в сети: получит при входе. */
+        public final java.util.Set<String> researched = new java.util.LinkedHashSet<>();
+        /** Навыки Ремесленников владельца — копия: здания работают и без него. */
+        boolean quickHands, thrift;
         /** Радиус уже насыпанного острова (растёт с Замком). */
         int islandRadius;
         /** Передатчики владельца в мирах (для выдачи со склада и окна). */
@@ -159,6 +163,9 @@ public final class DomainManager extends SavedData {
             for (Building b : buildings.values()) list.add(b.save());
             tag.put("Buildings", list);
             tag.put("Storage", storage.save());
+            tag.putString("Researched", String.join(",", researched));
+            tag.putBoolean("QuickHands", quickHands);
+            tag.putBoolean("Thrift", thrift);
             net.minecraft.nbt.ListTag tx = new net.minecraft.nbt.ListTag();
             for (net.minecraft.core.GlobalPos gp : transmitters) {
                 CompoundTag t = new CompoundTag();
@@ -188,6 +195,10 @@ public final class DomainManager extends SavedData {
                 if (b != null) plot.buildings.put(b.id, b);
             }
             plot.storage = DomainStorage.load(tag.getCompound("Storage"));
+            for (String s : tag.getString("Researched").split(",")) if (!s.isEmpty()) plot.researched.add(s);
+            plot.quickHands = tag.getBoolean("QuickHands");
+            plot.thrift = tag.getBoolean("Thrift");
+            for (Building b : plot.buildings.values()) b.quickHands = plot.quickHands;
             net.minecraft.nbt.ListTag tx = tag.getList("Transmitters", net.minecraft.nbt.Tag.TAG_COMPOUND);
             for (int i = 0; i < tx.size(); i++) {
                 CompoundTag t = tx.getCompound(i);

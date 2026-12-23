@@ -61,6 +61,14 @@ repositories {
     }
 
     maven {
+        name = 'JEI'
+        url = 'https://maven.blamejared.com/'
+        content {
+            includeGroup("mezz.jei")
+        }
+    }
+
+    maven {
         name = 'GeckoLib'
         url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
         content {
@@ -181,6 +189,11 @@ dependencies {
 
     // ===== GECKOLIB =====
     implementation "software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}"
+
+    // ===== JEI (обязателен с правок 4) =====
+    compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 
     // ===== CURIOS =====
     implementation "curse.maven:curios-309927:6529130"

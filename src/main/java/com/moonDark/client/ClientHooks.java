@@ -24,6 +24,28 @@ public final class ClientHooks {
         Minecraft.getInstance().setScreen(new CollectionScreen());
     }
 
+    public static void openStorageGate(net.minecraft.core.BlockPos pos) {
+        Minecraft.getInstance().setScreen(new com.moonDark.client.gui.StorageGateScreen(pos));
+    }
+
+    /** Окно блока-инструмента строителя. */
+    public static void openToolScreen(net.minecraft.core.BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var be = mc.level.getBlockEntity(pos);
+        if (be instanceof com.moonDark.structure.StructureConstructorBlockEntity c) mc.setScreen(new com.moonDark.client.tool.ConstructorScreen(c));
+        else if (be instanceof com.moonDark.structure.SpawnPointBlockEntity s) mc.setScreen(new com.moonDark.client.tool.SpawnPointScreen(s));
+    }
+
+    public static void acceptNames(String kind, java.util.List<String> names) {
+        com.moonDark.client.tool.NameBox.accept(kind, names);
+    }
+
+    /** Пришли цены Трансмутатора — обновить рецепты JEI. */
+    public static void onTransmutationRates() {
+        com.moonDark.compat.jei.JeiBridge.refreshRates();
+    }
+
     public static void onSwordUseStart() {
         ClientCastlingHandler.isCanceled = false;
         ClientCastlingHandler.clearTarget();

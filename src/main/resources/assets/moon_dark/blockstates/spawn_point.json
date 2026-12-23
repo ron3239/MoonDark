@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "moon_dark:block/spawn_point"
+    },
+    "facing=east": {
+      "model": "moon_dark:block/spawn_point",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "moon_dark:block/spawn_point",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "moon_dark:block/spawn_point",
+      "y": 270
+    }
+  }
+}

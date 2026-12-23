@@ -95,6 +95,14 @@ versionRange = "[8.0,)"
 ordering = "NONE"
 side = "BOTH"
 
+# Рецепты Кузни, Трансмутатора и схемы построек мод показывает через JEI (правки 4)
+[[dependencies.${mod_id}]]
+modId = "jei"
+type = "required"
+versionRange = "[19.21,)"
+ordering = "NONE"
+side = "BOTH"
+
 # Features are specific properties of the game environment, that you may want to declare you require. This example declares
 # that your mod requires GL version 3.2 or higher. Other features will be added. They are side aware so declaring this won't
 # stop your mod loading on the server for example.

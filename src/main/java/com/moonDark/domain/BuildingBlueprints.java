@@ -194,12 +194,6 @@ public final class BuildingBlueprints {
                 }
             }
         }
-        if (l >= 5) {
-            // Вторая скала сзади слева
-            for (int x = -5; x <= -2; x++)
-                for (int z = -5; z <= -3; z++)
-                    for (int y = top; y < top + 2 - Math.abs(x + 3) / 2; y++) b.set(x, y, z, Blocks.BLACKSTONE);
-        }
         // Штольня и деревянная рама
         b.clear(-1, 0, -3, 1, 2, 2);
         b.set(0, 0, -4, l >= 8 ? GLOW : Blocks.COAL_BLOCK);

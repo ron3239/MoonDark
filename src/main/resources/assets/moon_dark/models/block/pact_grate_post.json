@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/template_glass_pane_post",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "pane": "moon_dark:block/pact_grate",
+    "edge": "moon_dark:block/pact_grate"
+  }
+}

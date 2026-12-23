@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "moon_dark:block/star_pillar"
+    },
+    "axis=z": {
+      "model": "moon_dark:block/star_pillar",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "moon_dark:block/star_pillar",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

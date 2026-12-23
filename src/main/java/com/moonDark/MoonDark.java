@@ -33,6 +33,7 @@ public class MoonDark {
         com.moonDark.hackvisual.ShadowMark.ATTACHMENTS.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         com.moonDark.item.ShadowGear.init(); // предметы Кузни — до регистрации ITEMS
+        com.moonDark.block.ThemeBlocks.init(); // блоки тем — до регистрации блоков, предметов и вкладок
         Items.ITEMS.register(modEventBus);
         com.moonDark.item.ShadowGear.ARMOR_MATERIALS.register(modEventBus);
         com.moonDark.item.ModCreativeTabs.TABS.register(modEventBus);

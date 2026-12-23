@@ -1,0 +1,8 @@
+{
+  "parent": "moon_dark:block/template/cube_glow",
+  "textures": {
+    "particle": "moon_dark:block/gallery_core",
+    "all": "moon_dark:block/gallery_core",
+    "glow": "moon_dark:block/gallery_core_glow"
+  }
+}

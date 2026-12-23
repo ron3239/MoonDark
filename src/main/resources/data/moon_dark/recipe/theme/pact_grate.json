@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "III",
+    "IBI",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_bars"
+    },
+    "B": {
+      "item": "moon_dark:pact_bricks"
+    }
+  },
+  "result": {
+    "id": "moon_dark:pact_grate",
+    "count": 8
+  }
+}

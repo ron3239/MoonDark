@@ -1,0 +1,8 @@
+{
+  "parent": "moon_dark:block/template/cube_glow",
+  "textures": {
+    "particle": "moon_dark:block/citadel_chiseled",
+    "all": "moon_dark:block/citadel_chiseled",
+    "glow": "moon_dark:block/citadel_chiseled_glow"
+  }
+}

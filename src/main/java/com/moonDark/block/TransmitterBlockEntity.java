@@ -30,7 +30,7 @@ import java.util.UUID;
  * Раз в полсекунды отправляет на склад владельца столько предметов, сколько позволяет ступень.
  * Воронки работают через {@link TransmitterPortBlock}: в порт сверху и сбоку — во вход, снизу — из выхода.
  */
-public class TransmitterBlockEntity extends BlockEntity implements MenuProvider {
+public class TransmitterBlockEntity extends BlockEntity implements com.moonDark.domain.DomainTransfer.FeeAccount, MenuProvider {
 
     public static final int SLOTS = 9;
     public static final int STATUS_IDLE = 0;

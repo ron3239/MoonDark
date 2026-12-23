@@ -1,0 +1,9 @@
+{
+  "parent": "moon_dark:block/template/top_glow",
+  "textures": {
+    "particle": "moon_dark:block/gallery_inlay_side",
+    "top": "moon_dark:block/gallery_inlay_top",
+    "side": "moon_dark:block/gallery_inlay_side",
+    "glow": "moon_dark:block/gallery_inlay_glow"
+  }
+}

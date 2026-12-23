@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "moon_dark:block/loot_cache"
+    },
+    "facing=east": {
+      "model": "moon_dark:block/loot_cache",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "moon_dark:block/loot_cache",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "moon_dark:block/loot_cache",
+      "y": 270
+    }
+  }
+}

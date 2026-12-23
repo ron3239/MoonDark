@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Призрак схемы Алтаря в мире (правки 8): включается кнопкой в окне Передатчика. Недостающие блоки —
+ * Призрак многоблочной постройки в мире — Алтаря Передатчика и Врат Склада: включается кнопкой в их окне. Недостающие блоки —
  * полупрозрачными (до следующей недостроенной ступени), чужие блоки на месте схемы — красной рамкой,
- * готовые — ничем. Гаснет сам, когда Алтарь собран или игрок ушёл дальше 48 блоков.
+ * готовые — ничем. Гаснет сам, когда постройка собрана или игрок ушёл дальше 48 блоков.
  */
 @EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public final class TransmitterGhost {
@@ -51,13 +51,22 @@ public final class TransmitterGhost {
         if (core == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.player.blockPosition().distSqr(core) > 48 * 48
-                || !(mc.level.getBlockEntity(core) instanceof com.moonDark.block.TransmitterBlockEntity)) {
+                || !(mc.level.getBlockEntity(core) instanceof com.moonDark.domain.DomainTransfer.FeeAccount)) {
             core = null;
             return;
         }
-        List<TransmitterStructure.Check> checks = TransmitterStructure.check(mc.level, core);
-        int tier = TransmitterStructure.tier(mc.level, core);
-        if (tier >= 3) {
+        List<TransmitterStructure.Check> checks;
+        int tier, last;
+        if (mc.level.getBlockEntity(core) instanceof com.moonDark.block.StorageGateBlockEntity gate) {
+            checks = com.moonDark.block.StorageGateStructure.check(mc.level, core, gate.facing());
+            tier = checks.stream().allMatch(c -> c.state() == TransmitterStructure.State.OK) ? 2 : 1;
+            last = 2;
+        } else {
+            checks = TransmitterStructure.check(mc.level, core);
+            tier = TransmitterStructure.tier(mc.level, core);
+            last = 3;
+        }
+        if (tier >= last) {
             core = null;
             return;
         }

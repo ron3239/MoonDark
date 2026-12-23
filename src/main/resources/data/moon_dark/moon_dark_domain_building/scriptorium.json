@@ -3,7 +3,7 @@
  "levels": [
   {
    "time": 90,
-   "workers": 1,
+   "workers": 2,
    "cost": {
     "stone": 46,
     "wood": 28,
@@ -16,7 +16,7 @@
   },
   {
    "time": 255,
-   "workers": 1,
+   "workers": 2,
    "cost": {
     "stone": 104,
     "wood": 62,
@@ -30,7 +30,7 @@
   },
   {
    "time": 468,
-   "workers": 1,
+   "workers": 3,
    "cost": {
     "stone": 174,
     "wood": 104,
@@ -45,7 +45,7 @@
   },
   {
    "time": 720,
-   "workers": 2,
+   "workers": 3,
    "cost": {
     "stone": 256,
     "wood": 154,
@@ -60,7 +60,7 @@
   },
   {
    "time": 1006,
-   "workers": 2,
+   "workers": 4,
    "cost": {
     "stone": 350,
     "wood": 210,
@@ -76,7 +76,7 @@
   },
   {
    "time": 1323,
-   "workers": 2,
+   "workers": 4,
    "cost": {
     "stone": 456,
     "wood": 274,
@@ -92,7 +92,7 @@
   },
   {
    "time": 1667,
-   "workers": 3,
+   "workers": 5,
    "cost": {
     "stone": 574,
     "wood": 344,
@@ -109,7 +109,7 @@
   },
   {
    "time": 2036,
-   "workers": 3,
+   "workers": 5,
    "cost": {
     "stone": 704,
     "wood": 422,
@@ -126,7 +126,7 @@
   },
   {
    "time": 2430,
-   "workers": 3,
+   "workers": 6,
    "cost": {
     "stone": 846,
     "wood": 508,
@@ -144,7 +144,7 @@
   },
   {
    "time": 2846,
-   "workers": 4,
+   "workers": 6,
    "cost": {
     "stone": 1000,
     "wood": 600,

@@ -66,10 +66,25 @@ public final class DomainLogic {
         if (plot.islandRadius != plot.radius(false)) DomainBuilder.island(level, plot, plot.radius(false));
         BlockPos c = plot.center();
         for (Building b : plot.buildings.values()) {
+            if (b.level > 0 && b.type == BuildingType.MINE) clearFloatingRock(level, b, c);
             if (b.level > 0) DomainBuilder.place(level, b.origin(c), BuildingBlueprints.get(b.type, b.level, b.rotation));
             PLACED.remove(key(plot, b));
             if (b.constructing()) advanceBlocks(level, plot, b);
         }
+    }
+
+    /** Парящая глыба над Шахтой из прежнего чертежа (правки 4): в новом её нет, в старых мирах убрать. */
+    private static void clearFloatingRock(ServerLevel level, Building b, BlockPos c) {
+        Blueprint bp = BuildingBlueprints.get(b.type, b.level, b.rotation);
+        BlockPos o = b.origin(c);
+        for (int x = -b.halfWidth(); x <= b.halfWidth(); x++)
+            for (int z = -b.halfDepth(); z <= b.halfDepth(); z++)
+                for (int y = 6; y <= 11; y++) {
+                    BlockPos rel = new BlockPos(x, y, z);
+                    if (!bp.blocks().containsKey(rel) && level.getBlockState(o.offset(rel)).is(Blocks.BLACKSTONE)) {
+                        level.setBlock(o.offset(rel), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
     }
 
     // ===== Просьбы игрока =====
@@ -182,6 +197,7 @@ public final class DomainLogic {
             def.cost().forEach((r, n) -> half.put(r, n / 2));
             plot.storage.refund(half);
         }
+        Production.stop(plot, b);
         ServerLevel level = DomainManager.domainLevel(player.server);
         if (level != null) restore(level, plot, b, null, BuildingBlueprints.get(b.type, b.level, b.rotation));
         removeBuilding(player, plot, b);
@@ -258,6 +274,11 @@ public final class DomainLogic {
 
     /** Трансмутатор: что превращать из Тёмной материи (пусто — остановить). */
     public static Component setTransmute(ServerPlayer player, int buildingId, String itemId) {
+        return setTransmute(player, buildingId, itemId, Production.ENDLESS);
+    }
+
+    /** Заказ Кузне или Трансмутатору: предмет и число штук (0 и меньше — без числа). */
+    public static Component setTransmute(ServerPlayer player, int buildingId, String itemId, int count) {
         DomainManager.Plot plot = DomainManager.get(player.server).existing(player.getUUID());
         Building b = plot == null ? null : plot.buildings.get(buildingId);
         if (b == null || (b.type != BuildingType.TRANSMUTER && b.type != BuildingType.FORGE)) return Component.translatable("message.moon_dark.domain.no_building");
@@ -265,13 +286,12 @@ public final class DomainLogic {
             // Кузня: заказ — предмет снаряжения, открытый уровнем Кузни (правки 8)
             ForgeRecipes.Recipe r = itemId.isEmpty() ? null : ForgeRecipes.byId(itemId);
             if (!itemId.isEmpty() && (r == null || b.level < r.level())) return Component.translatable("message.moon_dark.domain.transmute_bad");
-            if (!itemId.equals(b.transmuteTarget)) b.buffer = 0;
-            b.transmuteTarget = itemId;
+            Production.order(plot, b, itemId, count);
             changed(player.server, plot);
             return null;
         }
-        if (!itemId.isEmpty() && Transmutation.rate(itemId) <= 0) return Component.translatable("message.moon_dark.domain.transmute_bad");
-        b.transmuteTarget = itemId;
+        if (!itemId.isEmpty() && Transmutation.rate(itemId, false) <= 0) return Component.translatable("message.moon_dark.domain.transmute_bad");
+        Production.order(plot, b, itemId, count);
         changed(player.server, plot);
         return null;
     }
@@ -298,7 +318,9 @@ public final class DomainLogic {
         ServerLevel level = DomainManager.domainLevel(server);
         for (DomainManager.Plot plot : manager.plots()) {
             boolean dirty = false;
+            Scriptorium.syncOwner(server, plot);
             for (Building b : List.copyOf(plot.buildings.values())) {
+                b.quickHands = plot.quickHands;
                 if (b.constructing()) {
                     dirty |= construct(level, plot, b, server);
                 } else if (b.level > 0 && !b.workers.isEmpty()) {
@@ -398,7 +420,7 @@ public final class DomainLogic {
         }
     }
 
-    private static boolean produce(MinecraftServer server, DomainManager.Plot plot, Building b) {
+    static boolean produce(MinecraftServer server, DomainManager.Plot plot, Building b) {
         BuildingDefs.Level def = BuildingDefs.server(b.type, b.level);
         if (def == null) return false;
         switch (b.type) {
@@ -417,6 +439,9 @@ public final class DomainLogic {
             }
             case FORGE -> {
                 return ForgeRecipes.tick(server, plot, b);
+            }
+            case SCRIPTORIUM -> {
+                return Scriptorium.tick(server, plot, b);
             }
             case BARRACKS -> {
                 ServerPlayer owner = server.getPlayerList().getPlayer(plot.owner());

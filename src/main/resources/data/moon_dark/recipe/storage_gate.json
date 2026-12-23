@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LPL",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "L": {
+      "item": "moon_dark:void_lamp"
+    },
+    "P": {
+      "item": "moon_dark:void_pearl"
+    },
+    "C": {
+      "item": "moon_dark:void_core"
+    },
+    "S": {
+      "item": "moon_dark:void_altar_stone"
+    }
+  },
+  "result": {
+    "id": "moon_dark:storage_gate",
+    "count": 1
+  }
+}

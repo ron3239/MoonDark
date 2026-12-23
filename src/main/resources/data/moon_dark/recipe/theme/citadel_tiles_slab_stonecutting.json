@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "moon_dark:citadel_bricks"
+  },
+  "result": {
+    "id": "moon_dark:citadel_tiles_slab",
+    "count": 2
+  }
+}

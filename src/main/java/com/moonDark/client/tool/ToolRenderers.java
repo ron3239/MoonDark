@@ -1,0 +1,133 @@
+package com.moonDark.client.tool;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.moonDark.MoonDark;
+import com.moonDark.block.ModBlockEntities;
+import com.moonDark.block.StorageGateBlockEntity;
+import com.moonDark.structure.SpawnPointBlockEntity;
+import com.moonDark.structure.StructureConstructorBlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.SpawnerRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.joml.Matrix4f;
+
+/** Отрисовка блоков-инструментов: рамка Конструктора, моб внутри точки, пелена Врат Склада. */
+@EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
+public final class ToolRenderers {
+
+    private ToolRenderers() {
+    }
+
+    @SubscribeEvent
+    public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.STRUCTURE_CONSTRUCTOR.get(), c -> new Frame());
+        event.registerBlockEntityRenderer(ModBlockEntities.SPAWN_POINT.get(), Mob::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.STORAGE_GATE.get(), c -> new Veil());
+    }
+
+    /** Рамка области: сиреневая — сохранение, голубая — загрузка; начало области отмечено кубиком. */
+    private static final class Frame implements BlockEntityRenderer<StructureConstructorBlockEntity> {
+
+        @Override
+        public void render(StructureConstructorBlockEntity be, float pt, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            var player = Minecraft.getInstance().player;
+            if (!be.showBox || player == null || !player.canUseGameMasterBlocks() && !player.isSpectator()) return;
+            Vec3i s = be.boxSize();
+            if (s.getX() < 1) return;
+            BlockPos o = be.offset;
+            float r = be.loadMode ? 0.4F : 0.8F, g = be.loadMode ? 0.85F : 0.5F, b = 1F;
+            VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+            LevelRenderer.renderLineBox(pose, lines, o.getX() - 0.01, o.getY() - 0.01, o.getZ() - 0.01,
+                    o.getX() + s.getX() + 0.01, o.getY() + s.getY() + 0.01, o.getZ() + s.getZ() + 0.01, r, g, b, 1F, r * 0.6F, g * 0.6F, b);
+            LevelRenderer.renderLineBox(pose, lines, o.getX() + 0.3, o.getY() + 0.3, o.getZ() + 0.3, o.getX() + 0.7, o.getY() + 0.7, o.getZ() + 0.7, 1F, 0.9F, 0.4F, 1F);
+        }
+
+        @Override
+        public boolean shouldRenderOffScreen(StructureConstructorBlockEntity be) {
+            return true;
+        }
+
+        @Override
+        public int getViewDistance() {
+            return 512;
+        }
+
+        @Override
+        public AABB getRenderBoundingBox(StructureConstructorBlockEntity be) {
+            return AABB.INFINITE;
+        }
+    }
+
+    private static final class Mob implements BlockEntityRenderer<SpawnPointBlockEntity> {
+
+        private final BlockEntityRendererProvider.Context context;
+
+        Mob(BlockEntityRendererProvider.Context context) {
+            this.context = context;
+        }
+
+        @Override
+        public void render(SpawnPointBlockEntity be, float pt, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            if (be.getLevel() == null) return;
+            if (!be.displayFor.equals(be.mob)) {
+                be.displayFor = be.mob;
+                EntityType<?> type = SpawnPointBlockEntity.type(be.mob);
+                try {
+                    be.display = type == null || type == EntityType.PLAYER ? null : type.create(be.getLevel());
+                } catch (Exception e) {
+                    be.display = null; // чужой моб не умеет создаваться на клиенте — блок останется пустым
+                }
+            }
+            if (be.display == null) return;
+            double spin = (be.getLevel().getGameTime() % 3600 + pt) * 0.2;
+            SpawnerRenderer.renderEntityInSpawner(pt, pose, buffers, 0xF000F0, be.display, context.getEntityRenderer(), spin, spin);
+        }
+    }
+
+    /** Пелена в проёме Врат: полотно портала Края раскрывается от середины, по краю — тонкая рамка света. */
+    private static final class Veil implements BlockEntityRenderer<StorageGateBlockEntity> {
+
+        @Override
+        public void render(StorageGateBlockEntity be, float pt, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            float k = Mth.lerp(pt, be.veilOld, be.veil);
+            if (k <= 0.01F) return;
+            k = 1 - (1 - k) * (1 - k);
+            Direction right = be.facing().getClockWise(), front = be.facing();
+            float w = 1.5F * k, h = 1.5F * k, cy = 2.5F;
+            VertexConsumer out = buffers.getBuffer(RenderType.endPortal());
+            Matrix4f m = pose.last().pose();
+            for (int side = -1; side <= 1; side += 2) {
+                float dx = front.getStepX() * 0.06F * side, dz = front.getStepZ() * 0.06F * side;
+                for (int i = 0; i < 4; i++) {
+                    float u = (i == 0 || i == 3 ? -1 : 1) * side * w, v = i < 2 ? -h : h;
+                    out.addVertex(m, 0.5F + right.getStepX() * u + dx, cy + v, 0.5F + right.getStepZ() * u + dz);
+                }
+            }
+        }
+
+        @Override
+        public boolean shouldRenderOffScreen(StorageGateBlockEntity be) {
+            return true;
+        }
+
+        @Override
+        public AABB getRenderBoundingBox(StorageGateBlockEntity be) {
+            return new AABB(be.getBlockPos()).inflate(2, 4, 2);
+        }
+    }
+}

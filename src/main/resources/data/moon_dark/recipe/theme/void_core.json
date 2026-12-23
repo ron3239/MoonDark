@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BGB",
+    "GCG",
+    "BGB"
+  ],
+  "key": {
+    "B": {
+      "item": "moon_dark:void_bricks"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "C": {
+      "item": "moon_dark:void_crystal"
+    }
+  },
+  "result": {
+    "id": "moon_dark:void_core",
+    "count": 1
+  }
+}

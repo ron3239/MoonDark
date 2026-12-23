@@ -4,8 +4,6 @@ import com.moonDark.entity.ModEntities;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.entity.projectile.ShadowSkullProjectile;
 import com.moonDark.stats.ShadowRecord;
-import com.moonDark.utils.StatsCalculator;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -38,20 +36,12 @@ import software.bernie.geckolib.animation.*;
 /**
  * Теневой маг — дальний боец.
  * <p>
- * Атакует огненными шарами. Поддерживает анимации:
- * <ul>
- *   <li>idle — ожидание</li>
- *   <li>walk — ходьба</li>
- *   <li>attack_fire — атака огненным шаром</li>
- *   <li>big_attack — специальная анимация для энергетической сферы</li>
- * </ul>
+ * Две способности: обычная атака — череп (с «Залпом» — три), и «Ливень Пустоты» по области, который
+ * изучается в Скриптории и начинается, когда рядом с целью двое и больше врагов. От врага вплотную
+ * маг отходит. Анимации: idle, walk, attack_fire (череп), atack_aue и atack_aue_spin (ливень),
+ * big_attack (сфера группового залпа).
  */
 public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
-
-    // ============================================================
-    //  КОНСТАНТЫ
-    // ============================================================
-
 
     // ============================================================
     //  СИНХРОНИЗИРОВАННЫЕ ДАННЫЕ
@@ -78,7 +68,6 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     private int attackTimer = 0;
     private int aueTicks = 0;
     private Vec3 aueCenter = null;
-    private Vec3 locatorPosition = null;
 
     // ============================================================
     //  АНИМАЦИИ
@@ -142,14 +131,6 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
         this.entityData.set(IS_AUE_ATTACKING, attacking);
     }
 
-    public void setLocatorPosition(Vec3 pos) {
-        this.locatorPosition = pos;
-    }
-
-    public Vec3 getLocatorPosition() {
-        return locatorPosition;
-    }
-
     // ============================================================
     //  ДЛЯ ЭНЕРГЕТИЧЕСКОЙ СФЕРЫ
     // ============================================================
@@ -177,65 +158,17 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
     //  ФАБРИКИ СОЗДАНИЯ
     // ============================================================
 
-    /**
-     * Создание элитного мага из записи.
-     *
-     * @param record запись
-     * @param level  мир
-     * @param owner  владелец
-     * @return элитный маг
-     */
+    /** Маг коллекции. */
     public static ShadowMageEntity createFromRecord(ShadowRecord record, Level level, Player owner) {
         ShadowMageEntity mage = new ShadowMageEntity(ModEntities.SHADOW_MAGE.get(), level);
-        mage.setRecordId(record.getId());
-        mage.setPos(owner.getX(), owner.getY() + 1, owner.getZ());
-        mage.setOwner(owner);
-        mage.baseDamage = record.getAttackDamage();
-        mage.baseHealth = record.getMaxHealth();
-
-        mage.getAttribute(Attributes.MAX_HEALTH).setBaseValue(mage.baseHealth);
-        mage.setHealth((float) mage.baseHealth);
-        mage.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(mage.baseDamage);
-        mage.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(record.getMovementSpeed());
-
-        StatsCalculator.applyStats(mage);
-
-        String cleanName = record.getName().replace(" vs16", "").replace("vs16", "");
-        String rankPrefix = "§b[" + record.getRankName() + "§b] ";
-        mage.setCustomName(Component.literal(rankPrefix + cleanName));
-        mage.setCustomNameVisible(true);
-
+        mage.initFromRecord(record, owner);
         return mage;
     }
 
-    /**
-     * Создание временного мага из моба.
-     *
-     * @param original оригинальный моб
-     * @param owner    владелец
-     * @return временный маг
-     */
+    /** Временный маг из взломанного моба. */
     public static ShadowMageEntity createFromMob(LivingEntity original, Player owner) {
         ShadowMageEntity mage = new ShadowMageEntity(ModEntities.SHADOW_MAGE.get(), original.level());
-        mage.setPos(original.getX(), original.getY(), original.getZ());
-
-        double maxHealth = original.getMaxHealth();
-        double attackDamage = original.getAttribute(Attributes.ATTACK_DAMAGE) == null
-                ? mage.getAttributeValue(Attributes.ATTACK_DAMAGE) : original.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        double speed = original.getAttribute(Attributes.MOVEMENT_SPEED) == null
-                ? mage.getAttributeValue(Attributes.MOVEMENT_SPEED) : original.getAttributeValue(Attributes.MOVEMENT_SPEED);
-
-        mage.baseDamage = attackDamage;
-        mage.baseHealth = maxHealth;
-
-        mage.getAttribute(Attributes.MAX_HEALTH).setBaseValue(maxHealth);
-        mage.setHealth((float) maxHealth);
-        mage.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(attackDamage);
-        mage.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed);
-
-        mage.setCustomName(Component.literal("§b⚡ Временный маг"));
-        mage.setCustomNameVisible(true);
-
+        mage.initFromMob(original, "entity.moon_dark.temporary_mage");
         return mage;
     }
 
@@ -245,7 +178,9 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     @Override
     protected void registerGoals() {
-        // Основные цели
+        // От врага вплотную маг отходит: своего ближнего удара у него нет
+        this.goalSelector.addGoal(0, new net.minecraft.world.entity.ai.goal.AvoidEntityGoal<>(this, LivingEntity.class, 4.5F, 1.1, 1.35,
+                e -> e == getTarget() && !isAueAttacking()));
         this.goalSelector.addGoal(1, new RangedAttackGoal(this, 1.0, 40, 25.0f));
         this.goalSelector.addGoal(2, new FloatGoal(this));
         this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0f));

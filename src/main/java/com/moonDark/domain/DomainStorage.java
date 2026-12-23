@@ -77,6 +77,16 @@ public final class DomainStorage {
         goods.merge(BuiltInRegistries.ITEM.getKey(item), amount, Long::sum);
     }
 
+    /**
+     * Продукция зданий. Слиток, который для склада — ресурс (железо, золото…), идёт в ресурс: из него
+     * строят и куют. Раньше он ложился отдельной строкой, которую нельзя было ни потратить, ни забрать.
+     */
+    public void addProduct(Item item, long amount) {
+        DomainResource resource = DomainTransfer.resourceFor(item);
+        if (resource != null) resources.merge(resource, amount, Long::sum);
+        else addGoods(item, amount);
+    }
+
     public boolean takeGoods(Item item, long amount) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         long have = goods.getOrDefault(id, 0L);
@@ -108,7 +118,7 @@ public final class DomainStorage {
         CompoundTag g = tag.getCompound("Goods");
         for (String key : g.getAllKeys()) {
             ResourceLocation id = ResourceLocation.tryParse(key);
-            if (id != null && BuiltInRegistries.ITEM.containsKey(id)) storage.goods.put(id, g.getLong(key));
+            if (id != null && BuiltInRegistries.ITEM.containsKey(id)) storage.addProduct(BuiltInRegistries.ITEM.get(id), g.getLong(key));
         }
         return storage;
     }

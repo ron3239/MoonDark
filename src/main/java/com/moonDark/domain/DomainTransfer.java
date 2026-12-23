@@ -34,6 +34,13 @@ public final class DomainTransfer {
     /** Сколько Передатчиков может быть у одного владельца. TODO(balance) */
     public static final int MAX_TRANSMITTERS = 3;
 
+    /** Оплаченный, но ещё не использованный остаток передачи: у каждого Передатчика и Врат свой. */
+    public interface FeeAccount {
+        int prepaid();
+
+        void setPrepaid(int prepaid);
+    }
+
     private DomainTransfer() {
     }
 
@@ -110,12 +117,12 @@ public final class DomainTransfer {
     }
 
     /** Сколько предметов можно передать на имеющуюся материю (с учётом уже оплаченного остатка). */
-    private static int affordable(DomainManager.Plot plot, TransmitterBlockEntity be) {
+    private static int affordable(DomainManager.Plot plot, FeeAccount be) {
         long fuel = plot.storage.get(DomainResource.DARK_MATTER);
         return (int) Math.min(Integer.MAX_VALUE, fuel * ITEMS_PER_FEE + be.prepaid());
     }
 
-    private static void charge(DomainManager.Plot plot, TransmitterBlockEntity be, int items) {
+    private static void charge(DomainManager.Plot plot, FeeAccount be, int items) {
         int prepaid = be.prepaid();
         int left = items - prepaid;
         if (left <= 0) {
@@ -144,7 +151,9 @@ public final class DomainTransfer {
         if (want <= 0) return Component.translatable("message.moon_dark.transmitter.empty");
         for (GlobalPos gp : plot.transmitters) {
             ServerLevel level = player.server.getLevel(gp.dimension());
-            if (level == null || !level.isLoaded(gp.pos())) continue;
+            if (level == null) continue;
+            // Владелец сейчас во владениях, поэтому чанк Передатчика обычно выгружен: getBlockEntity подгружает его
+            // на миг. Раньше такой Передатчик пропускался, и забрать со склада было нельзя
             BlockEntity be = level.getBlockEntity(gp.pos());
             if (!(be instanceof TransmitterBlockEntity tx) || !player.getUUID().equals(tx.owner())) continue;
             int fit = Math.min(want, affordable(plot, tx));
@@ -162,6 +171,52 @@ public final class DomainTransfer {
             return null;
         }
         return Component.translatable("message.moon_dark.transmitter.none_loaded");
+    }
+
+    /**
+     * Забрать со склада через Врата прямо в инвентарь: берётся не больше, чем помещается у игрока и чем
+     * хватает материи на плату. @return ошибка или null
+     */
+    @Nullable
+    public static Component takeFromGate(ServerPlayer player, BlockPos pos, String itemId, int count) {
+        if (player.distanceToSqr(pos.getCenter()) > 100 || !player.level().isLoaded(pos)
+                || !(player.level().getBlockEntity(pos) instanceof com.moonDark.block.StorageGateBlockEntity gate)
+                || !player.getUUID().equals(gate.owner())) return null;
+        if (!gate.formed()) return Component.translatable("message.moon_dark.storage_gate.not_built");
+        DomainManager.Plot plot = plot(player.server, player.getUUID());
+        if (plot == null) return Component.translatable("message.moon_dark.transmitter.no_domain");
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || count <= 0) return null;
+        Item item = BuiltInRegistries.ITEM.get(id);
+        DomainResource resource = resourceFor(item);
+        long have = resource != null ? plot.storage.get(resource) : plot.storage.goods(item);
+        if (have <= 0) return Component.translatable("message.moon_dark.transmitter.empty");
+        int room = roomFor(player, item);
+        if (room <= 0) return Component.translatable("message.moon_dark.storage_gate.no_room");
+        int n = (int) Math.min(Math.min(count, have), room);
+        n = Math.min(n, affordable(plot, gate));
+        if (n <= 0) return Component.translatable("message.moon_dark.transmitter.no_fuel");
+        if (!(resource != null ? plot.storage.takeOne(resource, n) : plot.storage.takeGoods(item, n))) return null;
+        charge(plot, gate, n);
+        for (int left = n; left > 0; ) {
+            ItemStack stack = new ItemStack(item, Math.min(left, item.getDefaultMaxStackSize()));
+            left -= stack.getCount();
+            if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false);
+        }
+        DomainLogic.changed(player.server, plot);
+        player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ITEM_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 0.8F);
+        return null;
+    }
+
+    /** Сколько таких предметов ещё поместится в инвентарь. */
+    public static int roomFor(net.minecraft.world.entity.player.Player player, Item item) {
+        ItemStack sample = new ItemStack(item);
+        int room = 0;
+        for (ItemStack s : player.getInventory().items) {
+            if (s.isEmpty()) room += sample.getMaxStackSize();
+            else if (ItemStack.isSameItemSameComponents(s, sample)) room += Math.max(0, s.getMaxStackSize() - s.getCount());
+        }
+        return room;
     }
 
     /** Ресурс склада, который выдаётся этим предметом (бревно дуба — «Дерево»), или null — товар Трансмутатора. */

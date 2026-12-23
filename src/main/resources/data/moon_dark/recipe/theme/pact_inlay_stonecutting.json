@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "moon_dark:pact_bricks"
+  },
+  "result": {
+    "id": "moon_dark:pact_inlay",
+    "count": 1
+  }
+}

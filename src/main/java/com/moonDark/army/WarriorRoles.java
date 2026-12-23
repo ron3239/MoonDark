@@ -87,17 +87,22 @@ public final class WarriorRoles {
         float amount = (float) Math.max(1.0, target.getMaxHealth() * MoonDarkConfig.HEALER_HEAL_FRACTION.get());
         target.heal(amount);
         if (healer.level() instanceof ServerLevel level) {
-            Vec3 from = healer.position().add(0, healer.getBbHeight() * 0.7, 0);
-            Vec3 to = target.position().add(0, target.getBbHeight() * 0.6, 0);
-            int steps = (int) Math.max(4, from.distanceTo(to) * 3);
-            for (int i = 0; i <= steps; i++) {
-                Vec3 p = from.lerp(to, i / (double) steps);
-                level.sendParticles(ParticleTypes.WITCH, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-            }
-            level.sendParticles(ParticleTypes.HEART, to.x, to.y + 0.4, to.z, 2, 0.3, 0.2, 0.3, 0);
+            thread(level, healer, target);
             level.playSound(null, target.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.8F, 1.4F);
         }
         return amount;
+    }
+
+    /** Нить частиц от целителя к цели. */
+    static void thread(ServerLevel level, Mob healer, LivingEntity target) {
+        Vec3 from = healer.position().add(0, healer.getBbHeight() * 0.7, 0);
+        Vec3 to = target.position().add(0, target.getBbHeight() * 0.6, 0);
+        int steps = (int) Math.max(4, from.distanceTo(to) * 3);
+        for (int i = 0; i <= steps; i++) {
+            Vec3 p = from.lerp(to, i / (double) steps);
+            level.sendParticles(ParticleTypes.WITCH, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+        level.sendParticles(ParticleTypes.HEART, to.x, to.y + 0.4, to.z, 2, 0.3, 0.2, 0.3, 0);
     }
 
     /** «Исцеление»: без флагов движения — работает параллельно бою и строю. */
@@ -129,6 +134,12 @@ public final class WarriorRoles {
                 return;
             }
             heal(healer, target);
+            // «Нить Пустоты»: шанс вылечить ещё одного раненого
+            if (WarriorSkill.THREAD.active(healer) && healer.getRandom().nextFloat() < 0.35F) {
+                healer.level().getEntitiesOfClass(LivingEntity.class, healer.getBoundingBox().inflate(MoonDarkConfig.HEALER_RANGE.get()),
+                                e -> e != target && e.isAlive() && (e == healer || Warriors.isAlly(healer, e)) && e.getHealth() < e.getMaxHealth() * 0.95F)
+                        .stream().min(Comparator.comparingDouble(e -> e.getHealth() / e.getMaxHealth())).ifPresent(e -> heal(healer, e));
+            }
             cooldown = MoonDarkConfig.HEALER_INTERVAL_TICKS.get();
         }
     }

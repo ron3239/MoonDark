@@ -278,7 +278,7 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
         g.drawString(font, cap, x, y, 0xFF9A90AA, false);
     }
 
-    static String compact(long n) {
+    public static String compact(long n) {
         if (n >= 1_000_000) return String.format("%.1fM", n / 1_000_000.0);
         if (n >= 10_000) return String.format("%.1fk", n / 1000.0);
         return Long.toString(n);

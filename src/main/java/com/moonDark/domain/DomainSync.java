@@ -25,6 +25,6 @@ public final class DomainSync {
     }
 
     public static void sendDefs(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new ClientboundDomainDefsPacket(new java.util.HashMap<>(BuildingDefs.raw())));
+        PacketDistributor.sendToPlayer(player, new ClientboundDomainDefsPacket(new java.util.HashMap<>(BuildingDefs.raw()), Transmutation.table()));
     }
 }

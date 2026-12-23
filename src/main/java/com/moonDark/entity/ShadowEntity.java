@@ -110,6 +110,40 @@ public class ShadowEntity extends Monster implements GeoEntity {
         }
     }
 
+    // ===== Создание =====
+
+    /** Воин коллекции: владелец, характеристики и имя из записи. Одинаково для всех готовых воинов. */
+    protected void initFromRecord(ShadowRecord record, Player owner) {
+        setRecordId(record.getId());
+        setOwner(owner);
+        setPos(owner.getX(), owner.getY() + 1, owner.getZ());
+        initStats(record.getMaxHealth(), record.getAttackDamage(), record.getMovementSpeed());
+        StatsCalculator.applyStats(this);
+        setCustomName(Component.literal("§7[" + record.getRankName() + "§7] ").append(record.displayName()));
+        setCustomNameVisible(true);
+    }
+
+    /** Временный воин: место и характеристики взломанного моба. Чего у моба нет — берётся своё. */
+    protected void initFromMob(LivingEntity original, String nameKey) {
+        setPos(original.getX(), original.getY(), original.getZ());
+        initStats(original.getMaxHealth(), attributeOr(original, Attributes.ATTACK_DAMAGE), attributeOr(original, Attributes.MOVEMENT_SPEED));
+        setCustomName(Component.translatable(nameKey));
+        setCustomNameVisible(true);
+    }
+
+    private double attributeOr(LivingEntity original, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+        return original.getAttribute(attribute) == null ? getAttributeValue(attribute) : original.getAttributeValue(attribute);
+    }
+
+    private void initStats(double health, double damage, double speed) {
+        baseHealth = health;
+        baseDamage = damage;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(damage);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(speed);
+        setHealth((float) health);
+    }
+
     @Nullable
     public Player getOwner() {
         if (ownerUUID == null) return null;

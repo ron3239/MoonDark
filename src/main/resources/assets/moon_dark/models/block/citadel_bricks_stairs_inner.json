@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "moon_dark:block/citadel_bricks",
+    "top": "moon_dark:block/citadel_bricks",
+    "side": "moon_dark:block/citadel_bricks"
+  }
+}
