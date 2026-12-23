@@ -35,7 +35,7 @@ import java.util.Map;
  */
 public class StorageGateScreen extends Screen {
 
-    private static final int W = 194, H = 190, COLS = 8, CELL = 22, ROWS = 5;
+    private static final int W = 194, H = 198, COLS = 8, CELL = 22, ROWS = 5;
 
     private final BlockPos pos;
     private EditBox search;
@@ -149,16 +149,11 @@ public class StorageGateScreen extends Screen {
         int fy = y + 154;
         g.renderItem(DomainResource.DARK_MATTER.icon(), x + 7, fy - 2);
         g.drawString(font, Component.translatable("gui.moon_dark.storage_gate.fuel", fuel, DomainTransfer.ITEMS_PER_FEE), x + 25, fy + 2, fuel > 0 ? ToolUi.TEXT : 0xFFFF9090, false);
-        small(g, Component.translatable("gui.moon_dark.storage_gate.hint"), x + 8, y + 172);
-    }
-
-    private void small(GuiGraphics g, Component text, int tx, int ty) {
-        float k = Math.min(1, (W - 16F) / font.width(text));
-        g.pose().pushPose();
-        g.pose().translate(tx, ty, 0);
-        g.pose().scale(k, k, 1);
-        g.drawString(font, text, 0, 0, ToolUi.DIM, false);
-        g.pose().popPose();
+        int ty = y + 172;
+        for (var line : font.split(Component.translatable("gui.moon_dark.storage_gate.hint"), W - 16)) {
+            g.drawString(font, line, x + 8, ty, ToolUi.DIM, false);
+            ty += 10;
+        }
     }
 
     private void renderAssembly(GuiGraphics g) {

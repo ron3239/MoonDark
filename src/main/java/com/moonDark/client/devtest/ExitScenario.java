@@ -148,6 +148,7 @@ final class ExitScenario {
             command(p, "gamerule doDaylightCycle false");
             PlayerClasses.assign(p, PlayerClass.MONARCH);
             MonarchManager.setLevel(p, 100);
+            com.moonDark.player.tree.PlayerTree.grant(p, com.moonDark.player.tree.PlayerTreeNode.DOMAIN);
         });
         r.waitTicks(40);
 

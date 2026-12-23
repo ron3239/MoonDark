@@ -52,6 +52,14 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue UNLOCK_CASTLING_LEVEL;
     public static final ModConfigSpec.IntValue UNLOCK_AMULET_LEVEL;
     public static final ModConfigSpec.IntValue UNLOCK_ULTIMATES_LEVEL;
+    public static final ModConfigSpec.IntValue UNLOCK_SLASHES_LEVEL;
+    public static final ModConfigSpec.IntValue UNLOCK_SOUL_HARVEST_LEVEL;
+    public static final ModConfigSpec.IntValue UNLOCK_DISSOLVE_LEVEL;
+    public static final ModConfigSpec.DoubleValue SLASH_DAMAGE;
+    public static final ModConfigSpec.DoubleValue SLASH_DISTANCE;
+    public static final ModConfigSpec.DoubleValue SOUL_HARVEST_AURA;
+    public static final ModConfigSpec.IntValue SOUL_HARVEST_COOLDOWN_CUT;
+    public static final ModConfigSpec.IntValue DISSOLVE_TICKS;
     public static final ModConfigSpec.DoubleValue SWORD_BONUS_BASE;
     public static final ModConfigSpec.DoubleValue SWORD_BONUS_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue SWORD_NIGHT_BONUS;
@@ -178,21 +186,38 @@ public final class MoonDarkConfig {
         DEFENSE_HEALTH_PER_LEVEL = b.comment("Доп. здоровье за уровень. TODO(balance)").defineInRange("healthPerLevel", 0.2, 0.0, 10.0);
         DEFENSE_REGEN_PER_LEVEL = b.comment("Регенерация здоровья в секунду за уровень. TODO(balance)")
                 .defineInRange("regenPerLevel", 0.01, 0.0, 10.0);
-        AURA_BASE = b.comment("Аура (В31): лимит поглощения = auraBase + auraPerLevel × уровень")
-                .defineInRange("auraBase", 4.0, 0.0, 1000.0);
-        AURA_PER_LEVEL = b.defineInRange("auraPerLevel", 0.4, 0.0, 100.0);
-        AURA_REGEN_PER_SECOND = b.comment("Восстановление ауры в секунду. TODO(balance)")
-                .defineInRange("auraRegenPerSecond", 2.0, 0.0, 1000.0);
+        // Имена ключей новые (правки 4): в старых файлах конфига остались бы прежние 4 + 0,4 × уровень и 2/с
+        AURA_BASE = b.comment("Аура: вместимость после пробуждения (узлы «Запас ауры» прибавляют сверху)")
+                .defineInRange("auraCapacity", 10.0, 0.0, 1000.0);
+        AURA_PER_LEVEL = b.comment("Прибавка вместимости ауры за уровень Монарха; 0 — растёт только деревом")
+                .defineInRange("auraCapacityPerLevel", 0.0, 0.0, 100.0);
+        AURA_REGEN_PER_SECOND = b.comment("Восстановление ауры в секунду (до правок 4 было 2). TODO(balance)")
+                .defineInRange("auraRecoveryPerSecond", 0.5, 0.0, 1000.0);
         AURA_COOLDOWN_TICKS = b.comment("КД ауры после пробития, тики (В31: 30 с)").defineInRange("auraCooldownTicks", 600, 0, 72000);
         AMULET_COOLDOWN_TICKS = b.comment("КД амулета, тики (В30: 120 с)").defineInRange("amuletCooldownTicks", 2400, 0, 720000);
         AMULET_PAY_FRACTION = b.comment("Сколько максимального здоровья платит игрок за смертельный удар (геймкарта: 25%)")
                 .defineInRange("amuletPayFraction", 0.25, 0.0, 1.0);
         b.pop();
-        b.comment("Ранги: с какого уровня открываются возможности (геймкарта: рокировка ~5, амулет ~15, ульты от 20)")
+        b.comment("С какого уровня Монарха можно изучить способность в дереве развития (рокировка ~5, амулет ~15);",
+                        "ultimates — групповые ульты, открываются уровнем")
                 .push("unlocks");
         UNLOCK_CASTLING_LEVEL = b.defineInRange("castling", 5, 1, 100);
         UNLOCK_AMULET_LEVEL = b.defineInRange("amulet", 15, 1, 100);
         UNLOCK_ULTIMATES_LEVEL = b.defineInRange("ultimates", 20, 1, 100);
+        UNLOCK_SOUL_HARVEST_LEVEL = b.defineInRange("soulHarvest", 25, 1, 100);
+        UNLOCK_DISSOLVE_LEVEL = b.defineInRange("dissolve", 25, 1, 100);
+        UNLOCK_SLASHES_LEVEL = b.defineInRange("slashes", 30, 1, 100);
+        b.pop();
+        b.comment("Способности дерева развития").push("treeAbilities");
+        SLASH_DAMAGE = b.comment("«Разрезы»: урон — доля урона удара мечом. TODO(balance)")
+                .defineInRange("slashDamage", 0.5, 0.0, 10.0);
+        SLASH_DISTANCE = b.comment("«Разрезы»: как далеко уходит разрез, блоки").defineInRange("slashDistance", 2.0, 0.5, 16.0);
+        SOUL_HARVEST_AURA = b.comment("«Жатва душ»: сколько ауры возвращает убийство. TODO(balance)")
+                .defineInRange("soulHarvestAura", 2.0, 0.0, 100.0);
+        SOUL_HARVEST_COOLDOWN_CUT = b.comment("«Жатва душ»: на сколько тиков убийство сокращает перезарядку пробитой ауры")
+                .defineInRange("soulHarvestCooldownCut", 60, 0, 72000);
+        DISSOLVE_TICKS = b.comment("«Растворение»: сколько тиков игрок невидим и быстр после пробития ауры")
+                .defineInRange("dissolveTicks", 80, 0, 20 * 60);
         b.pop();
         b.comment("Меч «Чёрная Луна»: доп. урон Монарха = bonusBase + bonusPerLevel × уровень").push("sword");
         SWORD_BONUS_BASE = b.defineInRange("bonusBase", 3.0, 0.0, 1000.0);
@@ -369,8 +394,8 @@ public final class MoonDarkConfig {
         b.pop();
 
         b.comment("Владения Монарха: личное измерение moon_dark:domain (геймкарта, раздел 8)").push("domain");
-        DOMAIN_UNLOCK_LEVEL = b.comment("С какого уровня Монарха открываются владения и Замок")
-                .defineInRange("unlockLevel", 10, 1, 1000);
+        DOMAIN_UNLOCK_LEVEL = b.comment("С какого уровня Монарха в дереве развития можно изучить «Владения»")
+                .defineInRange("treeLevel", 20, 1, 100);
         DOMAIN_PLOT_SPACING = b.comment("Расстояние между участками Монархов в измерении, блоки")
                 .defineInRange("plotSpacing", 1024, 128, 1 << 20);
         DOMAIN_PLOT_RADIUS = b.comment("Радиус острова участка, блоки (размер базы растёт с Замком — позже)")

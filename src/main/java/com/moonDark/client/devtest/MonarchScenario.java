@@ -35,12 +35,13 @@ final class MonarchScenario {
         r.server("стать Монархом 60 уровня", p -> {
             PlayerClasses.assign(p, PlayerClass.MONARCH);
             MonarchManager.setLevel(p, 60);
+            com.moonDark.player.tree.PlayerTree.grant(p, com.moonDark.player.tree.PlayerTreeNode.AURA);
             p.setGameMode(GameType.SURVIVAL);
             // Воины — Monster: на «Мирной» сложности игра их удаляет
             p.server.setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
             p.teleportTo(0.5, -60, 0.5);
         });
-        r.expect("аура набирается", 200, p -> p.getAbsorptionAmount() > 10, MonarchScenario::state);
+        r.expect("аура набирается до 10", 500, p -> p.getAbsorptionAmount() > 9.99F && p.getMaxAbsorption() == 10, MonarchScenario::state);
         r.expect("броня и здоровье от уровня", 40, p -> p.getAttributeValue(Attributes.ARMOR) >= 11.9
                 && p.getMaxHealth() >= 31.9, MonarchScenario::state);
         r.client("вид от третьего лица", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));

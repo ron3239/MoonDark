@@ -5,6 +5,8 @@ import com.moonDark.attachment.ModAttachments;
 import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.item.Items;
+import com.moonDark.player.tree.PlayerTree;
+import com.moonDark.player.tree.PlayerTreeNode;
 import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.stats.ArmyManager;
 import net.minecraft.core.Holder;
@@ -37,13 +39,13 @@ import java.util.List;
  * Порядок получения урона: <b>броня → аура → здоровье → амулет</b>.
  * <ul>
  *     <li><b>Броня и здоровье</b> — модификаторы атрибутов от уровня, скин виден.</li>
- *     <li><b>Аура</b> — поглощение (ванильное absorption) с лимитом 4 + 0,4 × уровень (В31).
- *     Восстанавливается со временем; пробитая аура уходит в КД.</li>
+ *     <li><b>Аура</b> — поглощение (ванильное absorption): 10 единиц после пробуждения «Ауры» в дереве
+ *     развития плюс узлы запаса. Медленно восстанавливается; пробитая аура уходит в КД.</li>
  *     <li><b>Здоровье</b> — регенерация от уровня.</li>
  *     <li><b>Амулет</b> (Оковы смирения в слоте Curios) — смертельный удар при ауре в КД:
  *     игрок платит 25% максимального здоровья, остаток принимают коллекционные воины в мире,
  *     начиная с самого крепкого; лишнее переходит к следующим, если воинов нет — к игроку.
- *     При здоровье ≤ 25% оплатить нельзя. Работает с уровня unlocks.amulet.</li>
+ *     При здоровье ≤ 25% оплатить нельзя. Работает, когда «Амулет» изучен в дереве развития.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = MoonDark.MOD_ID)
@@ -106,9 +108,26 @@ public final class MonarchDefense {
         return MoonDarkConfig.DEFENSE_HEALTH_PER_LEVEL.get() * level;
     }
 
-    /** Лимит ауры (В31): base + perLevel × уровень. */
+    /** Вместимость пробуждённой ауры без узлов дерева: base + perLevel × уровень. */
     public static double auraLimit(int level) {
         return MoonDarkConfig.AURA_BASE.get() + MoonDarkConfig.AURA_PER_LEVEL.get() * level;
+    }
+
+    /** Вместимость ауры игрока с узлами дерева; 0 — «Аура» не пробуждена. */
+    public static double auraLimit(Player player) {
+        if (!PlayerTree.has(player, PlayerTreeNode.AURA)) return 0;
+        return auraLimit(PlayerTree.stats(player).getLevel()) + PlayerTree.auraBonus(player);
+    }
+
+    /** «Жатва душ»: вернуть часть ауры и сократить перезарядку пробитой. */
+    public static void restoreAura(Player player, float amount, int cooldownCut) {
+        State state = state(player);
+        if (isAuraOnCooldown(player)) {
+            state.auraCooldownUntil -= cooldownCut;
+            return;
+        }
+        float max = (float) auraLimit(player);
+        if (player.getAbsorptionAmount() < max) player.setAbsorptionAmount(Math.min(max, player.getAbsorptionAmount() + amount));
     }
 
     public static boolean isAuraOnCooldown(Player player) {
@@ -122,17 +141,25 @@ public final class MonarchDefense {
         Player player = event.getEntity();
         if (player.level().isClientSide) return;
         boolean monarch = PlayerClasses.isMonarch(player);
-        int level = MonarchManager.get(player).getLevel();
+        MonarchStats stats = MonarchManager.get(player);
+        int level = stats.getLevel();
+        boolean awake = monarch && stats.hasNode(PlayerTreeNode.AURA);
 
         if (player.tickCount % 20 == 0) {
             applyModifier(player, Attributes.ARMOR, ARMOR_ID, monarch ? armor(level) : 0);
             applyModifier(player, Attributes.MAX_HEALTH, HEALTH_ID, monarch ? bonusHealth(level) : 0);
-            applyModifier(player, Attributes.MAX_ABSORPTION, AURA_ID, monarch ? auraLimit(level) : 0);
+            applyModifier(player, Attributes.MAX_ABSORPTION, AURA_ID, awake ? auraLimit(level) : 0);
             if (monarch && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
-                player.heal((float) (MoonDarkConfig.DEFENSE_REGEN_PER_LEVEL.get() * level));
+                player.heal((float) (MoonDarkConfig.DEFENSE_REGEN_PER_LEVEL.get() * level
+                        + stats.treeSum(PlayerTreeNode.Effect.REGEN)));
             }
         }
         if (!monarch) return;
+        // Аура не пробуждена: ни запаса, ни перезарядки — только HUD
+        if (!awake) {
+            if (player.tickCount % 20 == 0 && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) sendHud(serverPlayer);
+            return;
+        }
 
         State state = state(player);
         float absorption = player.getAbsorptionAmount();
@@ -142,9 +169,10 @@ public final class MonarchDefense {
             state.auraCooldownUntil = now + MoonDarkConfig.AURA_COOLDOWN_TICKS.get();
             player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK,
                     SoundSource.PLAYERS, 1.0F, 0.6F);
+            if (player instanceof net.minecraft.server.level.ServerPlayer broken) com.moonDark.player.tree.TreeAbilities.onAuraBroken(broken);
         }
         if (now >= state.auraCooldownUntil && player.isAlive()) {
-            float max = (float) (auraLimit(level) + com.moonDark.player.tree.PlayerTree.auraBonus(player)); // + «Глубокая аура»
+            float max = (float) (auraLimit(level) + PlayerTree.auraBonus(player)); // + узлы запаса ауры
             if (absorption < max) {
                 player.setAbsorptionAmount(Math.min(max,
                         absorption + MoonDarkConfig.AURA_REGEN_PER_SECOND.get().floatValue() / 20F));
@@ -190,7 +218,7 @@ public final class MonarchDefense {
         float damage = event.getNewDamage();
         if (damage < player.getHealth()) return; // не смертельно
         if (!PlayerClasses.isMonarch(player) || !hasAmulet(player)) return;
-        if (MonarchManager.get(player).getLevel() < MoonDarkConfig.UNLOCK_AMULET_LEVEL.get()) return;
+        if (!PlayerTree.has(player, PlayerTreeNode.AMULET)) return;
         // Амулет — после ауры: пока аура цела, он не нужен
         if (!isAuraOnCooldown(player) && player.getAbsorptionAmount() > 0.01F) return;
         State state = state(player);

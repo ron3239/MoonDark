@@ -92,16 +92,20 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
                 target.hurt(target.damageSources().magic(), nightBonus());
             }
 
-            if (target.getHealth() <= 0) {
-                ShadowStats.addShadowKill(player);
-                ShadowAbilitiesSword.onKill(player, target);
-            }
+            if (target.getHealth() <= 0) onKill(player, target);
 
             ShadowAbilitiesSword.orderShadowsToAttack(player, target);
         }
 
         return result;
     }
+
+    /** Монарх убил этим мечом (ударом или «Разрезом»): счётчик и попытка взлома. */
+    public static void onKill(Player player, LivingEntity target) {
+        ShadowStats.addShadowKill(player);
+        ShadowAbilitiesSword.onKill(player, target);
+    }
+
     // ===== АНИМАЦИЯ УДЕРЖАНИЯ (КАК ЛУК) =====
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {

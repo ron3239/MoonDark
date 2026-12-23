@@ -46,6 +46,22 @@ public final class JeiBridge {
         return false;
     }
 
+    /** Открыть рецепты предмета или, при {@code uses}, где он применяется. */
+    public static boolean open(ItemStack stack, boolean uses) {
+        return runtime != null && show(stack, uses ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT);
+    }
+
+    /** Открыть страницы нашего вида рецептов: {@code forge}, {@code transmute} или {@code multiblock}. */
+    public static boolean openCategory(String path) {
+        if (runtime == null) return false;
+        for (var type : List.of(MoonDarkJeiPlugin.FORGE, MoonDarkJeiPlugin.TRANSMUTE, MoonDarkJeiPlugin.MULTIBLOCK)) {
+            if (!type.getUid().getPath().equals(path)) continue;
+            runtime.getRecipesGui().showTypes(List.of(type));
+            return true;
+        }
+        return false;
+    }
+
     private static boolean show(ItemStack stack, RecipeIngredientRole role) {
         IFocusFactory focus = runtime.getJeiHelpers().getFocusFactory();
         runtime.getRecipesGui().show(focus.createFocus(role, VanillaTypes.ITEM_STACK, stack.copyWithCount(1)));

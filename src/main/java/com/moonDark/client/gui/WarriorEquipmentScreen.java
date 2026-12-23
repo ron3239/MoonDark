@@ -81,7 +81,8 @@ public class WarriorEquipmentScreen extends AbstractContainerScreen<WarriorEquip
                 }
             }
             graphics.enableScissor(x + 28, y + 17, x + 148, y + 91);
-            WarriorPreview.render(graphics, preview, x + 88, y + 86, 62, 30);
+            // Воин и маг мода выше своего хитбокса: в полный размер голова уходит за рамку
+            WarriorPreview.render(graphics, preview, x + 88, y + 86, preview instanceof com.moonDark.entity.ShadowEntity ? 50 : 62, 30);
             graphics.disableScissor();
         }
     }

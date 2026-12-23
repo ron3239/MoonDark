@@ -1,74 +1,44 @@
 package com.moonDark.player.tree;
 
+import com.moonDark.config.MoonDarkConfig;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.IntSupplier;
 
 /**
- * Узлы дерева развития Монарха (правки 8: настоящее дерево с ветвями и развилками).
+ * Узел дерева развития Монарха (правки 4, «Переработка дерева развития»).
  * <p>
- * Дерево растёт слева направо от «Сердца тени»: столбец — глубина, строка — место по вертикали.
- * Три ствола — Натиск и Охота сверху, Тень и Легион посередине, Оборона снизу. Узел открывается,
- * когда <b>все</b> его родители вложены до конца; у ключевых узлов родителей два-три — нужно
- * вкладываться в несколько направлений. Некоторые прибавки встречаются дважды: «Сила II»,
- * «Ширь легиона II» и т. п. дальше по другим ветвям.
- * <p>
- * Цена ранга — 1, 2 или 3 очка. Полная стоимость дерева равна очкам на 100 уровне
- * ({@link PlayerTree#totalPoints(int)}: по очку за уровень и ещё очко за каждые 10 уровней) —
- * к 100 уровню Монарх может собрать всё (проверяется игровым тестом).
+ * Один узел — одно изучение: рангов нет, каждое следующее улучшение — свой узел со своим id, ценой и
+ * описанием («Здоровье I», «Здоровье II»…). Узел открывается, когда изучены <b>все</b> его родители.
+ * <ul>
+ *     <li>Центр — «Аура»: очков не стоит, пробуждается предметом ({@link com.moonDark.item.AuraCoreItem}).
+ *     Все ветви начинаются от неё.</li>
+ *     <li>Пять ветвей: Урон, Охота, Тень, Защита, Армия. Каждая заканчивается способностью.</li>
+ *     <li>Между соседними ветвями — узлы-перемычки: родители в обеих ветвях.</li>
+ *     <li>«Владения» стоят отдельно и ни с чем не связаны: нужны только уровень и очки.</li>
+ * </ul>
+ * Полная цена дерева равна очкам на 100 уровне ({@link PlayerTree#totalPoints(int)}) — проверяется
+ * игровым тестом. Место узла задано в полярной раскладке: ветвь — направление, цепочка — полоса в ней.
  */
-public enum PlayerTreeNode {
-    // ===== Корень =====
-    HEART("heart", Branch.SHADOW, Effect.MAX_HEALTH, 1, 2.0, 1, 0, 3, "minecraft:heart_of_the_sea"),
+public final class PlayerTreeNode {
 
-    // ===== Натиск и Охота (верхний ствол) =====
-    STRENGTH("strength", Branch.ASSAULT, Effect.MELEE_DAMAGE, 5, 0.03, 1, 1, 1, "minecraft:iron_sword", "heart"),
-    FEROCITY("ferocity", Branch.ASSAULT, Effect.ATTACK_SPEED, 4, 0.05, 1, 2, 0, "minecraft:golden_sword", "strength"),
-    HARVEST("harvest", Branch.HUNT, Effect.XP, 5, 0.08, 1, 2, 2, "minecraft:experience_bottle", "strength"),
-    STRENGTH_II("strength_ii", Branch.ASSAULT, Effect.MELEE_DAMAGE, 5, 0.03, 1, 3, 0, "minecraft:diamond_sword", "ferocity"),
-    INSTINCT("instinct", Branch.HUNT, Effect.HACK, 4, 0.0625, 1, 3, 2, "minecraft:echo_shard", "harvest"),
-    EXECUTION("execution", Branch.HUNT, Effect.EXECUTION, 3, 0.10, 2, 4, 1, "minecraft:netherite_axe", "strength_ii", "instinct"),
-    LIFESTEAL("lifesteal", Branch.ASSAULT, Effect.LIFESTEAL, 3, 0.03, 2, 5, 0, "minecraft:ghast_tear", "execution"),
-    INSTINCT_II("instinct_ii", Branch.HUNT, Effect.HACK, 4, 0.0625, 1, 5, 2, "minecraft:sculk_catalyst", "execution"),
-    MONARCH_BLADE("monarch_blade", Branch.ASSAULT, Effect.MELEE_DAMAGE, 1, 0.10, 3, 6, 1, "minecraft:netherite_sword", "lifesteal", "instinct_ii"),
-
-    // ===== Тень и Легион (средний ствол) =====
-    LEGION_SIZE("legion_size", Branch.LEGION, Effect.ARMY_LIMIT, 2, 1.0, 1, 1, 3, "minecraft:ender_chest", "heart"),
-    SHADOW_FLESH("shadow_flesh", Branch.LEGION, Effect.WARRIOR_HEALTH, 4, 0.025, 1, 2, 3, "minecraft:bone", "legion_size"),
-    SHADOW_BLADE("shadow_blade", Branch.LEGION, Effect.WARRIOR_DAMAGE, 5, 0.02, 1, 3, 3, "minecraft:stone_sword", "shadow_flesh"),
-    LEGION_SIZE_II("legion_size_ii", Branch.LEGION, Effect.ARMY_LIMIT, 2, 1.0, 2, 4, 3, "minecraft:shulker_box", "shadow_blade"),
-    SHADOW_FLESH_II("shadow_flesh_ii", Branch.LEGION, Effect.WARRIOR_HEALTH, 5, 0.02, 1, 5, 3, "minecraft:bone_block", "legion_size_ii"),
-    SHADOW_BLADE_II("shadow_blade_ii", Branch.LEGION, Effect.WARRIOR_DAMAGE, 5, 0.02, 1, 5, 4, "minecraft:netherite_scrap", "legion_size_ii"),
-    LEGION_LORD("legion_lord", Branch.LEGION, Effect.ARMY_LIMIT, 1, 1.0, 3, 6, 3, "minecraft:wither_skeleton_skull", "shadow_flesh_ii", "shadow_blade_ii"),
-
-    // ===== Оборона (нижний ствол) =====
-    VITALITY("vitality", Branch.FORTITUDE, Effect.MAX_HEALTH, 5, 2.0, 1, 1, 5, "minecraft:golden_apple", "heart"),
-    SWIFTNESS("swiftness", Branch.SHADOW, Effect.MOVE_SPEED, 4, 0.05, 1, 2, 4, "minecraft:feather", "vitality"),
-    TOUGHNESS("toughness", Branch.FORTITUDE, Effect.TOUGHNESS, 4, 1.0, 1, 2, 6, "minecraft:iron_chestplate", "vitality"),
-    QUICK_RETURN("quick_return", Branch.SHADOW, Effect.COOLDOWN, 4, 0.10, 1, 3, 4, "minecraft:clock", "swiftness"),
-    VITALITY_II("vitality_ii", Branch.FORTITUDE, Effect.MAX_HEALTH, 4, 2.0, 1, 3, 6, "minecraft:enchanted_golden_apple", "toughness"),
-    DEEP_AURA("deep_aura", Branch.SHADOW, Effect.AURA, 5, 2.0, 1, 4, 5, "minecraft:amethyst_shard", "quick_return", "vitality_ii"),
-    STEADFAST("steadfast", Branch.FORTITUDE, Effect.KNOCKBACK, 3, 0.15, 2, 5, 6, "minecraft:shield", "deep_aura"),
-    BASTION("bastion", Branch.FORTITUDE, Effect.TOUGHNESS, 1, 2.0, 3, 6, 5, "minecraft:netherite_chestplate", "steadfast", "deep_aura"),
-
-    // ===== Вершина: нужны все три ключевых узла =====
-    VOID_CROWN("void_crown", Branch.CROWN, Effect.WARRIOR_HEALTH, 1, 0.05, 3, 7, 3, "minecraft:dragon_head",
-            "monarch_blade", "legion_lord", "bastion") {
-        @Override
-        public Effect secondEffect() {
-            return Effect.WARRIOR_DAMAGE;
-        }
-    };
-
-    /** Ствол — цвет и подпись в окне. */
+    /** Ветвь: цвет и направление от центра в градусах (0 — вправо, по часовой стрелке). */
     public enum Branch {
-        ASSAULT(0xFFE07050), HUNT(0xFF70C090), LEGION(0xFFB080FF), SHADOW(0xFF80A0E0), FORTITUDE(0xFFE0B050), CROWN(0xFFFFE070);
+        CORE(0xFFC9A6FF, 0), DAMAGE(0xFFE8604C, -18), HUNT(0xFF6CCB8C, 54), SHADOW(0xFF7FA4F0, 126),
+        DEFENSE(0xFFE6B84E, 198), ARMY(0xFFB57BFF, 270), DOMAIN(0xFF58D6D0, 90);
 
         private final int color;
+        private final double angle;
 
-        Branch(int color) {
+        Branch(int color, double degrees) {
             this.color = color;
+            this.angle = Math.toRadians(degrees);
         }
 
         public String id() {
@@ -78,12 +48,16 @@ public enum PlayerTreeNode {
         public int color() {
             return color;
         }
+
+        public double angle() {
+            return angle;
+        }
     }
 
-    /** Что даёт ранг. Одна прибавка может быть у нескольких узлов — они складываются. */
+    /** Что прибавляет узел. Одинаковые прибавки разных узлов складываются. */
     public enum Effect {
-        MELEE_DAMAGE(true), ATTACK_SPEED(true), LIFESTEAL(true), MAX_HEALTH(false), TOUGHNESS(false),
-        KNOCKBACK(false), MOVE_SPEED(true), COOLDOWN(true), AURA(false), XP(true), EXECUTION(true), HACK(true),
+        MELEE_DAMAGE(true), ATTACK_SPEED(true), LIFESTEAL(true), MAX_HEALTH(false), ARMOR(false), TOUGHNESS(false),
+        REGEN(false), KNOCKBACK(true), MOVE_SPEED(true), COOLDOWN(true), AURA(false), XP(true), EXECUTION(true), HACK(true),
         WARRIOR_HEALTH(true), WARRIOR_DAMAGE(true), ARMY_LIMIT(false);
 
         private final boolean percent;
@@ -101,31 +75,186 @@ public enum PlayerTreeNode {
         }
     }
 
-    private final String id;
-    private final Branch branch;
-    private final Effect effect;
-    private final int maxRank;
-    private final double perRank;
-    private final int cost;
-    private final int col;
-    private final int row;
-    private final String icon;
-    private final String[] parentIds;
-    private List<PlayerTreeNode> parents;
+    private static final Map<String, PlayerTreeNode> BY_ID = new LinkedHashMap<>();
+    private static final List<PlayerTreeNode> ALL = new ArrayList<>();
 
-    PlayerTreeNode(String id, Branch branch, Effect effect, int maxRank, double perRank, int cost, int col, int row,
-                   String icon, String... parentIds) {
-        this.id = id;
+    private final String id;
+    private final String nameKey;
+    /** Номер в цепочке; 0 — узел без номера. */
+    private final int number;
+    private final Branch branch;
+    private final int cost;
+    private final IntSupplier level;
+    private final String icon;
+    private final boolean ability;
+    private final Map<Effect, Double> effects = new EnumMap<>(Effect.class);
+    private final List<PlayerTreeNode> parents = new ArrayList<>();
+    private final float x;
+    private final float y;
+
+    private PlayerTreeNode(String nameKey, int number, Branch branch, int cost, IntSupplier level, String icon, boolean ability,
+                           float x, float y) {
+        this.id = number > 0 ? nameKey + "_" + number : nameKey;
+        this.nameKey = nameKey;
+        this.number = number;
         this.branch = branch;
-        this.effect = effect;
-        this.maxRank = maxRank;
-        this.perRank = perRank;
         this.cost = cost;
-        this.col = col;
-        this.row = row;
+        this.level = level;
         this.icon = icon;
-        this.parentIds = parentIds;
+        this.ability = ability;
+        this.x = x;
+        this.y = y;
+        ALL.add(this);
+        if (BY_ID.put(id, this) != null) throw new IllegalStateException("Повтор узла дерева: " + id);
     }
+
+    // ===== Раскладка =====
+
+    /** Расстояние от центра до первого узла ветви и между узлами цепочки, единицы холста дерева. */
+    private static final float FIRST = 38, STEP = 21, LANE = 21;
+
+    private static float px(Branch b, double step, double lane) {
+        double r = FIRST + (step - 1) * STEP;
+        return (float) (Math.cos(b.angle) * r - Math.sin(b.angle) * lane * LANE);
+    }
+
+    private static float py(Branch b, double step, double lane) {
+        double r = FIRST + (step - 1) * STEP;
+        return (float) (Math.sin(b.angle) * r + Math.cos(b.angle) * lane * LANE);
+    }
+
+    private static final IntSupplier NO_LEVEL = () -> 0;
+
+    /**
+     * Цепочка одинаковых улучшений: {@code count} узлов подряд, каждый следующий требует предыдущий.
+     * Первый узел цепочки требует {@code root}; место — полоса {@code lane}, начиная с {@code step}.
+     */
+    private static PlayerTreeNode[] chain(Branch branch, String key, String icon, int count, PlayerTreeNode root,
+                                          double step, double lane, Object... effects) {
+        PlayerTreeNode[] out = new PlayerTreeNode[count];
+        PlayerTreeNode prev = root;
+        for (int i = 0; i < count; i++) {
+            out[i] = new PlayerTreeNode(key, i + 1, branch, 1, NO_LEVEL, icon, false,
+                    px(branch, step + i, lane), py(branch, step + i, lane)).effects(effects).needs(prev);
+            prev = out[i];
+        }
+        return out;
+    }
+
+    /** Способность в конце ветви. */
+    private static PlayerTreeNode ability(Branch branch, String key, String icon, IntSupplier level, double step, double lane,
+                                          PlayerTreeNode... parents) {
+        return new PlayerTreeNode(key, 0, branch, 3, level, icon, true, px(branch, step, lane), py(branch, step, lane)).needs(parents);
+    }
+
+    /** Перемычка между соседними ветвями {@code a} и {@code b} (по часовой стрелке). */
+    private static PlayerTreeNode bridge(Branch a, String key, String icon, PlayerTreeNode one, PlayerTreeNode two, Object... effects) {
+        double angle = a.angle + Math.toRadians(36);
+        double r = 112;
+        return new PlayerTreeNode(key, 0, a, 2, NO_LEVEL, icon, false, (float) (Math.cos(angle) * r), (float) (Math.sin(angle) * r))
+                .effects(effects).needs(one, two);
+    }
+
+    private PlayerTreeNode effects(Object... pairs) {
+        for (int i = 0; i < pairs.length; i += 2) effects.put((Effect) pairs[i], ((Number) pairs[i + 1]).doubleValue());
+        return this;
+    }
+
+    private PlayerTreeNode needs(PlayerTreeNode... nodes) {
+        Collections.addAll(parents, nodes);
+        return this;
+    }
+
+    /** Уровень из общего конфига; пока конфиг не загружен — значение по умолчанию. */
+    private static IntSupplier level(java.util.function.Supplier<net.neoforged.neoforge.common.ModConfigSpec.IntValue> value) {
+        return () -> {
+            try {
+                return value.get().get();
+            } catch (IllegalStateException notLoaded) {
+                return value.get().getDefault();
+            }
+        };
+    }
+
+    // ===== Узлы =====
+
+    /** Прибавка здоровья одного узла (правки 4: «10 узлов на каждый по 0.25 хп»). */
+    public static final double HEALTH_PER_NODE = 0.25;
+
+    public static final PlayerTreeNode AURA, SLASHES, AMULET, CASTLING, DISSOLVE, SOUL_HARVEST, DOMAIN;
+
+    static {
+        AURA = new PlayerTreeNode("aura", 0, Branch.CORE, 0, NO_LEVEL, "moon_dark:aura_core", true, 0, 0);
+
+        // ===== Урон: меч игрока → «Разрезы» =====
+        Branch b = Branch.DAMAGE;
+        PlayerTreeNode[] damage = chain(b, "damage", "minecraft:iron_sword", 8, AURA, 1, 0, Effect.MELEE_DAMAGE, 0.03);
+        PlayerTreeNode[] speed = chain(b, "attack_speed", "minecraft:golden_sword", 4, damage[1], 3, -1, Effect.ATTACK_SPEED, 0.04);
+        PlayerTreeNode[] execution = chain(b, "execution", "minecraft:netherite_axe", 3, damage[2], 4, 1, Effect.EXECUTION, 0.07);
+        SLASHES = ability(b, "slashes", "minecraft:netherite_sword", level(() -> MoonDarkConfig.UNLOCK_SLASHES_LEVEL), 9.6, 0,
+                damage[7], speed[3], execution[2]);
+
+        // ===== Охота: опыт и взлом → «Жатва душ» =====
+        b = Branch.HUNT;
+        PlayerTreeNode[] xp = chain(b, "xp", "minecraft:experience_bottle", 5, AURA, 1, 0, Effect.XP, 0.08);
+        PlayerTreeNode[] hack = chain(b, "hack", "minecraft:echo_shard", 6, xp[0], 2, 1, Effect.HACK, 0.08);
+        SOUL_HARVEST = ability(b, "soul_harvest", "minecraft:soul_lantern", level(() -> MoonDarkConfig.UNLOCK_SOUL_HARVEST_LEVEL), 8.6, 0.5,
+                xp[4], hack[5]);
+
+        // ===== Тень: скорость, перезарядка, запас ауры → «Растворение» =====
+        b = Branch.SHADOW;
+        PlayerTreeNode[] move = chain(b, "move_speed", "minecraft:feather", 5, AURA, 1, 0, Effect.MOVE_SPEED, 0.03);
+        PlayerTreeNode[] cooldown = chain(b, "cooldown", "minecraft:clock", 5, move[0], 2, -1, Effect.COOLDOWN, 0.08);
+        PlayerTreeNode[] capacity = chain(b, "aura_capacity", "minecraft:amethyst_shard", 5, move[1], 3, 1, Effect.AURA, 1.0);
+        DISSOLVE = ability(b, "dissolve", "minecraft:phantom_membrane", level(() -> MoonDarkConfig.UNLOCK_DISSOLVE_LEVEL), 8.6, 0,
+                move[4], cooldown[4], capacity[4]);
+
+        // ===== Защита: здоровье, броня, регенерация → Амулет =====
+        b = Branch.DEFENSE;
+        PlayerTreeNode[] health = chain(b, "health", "minecraft:golden_apple", 10, AURA, 1, 0, Effect.MAX_HEALTH, HEALTH_PER_NODE);
+        PlayerTreeNode[] armor = chain(b, "armor", "minecraft:iron_chestplate", 6, health[1], 3, -1, Effect.ARMOR, 0.5, Effect.TOUGHNESS, 0.5);
+        PlayerTreeNode[] regen = chain(b, "regen", "minecraft:glistering_melon_slice", 5, health[2], 4, 1, Effect.REGEN, 0.05);
+        chain(b, "steadfast", "minecraft:shield", 2, armor[3], 7, -2, Effect.KNOCKBACK, 0.15);
+        AMULET = ability(b, "amulet", "moon_dark:shackles_of_humility", level(() -> MoonDarkConfig.UNLOCK_AMULET_LEVEL), 11.6, 0,
+                health[9], armor[5], regen[4]);
+
+        // ===== Армия: места, здоровье и урон воинов → Рокировка =====
+        b = Branch.ARMY;
+        PlayerTreeNode[] limit = chain(b, "army_limit", "minecraft:ender_chest", 5, AURA, 1, 0, Effect.ARMY_LIMIT, 1.0);
+        PlayerTreeNode[] flesh = chain(b, "warrior_health", "minecraft:bone", 5, limit[0], 2, -1, Effect.WARRIOR_HEALTH, 0.05);
+        PlayerTreeNode[] blade = chain(b, "warrior_damage", "minecraft:stone_sword", 5, limit[0], 2, 1, Effect.WARRIOR_DAMAGE, 0.05);
+        CASTLING = ability(b, "castling", "minecraft:ender_pearl", level(() -> MoonDarkConfig.UNLOCK_CASTLING_LEVEL), 7.6, 0,
+                limit[4], flesh[4], blade[4]);
+
+        // ===== Перемычки между ветвями =====
+        bridge(Branch.ARMY, "banner", "minecraft:white_banner", blade[2], speed[1], Effect.WARRIOR_DAMAGE, 0.05, Effect.MELEE_DAMAGE, 0.05);
+        bridge(Branch.DAMAGE, "vampirism", "minecraft:ghast_tear", execution[0], xp[2], Effect.LIFESTEAL, 0.06);
+        bridge(Branch.HUNT, "lure", "minecraft:goat_horn", hack[2], cooldown[2], Effect.XP, 0.10, Effect.HACK, 0.10);
+        bridge(Branch.SHADOW, "dense_aura", "minecraft:amethyst_cluster", capacity[1], armor[1], Effect.AURA, 2.0);
+        bridge(Branch.DEFENSE, "one_flesh", "minecraft:nether_star", regen[0], flesh[2], Effect.WARRIOR_HEALTH, 0.05, Effect.REGEN, 0.05);
+
+        // ===== Владения: отдельно, без связей =====
+        DOMAIN = new PlayerTreeNode("domain", 0, Branch.DOMAIN, 5, level(() -> MoonDarkConfig.DOMAIN_UNLOCK_LEVEL),
+                "moon_dark:storage_gate", true, 0, 232);
+    }
+
+    public static List<PlayerTreeNode> values() {
+        return Collections.unmodifiableList(ALL);
+    }
+
+    @Nullable
+    public static PlayerTreeNode byId(String id) {
+        return BY_ID.get(id);
+    }
+
+    /** Полная стоимость дерева в очках. */
+    public static int fullCost() {
+        int sum = 0;
+        for (PlayerTreeNode n : ALL) sum += n.cost;
+        return sum;
+    }
+
+    // ===== Свойства =====
 
     public String id() {
         return id;
@@ -135,67 +264,63 @@ public enum PlayerTreeNode {
         return branch;
     }
 
-    public Effect effect() {
-        return effect;
-    }
-
-    /** Вторая прибавка того же размера (только у вершины); null — нет. */
-    @Nullable
-    public Effect secondEffect() {
-        return null;
-    }
-
-    public int maxRank() {
-        return maxRank;
-    }
-
-    public double perRank() {
-        return perRank;
-    }
-
-    /** Очков за один ранг. */
     public int cost() {
         return cost;
     }
 
-    /** Столбец (глубина) в окне. */
-    public int col() {
-        return col;
-    }
-
-    /** Строка в окне. */
-    public int row() {
-        return row;
+    /** С какого уровня Монарха можно изучить; 0 — с любого. */
+    public int level() {
+        return level.getAsInt();
     }
 
     public String icon() {
         return icon;
     }
 
-    /** Узлы, которые нужно вложить до конца, чтобы открыть этот. */
+    /** Способность (открывает механику), а не прибавка к числу. */
+    public boolean ability() {
+        return ability;
+    }
+
+    /** Номер в цепочке («III» — 3); 0 — без номера. */
+    public int number() {
+        return number;
+    }
+
+    public Map<Effect, Double> effects() {
+        return Collections.unmodifiableMap(effects);
+    }
+
+    public double value(Effect effect) {
+        return effects.getOrDefault(effect, 0.0);
+    }
+
+    /** Узлы, без которых этот не открыть (нужны все). */
     public List<PlayerTreeNode> parents() {
-        if (parents == null) {
-            List<PlayerTreeNode> out = new ArrayList<>();
-            for (String pid : parentIds) out.add(byId(pid));
-            parents = List.copyOf(out);
-        }
-        return parents;
+        return Collections.unmodifiableList(parents);
     }
 
+    /** Место на холсте дерева; центр — (0; 0). */
+    public float x() {
+        return x;
+    }
+
+    public float y() {
+        return y;
+    }
+
+    /** Общее имя цепочки: к нему добавляется номер. */
     public String translationKey() {
-        return "tree.moon_dark." + id;
+        return "tree.moon_dark." + nameKey;
     }
 
-    /** Полная стоимость дерева в очках. */
-    public static int fullCost() {
-        int sum = 0;
-        for (PlayerTreeNode n : values()) sum += n.maxRank * n.cost;
-        return sum;
+    public String roman() {
+        String[] r = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return number < r.length ? r[number] : String.valueOf(number);
     }
 
-    @Nullable
-    public static PlayerTreeNode byId(String id) {
-        for (PlayerTreeNode node : values()) if (node.id.equals(id)) return node;
-        return null;
+    @Override
+    public String toString() {
+        return id;
     }
 }

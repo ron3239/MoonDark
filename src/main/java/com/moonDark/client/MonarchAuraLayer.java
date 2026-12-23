@@ -23,15 +23,16 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  * с уровнем, на максимуме фиолетовый, выключатель в настройках»).
  * <p>
  * Видна у любого игрока, у которого есть модификатор ауры (атрибут синхронизируется)
- * и запас поглощения. Цвет — от голубого на старте к фиолетовому на максимуме.
+ * и запас поглощения. Цвет — от голубого после пробуждения к фиолетовому со всеми узлами запаса.
  */
 public class MonarchAuraLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 
     private static final ResourceLocation SWIRL = ResourceLocation.withDefaultNamespace("textures/entity/creeper/creeper_armor.png");
     private static final ResourceLocation AURA_ID = ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "monarch_aura");
-    /** Лимит ауры на старте и на максимуме (по умолчанию 4,4 и 44): для цвета. */
-    private static final float AURA_MIN = 4.4F;
-    private static final float AURA_MAX = 44F;
+    private static final ResourceLocation AURA_TREE_ID = ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "tree_deep_aura");
+    /** Вместимость ауры после пробуждения и со всеми узлами запаса (10 и 17): для цвета. */
+    private static final float AURA_MIN = 10F;
+    private static final float AURA_MAX = 17F;
 
     public MonarchAuraLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
@@ -48,8 +49,10 @@ public class MonarchAuraLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
         float absorption = player.getAbsorptionAmount();
         if (aura == null || absorption <= 0.01F) return;
 
-        float t = Mth.clamp(((float) aura.amount() - AURA_MIN) / (AURA_MAX - AURA_MIN), 0, 1);
-        float fill = Mth.clamp(absorption / (float) aura.amount(), 0.25F, 1F);
+        AttributeModifier tree = max.getModifier(AURA_TREE_ID);
+        float limit = (float) (aura.amount() + (tree == null ? 0 : tree.amount()));
+        float t = Mth.clamp((limit - AURA_MIN) / (AURA_MAX - AURA_MIN), 0, 1);
+        float fill = Mth.clamp(absorption / limit, 0.25F, 1F);
         int r = (int) (Mth.lerp(t, 90, 160) * fill);
         int g = (int) (Mth.lerp(t, 170, 40) * fill);
         int b = (int) (Mth.lerp(t, 255, 255) * fill);

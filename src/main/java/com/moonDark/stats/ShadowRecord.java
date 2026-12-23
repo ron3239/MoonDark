@@ -107,6 +107,9 @@ public class ShadowRecord {
             if (!template.sourceId().isEmpty()) this.sourceType = template.sourceId();
             if (template.getBaseHealth() > 0) this.maxHealth = template.getBaseHealth();
             if (template.getBaseDamage() > 0) this.attackDamage = template.getBaseDamage();
+            for (var slot : com.moonDark.army.WarriorEquipment.SLOTS) {
+                com.moonDark.army.WarriorEquipment.set(this, slot, template.getItemBySlot(slot), template.registryAccess());
+            }
         }
 
         // Состояние

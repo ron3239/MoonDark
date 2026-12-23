@@ -62,7 +62,7 @@ final class GrowthScenario {
         MonarchStats stats = MonarchManager.get(p);
         StringBuilder sb = new StringBuilder("уровень=").append(stats.getLevel()).append(" вложено=").append(stats.getTreeSpent());
         for (PlayerTreeNode n : PlayerTreeNode.values()) {
-            if (stats.getTreeRank(n) > 0) sb.append(' ').append(n.id()).append('=').append(stats.getTreeRank(n));
+            if (stats.hasNode(n)) sb.append(' ').append(n.id());
         }
         sb.append(String.format(" | урон=%.2f здоровье=%.1f прочность=%.1f скорость=%.3f аура=%.0f",
                 p.getAttributeValue(Attributes.ATTACK_DAMAGE), p.getMaxHealth(), p.getAttributeValue(Attributes.ARMOR_TOUGHNESS),
@@ -124,8 +124,13 @@ final class GrowthScenario {
         return sb.toString();
     }
 
-    private static void invest(PlayerTreeNode node, int times) {
-        PacketDistributor.sendToServer(new ServerboundPlayerTreePacket(node.id(), times));
+    /** Изучить узлы по очереди, как из окна развития. */
+    private static void learn(String... ids) {
+        for (String id : ids) PacketDistributor.sendToServer(new ServerboundPlayerTreePacket(id));
+    }
+
+    private static PlayerTreeNode node(String id) {
+        return java.util.Objects.requireNonNull(PlayerTreeNode.byId(id), id);
     }
 
     static void build(ScenarioRunner r) {
@@ -155,7 +160,7 @@ final class GrowthScenario {
         r.expect("снаряжение перешло в запись, в облике его нет", 5, p -> {
             ShadowRecord rec = record(p);
             return WarriorEquipment.get(rec, EquipmentSlot.MAINHAND, p.registryAccess()).is(Items.IRON_SWORD)
-                    && !rec.getSourceNbt().contains("HandItems");
+                    && (rec.getSourceNbt() == null || !rec.getSourceNbt().contains("HandItems"));
         }, GrowthScenario::equipment);
         r.expect("в записи исходный моб, без двойного бонуса", 5,
                 p -> Math.abs(record(p).getMaxHealth() - 20) < 0.01 && Math.abs(record(p).getAttackDamage() - 3) < 0.01,
@@ -164,46 +169,48 @@ final class GrowthScenario {
         r.expect("призванный воин с мечом из записи", 20, p -> live(p) != null
                 && live(p).getMainHandItem().is(Items.IRON_SWORD), GrowthScenario::equipment);
 
-        // Дерево развития (правки 8): 10 очков на 10 уровне — 9 за уровни и 1 за десятый
-        r.client("вложить очки (часть — запрещённые)", mc -> {
-            invest(PlayerTreeNode.HEART, 1);
-            invest(PlayerTreeNode.STRENGTH, 5);
-            invest(PlayerTreeNode.FEROCITY, 1);
-            invest(PlayerTreeNode.LIFESTEAL, 1);   // нужна «Казнь» до конца — отказ
-            invest(PlayerTreeNode.VITALITY, 3);
-            invest(PlayerTreeNode.TOUGHNESS, 1);   // «Живучесть» не до конца — отказ
-            invest(PlayerTreeNode.SWIFTNESS, 2);   // то же — отказ
+        // Дерево развития (правки 4): центр — Аура, до неё ветви закрыты
+        r.client("ветвь до пробуждения Ауры", mc -> learn("health_1"));
+        r.waitTicks(5);
+        r.expect("без Ауры ничего не изучить", 5, p -> MonarchManager.get(p).getTreeSpent() == 0, GrowthScenario::tree);
+        r.client("окно до пробуждения", mc -> mc.setScreen(new PlayerTreeScreen()));
+        r.waitTicks(10);
+        r.shot("tree_asleep");
+        r.server("Ядро ауры в руке", p -> p.getInventory().setItem(p.getInventory().selected, new ItemStack(com.moonDark.item.Items.AURA_CORE.get())));
+        r.waitTicks(5);
+        r.client("ПКМ Ядром ауры", mc -> {
+            mc.setScreen(null);
+            mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
         });
-        r.expect("дерево игрока: условия и лимит очков", 40, p -> {
+        r.expect("Аура пробуждена, ядро израсходовано", 20, p -> MonarchManager.get(p).hasNode(PlayerTreeNode.AURA)
+                && p.getMainHandItem().isEmpty(), GrowthScenario::tree);
+        // 10 очков на 10 уровне: 9 за уровни и 1 за десятый
+        r.client("изучить узлы (часть — запрещённые)", mc -> learn("armor_1", "damage_1", "damage_1", "damage_2", "damage_3", "attack_speed_1", "damage_5",
+                "health_1", "health_2", "health_3", "armor_1", "regen_1", "health_4", "health_5"));
+        r.expect("дерево: порядок, один узел — одно изучение, лимит очков", 40, p -> {
             MonarchStats st = MonarchManager.get(p);
-            return st.getTreeRank(PlayerTreeNode.STRENGTH) == 5 && st.getTreeRank(PlayerTreeNode.FEROCITY) == 1
-                    && st.getTreeRank(PlayerTreeNode.LIFESTEAL) == 0 && st.getTreeRank(PlayerTreeNode.VITALITY) == 3
-                    && st.getTreeRank(PlayerTreeNode.TOUGHNESS) == 0 && st.getTreeRank(PlayerTreeNode.SWIFTNESS) == 0
-                    && st.getTreeSpent() == 10;
+            return st.getTreeSpent() == 10 && st.hasNode(node("damage_3")) && !st.hasNode(node("damage_5")) && st.hasNode(node("attack_speed_1"))
+                    && st.hasNode(node("health_4")) && st.hasNode(node("armor_1")) && st.hasNode(node("regen_1")) && !st.hasNode(node("health_5"));
         }, GrowthScenario::tree);
-        r.expect("прибавки дерева на игроке", 30, p -> hasModifier(p, Attributes.ATTACK_DAMAGE, "tree_strength", 0.15)
-                && hasModifier(p, Attributes.ATTACK_SPEED, "tree_ferocity", 0.05)
-                && hasModifier(p, Attributes.MAX_HEALTH, "tree_vitality", 8.0), GrowthScenario::tree);
+        r.expect("прибавки дерева на игроке", 30, p -> hasModifier(p, Attributes.ATTACK_DAMAGE, "tree_strength", 0.09)
+                && hasModifier(p, Attributes.ATTACK_SPEED, "tree_ferocity", 0.04)
+                && hasModifier(p, Attributes.MAX_HEALTH, "tree_vitality", 1.0)
+                && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 0.5), GrowthScenario::tree);
         r.server("уровень 20 — ещё 11 очков", p -> MonarchManager.setLevel(p, 20));
         r.waitTicks(5);
-        r.client("ещё очки", mc -> {
-            invest(PlayerTreeNode.VITALITY, 2);
-            invest(PlayerTreeNode.TOUGHNESS, 3);
-            invest(PlayerTreeNode.SWIFTNESS, 4);
-            invest(PlayerTreeNode.QUICK_RETURN, 1);
-            invest(PlayerTreeNode.DEEP_AURA, 1);   // нужны «Зов тени» и «Живучесть II» до конца — отказ
-        });
-        r.expect("закалка, лёгкость, зов тени", 40, p -> {
+        r.client("ещё узлы", mc -> learn("move_speed_1", "move_speed_2", "cooldown_1", "aura_capacity_1", "armor_2", "dense_aura",
+                "aura_capacity_2", "dense_aura", "domain", "health_5"));
+        r.expect("перемычка после обоих родителей, на «Владения» очков не хватило", 40, p -> {
             MonarchStats st = MonarchManager.get(p);
-            return st.getTreeSpent() == 20 && st.getTreeRank(PlayerTreeNode.DEEP_AURA) == 0
-                    && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 3.0)
-                    && hasModifier(p, Attributes.MOVEMENT_SPEED, "tree_swiftness", 0.2)
-                    && Math.abs(com.moonDark.player.tree.PlayerTree.cooldownMultiplier(p) - 0.9) < 1e-6;
+            return st.getTreeSpent() == 19 && st.hasNode(node("dense_aura")) && !st.hasNode(PlayerTreeNode.DOMAIN)
+                    && hasModifier(p, Attributes.MAX_ABSORPTION, "tree_deep_aura", 4.0)
+                    && hasModifier(p, Attributes.MOVEMENT_SPEED, "tree_swiftness", 0.06)
+                    && Math.abs(com.moonDark.player.tree.PlayerTree.cooldownMultiplier(p) - 0.92) < 1e-6;
         }, GrowthScenario::tree);
         r.client("окно развития знает вложения", mc -> {
             PlayerTreeScreen screen = new PlayerTreeScreen();
             mc.setScreen(screen);
-            if (screen.stats().getTreeSpent() == 20 && screen.stats().getLevel() == 20) r.ok("окно развития знает вложения", "20 из 21");
+            if (screen.stats().getTreeSpent() == 19 && screen.stats().getLevel() == 20) r.ok("окно развития знает вложения", "19 из 21");
             else r.fail("окно развития знает вложения", "вложено=" + screen.stats().getTreeSpent() + " уровень=" + screen.stats().getLevel());
             mc.setScreen(null);
         });
@@ -219,8 +226,9 @@ final class GrowthScenario {
             if (cls && army && field == 0) r.ok(name, "воинов на поле=" + field);
             else r.fail(name, "класс=" + cls + " коллекция=" + army + " на поле=" + field);
         });
-        r.expect("после возрождения дерево и прибавки на месте", 40, p -> p.isAlive() && MonarchManager.get(p).getTreeSpent() == 20
-                && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 3.0), GrowthScenario::tree);
+        r.expect("после возрождения дерево и прибавки на месте", 40, p -> p.isAlive() && MonarchManager.get(p).getTreeSpent() == 19
+                && MonarchManager.get(p).hasNode(PlayerTreeNode.AURA)
+                && hasModifier(p, Attributes.ARMOR_TOUGHNESS, "tree_toughness", 1.0), GrowthScenario::tree);
         r.expect("смерть владельца: воин ушёл с поля и восстанавливается", 5, p -> live(p) == null && !record(p).isReady()
                         && record(p).getCooldownTicks() > 20 * 60,
                 p -> "на поле=" + (live(p) != null) + " КД=" + record(p).getCooldownTicks() + " тиков");
@@ -310,9 +318,10 @@ final class GrowthScenario {
         r.waitTicks(10);
         r.shot("tree_ru");
         // Подсказки узлов: самая длинная — у запертого узла с требованием
-        for (PlayerTreeNode node : new PlayerTreeNode[]{PlayerTreeNode.EXECUTION, PlayerTreeNode.LEGION_SIZE, PlayerTreeNode.DEEP_AURA}) {
+        for (PlayerTreeNode node : new PlayerTreeNode[]{PlayerTreeNode.AURA, PlayerTreeNode.SLASHES, node("health_4"), node("banner"), PlayerTreeNode.DOMAIN}) {
             r.client("подсказка " + node.id(), mc -> {
                 if (mc.screen instanceof PlayerTreeScreen screen) {
+                    screen.focus(node, 1);
                     double[] c = screen.nodeCenter(node);
                     cursor(mc, c[0], c[1]);
                 }
@@ -329,7 +338,7 @@ final class GrowthScenario {
                 more = false;
                 for (PlayerTreeNode n : PlayerTreeNode.values()) {
                     if (com.moonDark.player.tree.PlayerTree.state(st, n) == com.moonDark.player.tree.PlayerTree.State.AVAILABLE) {
-                        st.setTreeRank(n, st.getTreeRank(n) + 1);
+                        st.learnNode(n);
                         more = true;
                     }
                 }
@@ -340,17 +349,25 @@ final class GrowthScenario {
             else r.fail("всё дерево на 100 уровне", "вложено " + st.getTreeSpent() + ", свободно " + com.moonDark.player.tree.PlayerTree.freePoints(st));
         });
         r.waitTicks(30);
-        r.client("развитие, всё дерево", mc -> mc.setScreen(new PlayerTreeScreen()));
+        r.client("развитие, всё дерево", mc -> {
+            PlayerTreeScreen screen = new PlayerTreeScreen();
+            mc.setScreen(screen);
+            screen.overview();
+            cursor(mc, 1, 1);
+        });
         r.waitTicks(10);
         r.shot("tree_full");
+        r.client("развитие, центр крупно", mc -> ((PlayerTreeScreen) mc.screen).focus(PlayerTreeNode.AURA, 1.3F));
+        r.waitTicks(4);
+        r.shot("tree_full_centre");
         r.client("подсказка вершины", mc -> {
             if (mc.screen instanceof PlayerTreeScreen screen) {
-                double[] c = screen.nodeCenter(PlayerTreeNode.VOID_CROWN);
+                double[] c = screen.nodeCenter(PlayerTreeNode.AURA);
                 cursor(mc, c[0], c[1]);
             }
         });
         r.waitTicks(5);
-        r.shot("tree_full_tip_crown");
+        r.shot("tree_full_tip_aura");
         r.client("HUD, ru", mc -> {
             mc.setScreen(null);
             cursor(mc, 0, 0);
@@ -427,7 +444,7 @@ final class GrowthScenario {
 
         // Сброс дерева игрока и «Отпустить»: вещи возвращаются
         r.client("сбросить дерево", mc -> PacketDistributor.sendToServer(ServerboundPlayerTreePacket.reset()));
-        r.expect("сброс дерева снимает прибавки", 20, p -> MonarchManager.get(p).getTreeSpent() == 0
+        r.expect("сброс дерева снимает прибавки", 20, p -> MonarchManager.get(p).getTreeSpent() == PlayerTreeNode.DOMAIN.cost()
                 && p.getAttribute(Attributes.ARMOR_TOUGHNESS).getModifier(
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("moon_dark", "tree_toughness")) == null, GrowthScenario::tree);
         r.client("отпустить", mc -> send(ServerboundCollectionEditPacket.Action.RELEASE, ""));

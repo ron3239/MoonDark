@@ -97,6 +97,11 @@ public final class ShadowConversion {
             ShadowEntity template = ShadowEntityFactory.createTemporaryFromMob(original, owner);
             template.setOwner(owner);
             template.setRole(role);
+            // Облик шаблонный, но вещи моба остаются при воине, как и у сохранившего облик
+            for (EquipmentSlot slot : WarriorEquipment.SLOTS) {
+                template.setItemSlot(slot, original.getItemBySlot(slot).copy());
+                template.setDropChance(slot, 0);
+            }
             warrior = template;
         }
         warrior.moveTo(original.getX(), original.getY(), original.getZ(), original.getYRot(), 0);

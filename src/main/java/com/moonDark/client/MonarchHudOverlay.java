@@ -3,6 +3,8 @@ package com.moonDark.client;
 import com.moonDark.MoonDark;
 import com.moonDark.config.MoonDarkClientConfig;
 import com.moonDark.player.MonarchManager;
+import com.moonDark.player.MonarchStats;
+import com.moonDark.player.tree.PlayerTreeNode;
 import com.moonDark.playerclass.PlayerClass;
 import com.moonDark.playerclass.PlayerClasses;
 import net.minecraft.client.DeltaTracker;
@@ -40,22 +42,21 @@ public final class MonarchHudOverlay {
         if (player == null || mc.options.hideGui || !MoonDarkClientConfig.get(MoonDarkClientConfig.SHOW_HUD)) return;
         if (PlayerClasses.getClient(player) != PlayerClass.MONARCH) return;
 
-        int level = MonarchManager.getClientStats(player).getLevel();
+        MonarchStats stats = MonarchManager.getClientStats(player);
         int x = 6;
         int y = g.guiHeight() - 46;
 
         int auraCd = ClientHooks.hudAuraCooldown();
         float aura = player.getAbsorptionAmount();
         float auraMax = player.getMaxAbsorption();
-        Component auraLine = auraCd > 0
+        Component auraLine = !stats.hasNode(PlayerTreeNode.AURA) ? Component.translatable("hud.moon_dark.aura_asleep") : auraCd > 0
                 ? Component.translatable("hud.moon_dark.aura_cooldown", (auraCd + 19) / 20)
                 : Component.translatable("hud.moon_dark.aura", String.format("%.0f", aura), String.format("%.0f", auraMax));
-        line(g, mc, auraLine, x, y, auraCd > 0 ? 0xFF8C7A99 : 0xFFC9A6FF);
+        line(g, mc, auraLine, x, y, auraCd > 0 || !stats.hasNode(PlayerTreeNode.AURA) ? 0xFF8C7A99 : 0xFFC9A6FF);
 
-        int amuletLevel = cfgAmuletLevel();
         // Амулет работает, только когда надет в слот Curios: без него HUD не должен писать «готов»
-        Component amulet = level < amuletLevel
-                ? Component.translatable("hud.moon_dark.amulet_locked", amuletLevel)
+        Component amulet = !stats.hasNode(PlayerTreeNode.AMULET)
+                ? Component.translatable("hud.moon_dark.amulet_locked")
                 : !com.moonDark.player.MonarchDefense.hasAmulet(player)
                 ? Component.translatable("hud.moon_dark.amulet_missing")
                 : ClientHooks.hudAmuletCooldown() > 0
@@ -64,14 +65,6 @@ public final class MonarchHudOverlay {
         line(g, mc, amulet, x, y + 11, 0xFFD8CFE6);
 
         line(g, mc, Component.translatable("hud.moon_dark.warriors", ClientHooks.hudFieldWarriors()), x, y + 22, 0xFFD8CFE6);
-    }
-
-    private static int cfgAmuletLevel() {
-        try {
-            return com.moonDark.config.MoonDarkConfig.UNLOCK_AMULET_LEVEL.get();
-        } catch (IllegalStateException notLoaded) {
-            return com.moonDark.config.MoonDarkConfig.UNLOCK_AMULET_LEVEL.getDefault();
-        }
     }
 
     private static void line(GuiGraphics g, Minecraft mc, Component text, int x, int y, int color) {

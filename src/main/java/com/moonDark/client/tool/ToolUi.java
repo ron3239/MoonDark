@@ -54,9 +54,10 @@ public final class ToolUi {
             int tw = font.width(getMessage());
             float k = Math.min(1, (w - 4F) / tw);
             g.pose().pushPose();
-            g.pose().translate(x + w / 2F, y + h / 2F - 4 * k, 0);
+            // Только целые пиксели: на половине пикселя у букв пропадает верхний ряд
+            g.pose().translate(x + Math.round((w - tw * k) / 2), y + Math.round((h - 8 * k) / 2), 0);
             g.pose().scale(k, k, 1);
-            g.drawString(font, getMessage(), -tw / 2, 0, active ? 0xFFFFFFFF : 0xFF7A7088, false);
+            g.drawString(font, getMessage(), 0, 0, active ? 0xFFFFFFFF : 0xFF7A7088, false);
             g.pose().popPose();
         }
     }

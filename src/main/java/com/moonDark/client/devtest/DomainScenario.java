@@ -188,9 +188,9 @@ final class DomainScenario {
     }
 
     static void build(ScenarioRunner r) {
-        r.server("Монарх 9 уровня с воином на поле", p -> {
+        r.server("Монарх 20 уровня с воином на поле", p -> {
             PlayerClasses.assign(p, PlayerClass.MONARCH);
-            MonarchManager.setLevel(p, 9);
+            MonarchManager.setLevel(p, 20);
             p.teleportTo(p.server.overworld(), HOME.x, HOME.y, HOME.z, 90, 0);
             var army = ArmyManager.getArmy(p);
             army.clearCollection();
@@ -202,19 +202,20 @@ final class DomainScenario {
             army.summonAllEliteAtPlayer(p);
             workerId = army.getAllRecords().iterator().next().getId();
         });
-        r.server("9 уровень: H", Domain::toggle);
-        r.expect("на 9 уровне владения закрыты", 10, p -> p.level().dimension() == Level.OVERWORLD, DomainScenario::state);
+        r.server("узел не изучен: H", Domain::toggle);
+        r.expect("без узла «Владения» вход закрыт", 10, p -> p.level().dimension() == Level.OVERWORLD, DomainScenario::state);
         r.client("курсор в центр, русский язык", mc -> {
             centerCursor(mc);
             mc.getLanguageManager().setSelected("ru_ru");
             mc.reloadResourcePacks();
         });
         r.waitTicks(80);
-        r.server("10 уровень: H", p -> {
-            MonarchManager.setLevel(p, 10);
+        r.server("изучить «Владения», H", p -> {
+            if (!com.moonDark.player.tree.PlayerTree.learn(p, com.moonDark.player.tree.PlayerTreeNode.DOMAIN)) r.fail("узел «Владения»", "не изучается");
+            MonarchManager.syncToClient(p);
             Domain.toggle(p);
         });
-        r.expect("на 10 уровне — сразу режим камеры, тело на площадке над Замком", 40, p -> DomainManager.isDomainLevel(p.level())
+        r.expect("узел изучен — сразу режим камеры, тело на площадке над Замком", 40, p -> DomainManager.isDomainLevel(p.level())
                 && Domain.inRts(p) && p.position().distanceTo(Vec3.atBottomCenterOf(plot(p).center().above(Domain.PARK_HEIGHT))) < 1.5,
                 DomainScenario::state);
         r.expect("клиент: камера сверху, окно владений", 40, p -> DomainRts.active()

@@ -45,6 +45,9 @@ public class Items {
     public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
             MalhorDustItem::new);
 
+    /** Ядро ауры: пробуждает «Ауру» — центр дерева развития. */
+    public static final DeferredItem<AuraCoreItem> AURA_CORE = ITEMS.register("aura_core", AuraCoreItem::new);
+
     /** Тёмная материя: ресурс владений, добывает Шахта (в мире — только иконка склада). */
     public static final DeferredItem<Item> DARK_MATTER = ITEMS.register("dark_matter",
             () -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON)));

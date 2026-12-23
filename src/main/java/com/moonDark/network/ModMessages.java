@@ -22,6 +22,12 @@ public class ModMessages {
                 ServerboundCastlingPacket.STREAM_CODEC,
                 ServerboundCastlingPacket::handle
         );
+        // Взмах мечом мимо («Разрезы»)
+        registrar.playToServer(
+                ServerboundSwingPacket.TYPE,
+                ServerboundSwingPacket.CODEC,
+                ServerboundSwingPacket::handle
+        );
         // Приказ армии из радиального меню
         registrar.playToServer(
                 ServerboundArmyOrderPacket.TYPE,

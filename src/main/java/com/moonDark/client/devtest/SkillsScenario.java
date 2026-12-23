@@ -50,6 +50,7 @@ final class SkillsScenario {
             zombie.moveTo(p.position());
             ArmyManager.getArmy(p).saveToCollection(ShadowConversion.convert(zombie, p));
             zombie.discard();
+            com.moonDark.player.tree.PlayerTree.grant(p, com.moonDark.player.tree.PlayerTreeNode.DOMAIN);
             Domain.enter(p);
         });
         r.expect("Владения", 200, p -> Domain.inRts(p) && Minecraft.getInstance().screen instanceof DomainScreen

@@ -13,13 +13,23 @@ public class MonarchManager {
         return player.getData(ModAttachments.MONARCH_STATS);
     }
 
+    private static CompoundTag clientTag;
+    private static MonarchStats clientStats;
+
+    /**
+     * Синхронизированная копия на клиенте (только чтение). HUD спрашивает её каждый кадр, поэтому она
+     * разбирается один раз на присланный пакет.
+     */
     public static MonarchStats getClientStats(Player player) {
-        MonarchStats stats = new MonarchStats();
         CompoundTag tag = player.getPersistentData().getCompound("MonarchStats");
-        if (!tag.isEmpty()) {
+        if (tag.isEmpty()) return new MonarchStats();
+        if (tag != clientTag) {
+            MonarchStats stats = new MonarchStats();
             stats.load(tag);
+            clientTag = tag;
+            clientStats = stats;
         }
-        return stats;
+        return clientStats;
     }
 
     public static void syncToClient(Player player) {

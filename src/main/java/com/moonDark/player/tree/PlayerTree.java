@@ -18,8 +18,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * Дерево развития игрока (правки 3, п. 4.1–4.3): каждый полученный уровень — одно очко,
- * игрок вкладывает очки в узлы, вложения хранятся в {@link MonarchStats} и переживают смерть.
+ * Дерево развития игрока: каждый полученный уровень — одно очко, игрок изучает на них узлы
+ * ({@link PlayerTreeNode}; один узел — одно изучение), изученное хранится в {@link MonarchStats} и переживают смерть.
  * <p>
  * Уровни пока есть только у Монарха (В10: уровень игрока — уровень его класса), поэтому дерево
  * работает у Монарха. Прибавки не повторяют рост Монарха по уровню (броня, здоровье, регенерация,
@@ -30,11 +30,16 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @EventBusSubscriber(modid = MoonDark.MOD_ID)
 public final class PlayerTree {
 
-    public enum State { LOCKED, AVAILABLE, NO_POINTS, MAXED }
+    /**
+     * LOCKED — не изучены родители (у «Ауры» — не использован предмет), LEVEL — мал уровень,
+     * NO_POINTS — не хватает очков, AVAILABLE — можно изучить, LEARNED — изучен.
+     */
+    public enum State { LOCKED, LEVEL, NO_POINTS, AVAILABLE, LEARNED }
 
     private static final ResourceLocation DAMAGE_ID = id("tree_strength");
     private static final ResourceLocation ATTACK_SPEED_ID = id("tree_ferocity");
     private static final ResourceLocation HEALTH_ID = id("tree_vitality");
+    private static final ResourceLocation ARMOR_ID = id("tree_armor");
     private static final ResourceLocation TOUGHNESS_ID = id("tree_toughness");
     private static final ResourceLocation KNOCKBACK_ID = id("tree_steadfast");
     private static final ResourceLocation SPEED_ID = id("tree_swiftness");
@@ -68,44 +73,46 @@ public final class PlayerTree {
         return Math.max(0, totalPoints(stats) - stats.getTreeSpent());
     }
 
-    /** Открыт, когда все родители вложены до конца. */
+    /** Открыт, когда изучены все родители. */
     public static boolean unlocked(MonarchStats stats, PlayerTreeNode node) {
-        for (PlayerTreeNode parent : node.parents()) {
-            if (stats.getTreeRank(parent) < parent.maxRank()) return false;
-        }
+        for (PlayerTreeNode parent : node.parents()) if (!stats.hasNode(parent)) return false;
         return true;
     }
 
     public static State state(MonarchStats stats, PlayerTreeNode node) {
-        if (stats.getTreeRank(node) >= node.maxRank()) return State.MAXED;
-        if (!unlocked(stats, node)) return State.LOCKED;
+        if (stats.hasNode(node)) return State.LEARNED;
+        if (node == PlayerTreeNode.AURA || !unlocked(stats, node)) return State.LOCKED;
+        if (stats.getLevel() < node.level()) return State.LEVEL;
         return freePoints(stats) >= node.cost() ? State.AVAILABLE : State.NO_POINTS;
     }
 
-    /** Прибавка одного узла при текущих вложениях. */
-    public static double value(MonarchStats stats, PlayerTreeNode node) {
-        return stats.getTreeRank(node) * node.perRank();
-    }
-
-    /** Сумма прибавки по всем узлам с этим эффектом (повторы ветвей складываются). */
+    /** Сумма прибавки по всем изученным узлам. */
     public static double sum(MonarchStats stats, PlayerTreeNode.Effect effect) {
-        double total = 0;
-        for (PlayerTreeNode node : PlayerTreeNode.values()) {
-            if (node.effect() == effect || node.secondEffect() == effect) total += value(stats, node);
-        }
-        return total;
+        return stats.treeSum(effect);
     }
 
-    /**
-     * Вложить очко (сервер). @return вложено ли
-     */
-    public static boolean invest(ServerPlayer player, PlayerTreeNode node) {
+    /** Изучен ли узел-способность: работает только у Монарха. */
+    public static boolean has(Player player, PlayerTreeNode node) {
+        return PlayerClasses.isMonarch(player) && stats(player).hasNode(node);
+    }
+
+    /** Изучить узел за очки (сервер). @return изучен ли */
+    public static boolean learn(ServerPlayer player, PlayerTreeNode node) {
         if (!PlayerClasses.isMonarch(player)) return false;
         MonarchStats stats = MonarchManager.get(player);
         if (state(stats, node) != State.AVAILABLE) return false;
-        stats.setTreeRank(node, stats.getTreeRank(node) + 1);
+        stats.learnNode(node);
         apply(player);
         return true;
+    }
+
+    /** Открыть узел без очков и условий: «Аура» — предметом, перенос старых сохранений, команды и проверки. */
+    public static void grant(ServerPlayer player, PlayerTreeNode... nodes) {
+        MonarchStats stats = MonarchManager.get(player);
+        for (PlayerTreeNode node : nodes) stats.grantNode(node);
+        apply(player);
+        MonarchManager.syncToClient(player);
+        stats.markClean();
     }
 
     public static void reset(ServerPlayer player) {
@@ -120,7 +127,7 @@ public final class PlayerTree {
         return Math.max(0.25, 1 - sum(stats(owner), PlayerTreeNode.Effect.COOLDOWN));
     }
 
-    /** Прибавка к пределу ауры Монарха («Аура бездны»). */
+    /** Прибавка к пределу ауры Монарха («Запас ауры», «Плотная аура»). */
     public static double auraBonus(Player player) {
         return sum(stats(player), PlayerTreeNode.Effect.AURA);
     }
@@ -134,6 +141,8 @@ public final class PlayerTree {
         set(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_ID, active ? sum(stats, PlayerTreeNode.Effect.ATTACK_SPEED) : 0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         set(player, Attributes.MAX_HEALTH, HEALTH_ID, active ? sum(stats, PlayerTreeNode.Effect.MAX_HEALTH) : 0,
+                AttributeModifier.Operation.ADD_VALUE);
+        set(player, Attributes.ARMOR, ARMOR_ID, active ? sum(stats, PlayerTreeNode.Effect.ARMOR) : 0,
                 AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, active ? sum(stats, PlayerTreeNode.Effect.TOUGHNESS) : 0,
                 AttributeModifier.Operation.ADD_VALUE);

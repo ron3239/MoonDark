@@ -88,6 +88,7 @@ final class TravelScenario {
             com.moonDark.config.MoonDarkConfig.RIFT_COUNTDOWN_TICKS.set(40);
             PlayerClasses.assign(p, PlayerClass.MONARCH);
             MonarchManager.setLevel(p, 100);
+            com.moonDark.player.tree.PlayerTree.grant(p, com.moonDark.player.tree.PlayerTreeNode.DOMAIN);
             BlockPos s = surface(p, 8, 8);
             p.teleportTo(p.server.overworld(), s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 0, 0);
             var army = ArmyManager.getArmy(p);

@@ -1,8 +1,8 @@
 package com.moonDark.domain;
 
 import com.moonDark.MoonDark;
-import com.moonDark.config.MoonDarkConfig;
-import com.moonDark.player.MonarchManager;
+import com.moonDark.player.tree.PlayerTree;
+import com.moonDark.player.tree.PlayerTreeNode;
 import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.rift.RiftManager;
 import net.minecraft.core.BlockPos;
@@ -50,8 +50,10 @@ public final class Domain {
     /** Почему нельзя войти, или null — можно. */
     public static Component denyReason(ServerPlayer player) {
         if (!PlayerClasses.isMonarch(player)) return Component.translatable("message.moon_dark.domain.only_monarch");
-        int unlock = MoonDarkConfig.DOMAIN_UNLOCK_LEVEL.get();
-        if (MonarchManager.get(player).getLevel() < unlock) return Component.translatable("message.moon_dark.domain.locked", unlock);
+        PlayerTreeNode node = PlayerTreeNode.DOMAIN;
+        if (!PlayerTree.has(player, node)) {
+            return Component.translatable("message.moon_dark.domain.locked", node.level(), node.cost());
+        }
         if (RiftManager.isRiftLevel(player.level())) return Component.translatable("message.moon_dark.domain.from_rift");
         return null;
     }

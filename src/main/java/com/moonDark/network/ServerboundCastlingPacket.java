@@ -39,11 +39,9 @@ public record ServerboundCastlingPacket(int targetId) implements CustomPacketPay
             ServerPlayer player = (ServerPlayer) context.player();
             if (player == null) return;
             if (!PlayerClasses.isMonarch(player)) return;
-            // Ранг II: рокировка открывается с уровня unlocks.castling (≈5)
-            int need = MoonDarkConfig.UNLOCK_CASTLING_LEVEL.get();
-            if (com.moonDark.player.MonarchManager.get(player).getLevel() < need) {
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                        "message.moon_dark.unlock.castling", need), true);
+            // Рокировка — способность в конце ветви «Армия» дерева развития
+            if (!com.moonDark.player.tree.PlayerTree.has(player, com.moonDark.player.tree.PlayerTreeNode.CASTLING)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.moon_dark.unlock.castling"), true);
                 return;
             }
 

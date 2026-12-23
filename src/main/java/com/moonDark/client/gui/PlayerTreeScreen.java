@@ -1,62 +1,77 @@
 package com.moonDark.client.gui;
 
+import com.mojang.math.Axis;
+import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.network.ServerboundPlayerTreePacket;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.player.tree.PlayerTree;
 import com.moonDark.player.tree.PlayerTreeNode;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Развитие Монарха (правки 8: дерево с ветвями и развилками).
- * Слева — игрок (смотрит на курсор), уровень, очки и текущие характеристики: подпись слева, значение
- * справа, прибавка дерева — в подсказке строки. Справа — дерево: узлы-значки на сетке, ветви соединены
- * линиями «коленом» цветом ствола; под узлом — вложено/всего. Названия, описания и условия — во
- * всплывающей подсказке, поэтому текст не выходит за границы узлов на любом масштабе интерфейса.
- * ЛКМ — вложить ранг, Shift+ЛКМ — до пяти. Вложение проверяет сервер.
+ * Развитие Монарха (правки 4): большое дерево вокруг «Ауры». Слева — игрок и его характеристики, справа —
+ * полотно: тащить мышью — двигать, колесо — масштаб, «К ауре» — вернуться в центр. Один узел — одно
+ * изучение; название, действие, цена и условия — во всплывающей подсказке.
+ * <p>
+ * Пока «Аура» спит, связи — простые серые линии. После пробуждения изученные связи светятся цветом
+ * ветви, и по ним от центра бегут импульсы: видно, откуда растёт дерево. Изучение проверяет сервер.
  */
 public class PlayerTreeScreen extends Screen {
 
-    private static final int W = 288;
-    private static final int H = 150;
-    /** Окно шире прочих: та же крупность пикселя на 1920 и 2560, что у окна коллекции. */
-    private static final double WIDTH_SHARE = 0.6;
+    private static final int W = 300;
+    private static final int H = 168;
+    private static final double WIDTH_SHARE = 0.8;
 
     private static final float INFO_X = 6, INFO_W = 76;
-    private static final float TREE_X = 90, TREE_Y = 20, COL_STEP = 24, ROW_STEP = 16, NODE = 12;
+    /** Полотно дерева в пикселях холста. */
+    private static final float VIEW_X0 = 87, VIEW_Y0 = 17, VIEW_X1 = W - 3, VIEW_Y1 = H - 18;
     private static final float BTN_Y = H - 14, BTN_H = 10;
 
     private static final float TITLE_TEXT = 0.5F;
     private static final float BODY_TEXT = 0.4F;
-    private static final float SMALL_TEXT = 0.33F;
     private static final float INFO_TEXT = 0.42F;
 
-    private static final int COLOR_MAXED = 0xFFE0B040;
-    private static final int COLOR_AVAILABLE = 0xFFC080FF;
-    private static final int COLOR_OPEN = 0xFF7A5A92;
+    /** Сторона узла в единицах дерева: прибавка, способность, центр. */
+    private static final float NODE = 13, ABILITY = 18, CORE = 24;
+    private static final float ZOOM_MIN = 0.25F, ZOOM_MAX = 2.2F, ZOOM_START = 0.8F;
+
     private static final int COLOR_LOCKED = 0xFF4A4450;
+    private static final int COLOR_OPEN = 0xFF7A5A92;
+    private static final int COLOR_LEARNED = 0xFFF0C860;
 
     private PixelLayout layout;
     private MonarchStats stats = new MonarchStats();
     private CompoundTag loaded;
     private int resetArmedUntil = -1;
     private int ticks;
+
+    /** Точка дерева в середине полотна и масштаб; живут, пока открыто окно. */
+    private float camX, camY, zoom = ZOOM_START;
+    private boolean dragging;
+    private double dragged;
 
     public PlayerTreeScreen() {
         super(Component.translatable("gui.moon_dark.tree.title"));
@@ -86,14 +101,64 @@ public class PlayerTreeScreen extends Screen {
         if (player != null && player.getPersistentData().getCompound("MonarchStats") != loaded) reload();
     }
 
-    /** Для сценариев проверки. */
-    /** Центр узла в координатах интерфейса (для сценария: навести мышь и снять подсказку). */
+    /** Поставить узел в середину полотна (кнопка «К ауре» и сценарии проверки). */
+    public void focus(PlayerTreeNode node, float zoom) {
+        this.camX = node.x();
+        this.camY = node.y();
+        this.zoom = Mth.clamp(zoom, ZOOM_MIN, ZOOM_MAX);
+    }
+
+    /** Показать дерево целиком. */
+    public void overview() {
+        float x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+        for (PlayerTreeNode node : PlayerTreeNode.values()) {
+            x0 = Math.min(x0, node.x());
+            x1 = Math.max(x1, node.x());
+            y0 = Math.min(y0, node.y());
+            y1 = Math.max(y1, node.y());
+        }
+        // Поля в пикселях холста — под сами узлы и названия ветвей
+        float fit = Math.min((VIEW_X1 - VIEW_X0 - 44) / (x1 - x0), (VIEW_Y1 - VIEW_Y0 - 22) / (y1 - y0));
+        focus(PlayerTreeNode.AURA, fit);
+        camX = (x0 + x1) / 2;
+        camY = (y0 + y1) / 2;
+    }
+
+    /** Центр узла в координатах интерфейса (для сценариев: навести мышь, нажать). */
     public double[] nodeCenter(PlayerTreeNode node) {
-        return new double[]{layout.x(boxX(node) + NODE / 2F), layout.y(boxY(node) + NODE / 2F)};
+        return new double[]{layout.x(sx(node.x())), layout.y(sy(node.y()))};
     }
 
     public MonarchStats stats() {
         return stats;
+    }
+
+    // ===== Полотно: единицы дерева → пиксели холста =====
+
+    private float sx(float x) {
+        return (VIEW_X0 + VIEW_X1) / 2 + (x - camX) * zoom;
+    }
+
+    private float sy(float y) {
+        return (VIEW_Y0 + VIEW_Y1) / 2 + (y - camY) * zoom;
+    }
+
+    private static float size(PlayerTreeNode node) {
+        return node == PlayerTreeNode.AURA ? CORE : node.ability() ? ABILITY : NODE;
+    }
+
+    private boolean inView(double mouseX, double mouseY) {
+        return layout.inside(mouseX, mouseY, VIEW_X0, VIEW_Y0, VIEW_X1, VIEW_Y1);
+    }
+
+    @Nullable
+    private PlayerTreeNode nodeAt(double mouseX, double mouseY) {
+        if (!inView(mouseX, mouseY)) return null;
+        for (PlayerTreeNode node : PlayerTreeNode.values()) {
+            float h = size(node) * zoom / 2, x = sx(node.x()), y = sy(node.y());
+            if (layout.inside(mouseX, mouseY, x - h, y - h, x + h, y + h)) return node;
+        }
+        return null;
     }
 
     // ===== Отрисовка =====
@@ -108,43 +173,249 @@ public class PlayerTreeScreen extends Screen {
         layout.panel(graphics, 0, 0, W, H);
         layout.fill(graphics, 2, 15, W - 2, 16, 0xFF7A5A92);
         layout.fill(graphics, 85, 16, 86, H - 2, 0xFF7A5A92);
-        layout.text(graphics, font, "§l" + tr("title"), 6, 4.5F, TITLE_TEXT, 150, 0xFFE8D8FF);
+        layout.text(graphics, font, "§l" + tr("title"), 6, 4.5F, TITLE_TEXT, 78, 0xFFE8D8FF);
         String points = tr("free_points", (free > 0 ? "§a" : "§f") + free + "§7");
-        layout.text(graphics, font, "§7" + points, W - 6 - layout.textWidth(font, points, BODY_TEXT), 5, BODY_TEXT, 80, 0xFFFFFFFF);
-
-        // Легенда стволов — цвет ветвей дерева
-        float lx = 52;
-        for (PlayerTreeNode.Branch branch : PlayerTreeNode.Branch.values()) {
-            String name = Component.translatable("tree.moon_dark.branch." + branch.id()).getString();
-            layout.fill(graphics, lx, 6, lx + 3, 9, branch.color());
-            float tw = Math.min(26, layout.textWidth(font, name, SMALL_TEXT));
-            layout.text(graphics, font, "§7" + name, lx + 4, 5.8F, SMALL_TEXT, tw, 0xFFFFFFFF);
-            lx += 4 + tw + 4;
-        }
+        float pointsW = layout.textWidth(font, points, BODY_TEXT);
+        layout.text(graphics, font, "§7" + points, W - 6 - pointsW, 5, BODY_TEXT, 80, 0xFFFFFFFF);
+        layout.text(graphics, font, "§8" + tr("controls"), VIEW_X0 + 2, 5, BODY_TEXT, W - 14 - pointsW - VIEW_X0, 0xFFFFFFFF);
 
         renderInfo(graphics, player, mouseX, mouseY);
-        PlayerTreeNode hovered = renderTree(graphics, mouseX, mouseY);
+
+        PlayerTreeNode hovered = dragging && dragged > DRAG_THRESHOLD ? null : nodeAt(mouseX, mouseY);
+        layout.fill(graphics, VIEW_X0 - 1, VIEW_Y0 - 1, VIEW_X1 + 1, VIEW_Y1 + 1, 0xFF0B0710);
+        graphics.enableScissor(layout.ix(VIEW_X0), layout.iy(VIEW_Y0), layout.ix(VIEW_X1), layout.iy(VIEW_Y1));
+        renderSky(graphics);
+        boolean awake = stats.hasNode(PlayerTreeNode.AURA);
+        for (PlayerTreeNode node : PlayerTreeNode.values()) for (PlayerTreeNode parent : node.parents()) link(graphics, parent, node, awake);
+        for (PlayerTreeNode node : PlayerTreeNode.values()) node(graphics, node, node == hovered, awake);
+        branchNames(graphics);
+        graphics.disableScissor();
 
         String reset = resetArmedUntil > ticks ? tr("reset_confirm") : tr("reset");
-        layout.button(graphics, font, reset, TREE_X, BTN_Y, TREE_X + 60, BTN_Y + BTN_H, mouseX, mouseY, stats.getTreeSpent() > 0, 0xFFFF8080);
-        layout.button(graphics, font, tr("close"), W - 6 - 50, BTN_Y, W - 6, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFFFFFFF);
+        layout.button(graphics, font, reset, 89, BTN_Y, 139, BTN_Y + BTN_H, mouseX, mouseY, stats.getTreeSpent() > 0, 0xFFFF8080);
+        layout.button(graphics, font, tr("center"), 143, BTN_Y, 193, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFE0C8FF);
+        layout.button(graphics, font, tr("overview"), 197, BTN_Y, 243, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFE0C8FF);
+        layout.button(graphics, font, tr("close"), W - 6 - 46, BTN_Y, W - 6, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFFFFFFF);
 
         if (hovered != null) graphics.renderTooltip(font, tooltip(hovered), mouseX, mouseY);
     }
 
+    /** Звёзды на полотне: сдвигаются медленнее дерева — видно, что оно «над» пустотой. */
+    private void renderSky(GuiGraphics graphics) {
+        long seed = 91;
+        float w = VIEW_X1 - VIEW_X0, h = VIEW_Y1 - VIEW_Y0;
+        for (int i = 0; i < 70; i++) {
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float depth = 0.15F + 0.25F * ((seed >>> 20 & 0xFF) / 255F);
+            float x = VIEW_X0 + Mth.positiveModulo((seed >>> 30 & 0x3FF) - camX * depth * zoom, w);
+            float y = VIEW_Y0 + Mth.positiveModulo((seed >>> 42 & 0x3FF) - camY * depth * zoom, h);
+            int a = 0x30 + (int) (0x50 * depth / 0.4F);
+            layout.fill(graphics, x, y, x + 0.6F, y + 0.6F, a << 24 | (i % 3 == 0 ? 0xB48CFF : 0x8C86A0));
+        }
+    }
+
+    /** Наклонный отрезок толщиной {@code width} единиц дерева со сдвигом начала и конца по длине. */
+    private void line(GuiGraphics graphics, PlayerTreeNode from, PlayerTreeNode to, float start, float end, float width, int color) {
+        float x0 = layout.x(sx(from.x())), y0 = layout.y(sy(from.y()));
+        float unit = zoom * layout.scale(); // единица дерева в единицах интерфейса
+        graphics.pose().pushPose();
+        graphics.pose().translate(x0, y0, 0);
+        graphics.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(to.y() - from.y(), to.x() - from.x())));
+        // Прямоугольник рисуется целыми единицами: мелкий шаг — через масштаб
+        graphics.pose().scale(unit / 16F, unit / 16F, 1);
+        graphics.fill(Math.round(start * 16), Math.round(-width * 8), Math.round(end * 16), Math.max(Math.round(width * 8), Math.round(-width * 8) + 1), color);
+        graphics.pose().popPose();
+    }
+
+    private static int alpha(int color, float alpha) {
+        return (int) (Mth.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF;
+    }
+
+    /** Импульс проходит столько единиц дерева в секунду; между импульсами — PERIOD единиц. */
+    private static final float PULSE_SPEED = 46, PULSE_PERIOD = 92, PULSE_LENGTH = 12;
+
+    private void link(GuiGraphics graphics, PlayerTreeNode parent, PlayerTreeNode node, boolean awake) {
+        float length = Mth.sqrt(Mth.square(node.x() - parent.x()) + Mth.square(node.y() - parent.y()));
+        float start = size(parent) / 2, end = length - size(node) / 2;
+        boolean parentLearned = stats.hasNode(parent), learned = parentLearned && stats.hasNode(node);
+        int branch = node.branch().color();
+        if (!awake) {
+            // «Аура» спит: простые линии
+            line(graphics, parent, node, start, end, 1.2F, COLOR_LOCKED);
+            return;
+        }
+        if (learned) {
+            line(graphics, parent, node, start, end, 6.5F, alpha(branch, 0.10F));
+            line(graphics, parent, node, start, end, 4.2F, alpha(branch, 0.20F));
+            line(graphics, parent, node, start, end, 2.0F, branch);
+            line(graphics, parent, node, start, end, 0.7F, 0xFFFFF4FF);
+        } else if (parentLearned) {
+            line(graphics, parent, node, start, end, 3.2F, alpha(branch, 0.16F));
+            line(graphics, parent, node, start, end, 1.3F, alpha(branch, 0.65F));
+        } else {
+            // Путь ещё закрыт: пунктир
+            for (float d = start; d < end; d += 4) line(graphics, parent, node, d, Math.min(end, d + 2), 1.1F, 0xFF3C3546);
+            return;
+        }
+        // Импульсы от центра: расстояние считается от «Ауры», поэтому волна идёт по дереву единым фронтом
+        float from = distance(parent);
+        float phase = (Util.getMillis() % 1_000_000L) / 1000F * PULSE_SPEED % PULSE_PERIOD;
+        for (float at = phase - PULSE_PERIOD - from % PULSE_PERIOD; at < length; at += PULSE_PERIOD) {
+            float a = Math.max(start, at), b = Math.min(end, at + PULSE_LENGTH);
+            if (b <= a) continue;
+            line(graphics, parent, node, a, b, learned ? 4.6F : 2.4F, alpha(branch, learned ? 0.45F : 0.35F));
+            line(graphics, parent, node, Math.max(a, b - PULSE_LENGTH / 2), b, learned ? 2.4F : 1.2F, alpha(0xFFFFFF, learned ? 0.95F : 0.55F));
+        }
+    }
+
+    private static final Map<PlayerTreeNode, Float> DISTANCE = new HashMap<>();
+
+    /** Длина пути по связям от «Ауры» до узла. */
+    private static float distance(PlayerTreeNode node) {
+        Float known = DISTANCE.get(node);
+        if (known != null) return known;
+        float best = node.parents().isEmpty() ? 0 : Float.MAX_VALUE;
+        for (PlayerTreeNode p : node.parents()) {
+            best = Math.min(best, distance(p) + Mth.sqrt(Mth.square(node.x() - p.x()) + Mth.square(node.y() - p.y())));
+        }
+        DISTANCE.put(node, best);
+        return best;
+    }
+
+    private void node(GuiGraphics graphics, PlayerTreeNode node, boolean hover, boolean awake) {
+        float x = sx(node.x()), y = sy(node.y()), h = size(node) * zoom / 2;
+        if (x + h < VIEW_X0 - 20 || x - h > VIEW_X1 + 20 || y + h < VIEW_Y0 - 20 || y - h > VIEW_Y1 + 20) return;
+        PlayerTree.State state = PlayerTree.state(stats, node);
+        boolean learned = state == PlayerTree.State.LEARNED;
+        int branch = node.branch().color();
+        float pulse = 0.5F + 0.5F * Mth.sin((Util.getMillis() % 100_000L) / 1000F * 3.2F);
+        if (node == PlayerTreeNode.AURA) {
+            core(graphics, x, y, h, learned, pulse, hover);
+            return;
+        }
+        float px = Math.max(zoom, 0.5F); // толщина рамки
+        if (learned) {
+            for (int i = 3; i >= 1; i--) layout.fill(graphics, x - h - i * px, y - h - i * px, x + h + i * px, y + h + i * px, alpha(branch, 0.10F));
+        } else if (state == PlayerTree.State.AVAILABLE) {
+            layout.fill(graphics, x - h - 1.5F * px, y - h - 1.5F * px, x + h + 1.5F * px, y + h + 1.5F * px, alpha(branch, 0.15F + 0.3F * pulse));
+        }
+        int border = switch (state) {
+            case LEARNED -> branch;
+            case AVAILABLE -> hover ? 0xFFFFFFFF : alpha(branch, 1);
+            case NO_POINTS, LEVEL -> COLOR_OPEN;
+            case LOCKED -> COLOR_LOCKED;
+        };
+        layout.fill(graphics, x - h, y - h, x + h, y + h, 0xFF0A060E);
+        layout.fill(graphics, x - h + 0.5F * px, y - h + 0.5F * px, x + h - 0.5F * px, y + h - 0.5F * px, border);
+        int inside = learned ? mix(0xFF1A1022, branch, 0.28F) : state == PlayerTree.State.LOCKED ? 0xFF141018 : 0xFF241A2E;
+        layout.fill(graphics, x - h + 1.5F * px, y - h + 1.5F * px, x + h - 1.5F * px, y + h - 1.5F * px, inside);
+        if (node.ability()) {
+            // Способность: вторая рамка и уголки
+            float o = h - 2.4F * px;
+            int inner = learned ? COLOR_LEARNED : state == PlayerTree.State.LOCKED ? 0xFF3A3440 : border;
+            frame(graphics, x, y, o, 0.6F * px, inner);
+            for (int cx = -1; cx <= 1; cx += 2) for (int cy = -1; cy <= 1; cy += 2) {
+                float qx = x + cx * h, qy = y + cy * h, q = 1.6F * px;
+                layout.fill(graphics, qx - q, qy - q, qx + q, qy + q, 0xFF0A060E);
+                layout.fill(graphics, qx - q + 0.5F * px, qy - q + 0.5F * px, qx + q - 0.5F * px, qy + q - 0.5F * px, learned ? COLOR_LEARNED : border);
+            }
+        }
+        float icon = h * 2 - (node.ability() ? 7 : 4.5F) * px;
+        layout.item(graphics, icon(node), x - icon / 2, y - icon / 2, icon);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 250); // поверх иконки предмета
+        if (!learned && state != PlayerTree.State.AVAILABLE) {
+            layout.fill(graphics, x - h + 1.5F * px, y - h + 1.5F * px, x + h - 1.5F * px, y + h - 1.5F * px,
+                    state == PlayerTree.State.LOCKED ? 0xB0101010 : 0x60101010);
+        }
+        // Под узлом — номер в цепочке, у дорогих — цена
+        if (zoom >= 0.6F) {
+            String label = node.number() > 0 ? node.roman() : "";
+            if (node.cost() > 1 && !learned) label = "§b◆" + node.cost();
+            if (!label.isEmpty()) {
+                layout.centered(graphics, font, label, x, y + h + 0.6F, 0.33F * Math.min(1.4F, zoom), learned ? 0xFFFFE9B0 : state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : 0xFF8C8496);
+            }
+        }
+        graphics.pose().popPose();
+    }
+
+    private void frame(GuiGraphics graphics, float x, float y, float half, float t, int color) {
+        layout.fill(graphics, x - half, y - half, x + half, y - half + t, color);
+        layout.fill(graphics, x - half, y + half - t, x + half, y + half, color);
+        layout.fill(graphics, x - half, y - half, x - half + t, y + half, color);
+        layout.fill(graphics, x + half - t, y - half, x + half, y + half, color);
+    }
+
+    /** Центр: спит — тусклый ромб, пробуждена — сияющее ядро с вращающимися гранями. */
+    private void core(GuiGraphics graphics, float x, float y, float h, boolean awake, float pulse, boolean hover) {
+        float time = (Util.getMillis() % 1_000_000L) / 1000F;
+        int violet = PlayerTreeNode.Branch.CORE.color();
+        if (awake) {
+            for (int i = 4; i >= 1; i--) diamond(graphics, x, y, h * (1.05F + 0.22F * i + 0.05F * pulse), 0, alpha(0x8A3CFF, 0.10F));
+            diamond(graphics, x, y, h * 1.32F, time * 0.5F, alpha(0xA060FF, 0.35F));
+            diamond(graphics, x, y, h * 1.32F, -time * 0.35F + 0.7F, alpha(0xC9A6FF, 0.22F));
+        }
+        diamond(graphics, x, y, h * 1.18F, 0, awake ? 0xFFF0E0FF : hover ? 0xFFB8A8C8 : 0xFF6A6072);
+        diamond(graphics, x, y, h * 1.06F, 0, awake ? 0xFF7A2CE8 : 0xFF2A2430);
+        diamond(graphics, x, y, h * 0.92F, 0, awake ? mix(0xFF2A0F52, violet, 0.12F + 0.12F * pulse) : 0xFF17131C);
+        float icon = h * 1.0F;
+        layout.item(graphics, icon(PlayerTreeNode.AURA), x - icon / 2, y - icon / 2, icon);
+        if (!awake) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 250);
+            diamond(graphics, x, y, h * 0.92F, 0, 0x70101010);
+            graphics.pose().popPose();
+        }
+    }
+
+    /** Квадрат, повёрнутый на 45° (+{@code turn} радиан); {@code r} — от центра до угла. */
+    private void diamond(GuiGraphics graphics, float x, float y, float r, float turn, int color) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(layout.x(x), layout.y(y), 0);
+        graphics.pose().mulPose(Axis.ZP.rotation(Mth.PI / 4 + turn));
+        float half = r * layout.scale() * 0.7071F;
+        graphics.pose().scale(half / 64F, half / 64F, 1);
+        graphics.fill(-64, -64, 64, 64, color);
+        graphics.pose().popPose();
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) Mth.lerp(t, a >> 16 & 0xFF, b >> 16 & 0xFF), g = (int) Mth.lerp(t, a >> 8 & 0xFF, b >> 8 & 0xFF),
+                bl = (int) Mth.lerp(t, a & 0xFF, b & 0xFF);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
+    }
+
+    /** Название ветви — за её последним узлом. */
+    private void branchNames(GuiGraphics graphics) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 260);
+        for (PlayerTreeNode node : List.of(PlayerTreeNode.SLASHES, PlayerTreeNode.SOUL_HARVEST, PlayerTreeNode.DISSOLVE, PlayerTreeNode.AMULET,
+                PlayerTreeNode.CASTLING, PlayerTreeNode.DOMAIN)) {
+            double a = node.branch().angle();
+            String name = "§l" + Component.translatable("tree.moon_dark.branch." + node.branch().id()).getString();
+            float size = Math.max(0.42F, 0.5F * Math.min(1.4F, zoom)), gap = ABILITY * zoom * 0.7F + 1.5F, text = layout.textHeight(size);
+            float x = sx(node.x()) + (float) Math.cos(a) * (gap + layout.textWidth(font, name, size) / 2);
+            float y = sy(node.y()) + (float) Math.sin(a) * (gap + text / 2);
+            layout.centered(graphics, font, name, x, y - text / 2, size, node.branch().color());
+        }
+        graphics.pose().popPose();
+    }
+
     private void renderInfo(GuiGraphics graphics, Player player, int mouseX, int mouseY) {
-        layout.fill(graphics, INFO_X - 1, 18, INFO_X + INFO_W + 1, 46, 0xFF1C1424);
+        layout.fill(graphics, INFO_X - 1, 18, INFO_X + INFO_W + 1, 50, 0xFF1C1424);
         // Игрок поворачивает голову и тело к курсору, как в инвентаре
-        int scale = Math.max(1, Math.round(24 * layout.scale() / 1.8F));
+        int scale = Math.max(1, Math.round(27 * layout.scale() / 1.8F));
         net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(graphics,
-                layout.ix(INFO_X - 1), layout.iy(18), layout.ix(INFO_X + INFO_W + 1), layout.iy(46),
+                layout.ix(INFO_X - 1), layout.iy(18), layout.ix(INFO_X + INFO_W + 1), layout.iy(50),
                 scale, 0.0625F, mouseX, mouseY, player);
 
-        float line = layout.textHeight(INFO_TEXT) + 0.9F;
-        float y = 48.5F;
+        float line = layout.textHeight(INFO_TEXT) + 1.4F;
+        float y = 53;
         info(graphics, "§7" + tr("level") + " §5" + stats.getLevel(), y);
         y += line;
         info(graphics, "§7" + tr("spent_line", "§f" + stats.getTreeSpent() + "§7", "§f" + PlayerTree.totalPoints(stats) + "§7"), y);
+        y += line;
+        info(graphics, "§7" + tr("learned_line", "§f" + stats.getTreeCount() + "§7", "§f" + (PlayerTreeNode.values().size() - 1) + "§7"), y);
         y += line + 1.2F;
 
         // Текущие значения атрибутов: подпись слева, значение справа (с прибавкой дерева в скобках)
@@ -194,137 +465,94 @@ public class PlayerTreeScreen extends Screen {
     }
 
     private static String fmt(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.format("%.1f", value);
+        if (Math.abs(value - Math.rint(value)) < 1e-4) return String.valueOf(Math.round(value));
+        boolean tenths = Math.abs(value * 10 - Math.rint(value * 10)) < 1e-3;
+        return String.format(tenths ? "%.1f" : "%.2f", value);
     }
 
     private void info(GuiGraphics graphics, String text, float y) {
         layout.text(graphics, font, text, INFO_X, y, INFO_TEXT, INFO_W, 0xFFFFFFFF);
     }
 
-    /** @return узел под мышью */
-    @Nullable
-    private PlayerTreeNode renderTree(GuiGraphics graphics, int mouseX, int mouseY) {
-        PlayerTreeNode hovered = null;
-        // Ветви: от правого края родителя «коленом» к левому краю ребёнка. Цвет ствола — если родитель
-        // вложен до конца (путь открыт), иначе серый
-        for (PlayerTreeNode node : PlayerTreeNode.values()) {
-            for (PlayerTreeNode parent : node.parents()) {
-                boolean open = stats.getTreeRank(parent) >= parent.maxRank();
-                int color = open ? node.branch().color() : COLOR_LOCKED;
-                float px = boxX(parent) + NODE, py = boxY(parent) + NODE / 2;
-                float cx = boxX(node), cy = boxY(node) + NODE / 2;
-                float mid = cx - (COL_STEP - NODE) / 2;
-                hLine(graphics, px, mid, py, color);
-                vLine(graphics, mid, py, cy, color);
-                hLine(graphics, mid, cx, cy, color);
-            }
-        }
-        for (PlayerTreeNode node : PlayerTreeNode.values()) {
-            float x = boxX(node);
-            float y = boxY(node);
-            PlayerTree.State state = PlayerTree.state(stats, node);
-            boolean hover = layout.inside(mouseX, mouseY, x, y, x + NODE, y + NODE);
-            if (hover) hovered = node;
-            int border = switch (state) {
-                case MAXED -> COLOR_MAXED;
-                case AVAILABLE -> COLOR_AVAILABLE;
-                case NO_POINTS -> COLOR_OPEN;
-                case LOCKED -> COLOR_LOCKED;
-            };
-            boolean key = node.maxRank() == 1 && node.cost() >= 3;
-            if (key) layout.fill(graphics, x - 1, y - 1, x + NODE + 1, y + NODE + 1, state == PlayerTree.State.LOCKED ? 0xFF2A2430 : node.branch().color());
-            layout.fill(graphics, x, y, x + NODE, y + NODE, 0xFF0A060E);
-            layout.fill(graphics, x + 0.5F, y + 0.5F, x + NODE - 0.5F, y + NODE - 0.5F, hover && state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : border);
-            layout.fill(graphics, x + 1.5F, y + 1.5F, x + NODE - 1.5F, y + NODE - 1.5F, state == PlayerTree.State.LOCKED ? 0xFF16121A : 0xFF2A1E34);
-            layout.item(graphics, icon(node), x + 2, y + 2, NODE - 4);
-            if (state == PlayerTree.State.LOCKED) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(0, 0, 250); // поверх иконки предмета
-                layout.fill(graphics, x + 1.5F, y + 1.5F, x + NODE - 1.5F, y + NODE - 1.5F, 0xB0101010);
-                graphics.pose().popPose();
-            }
-            // Под узлом — вложено/всего; цена ранга больше 1 — значком ◆
-            int rank = stats.getTreeRank(node);
-            String badge = (rank >= node.maxRank() ? "§6" : rank > 0 ? "§d" : "§7") + rank + "/" + node.maxRank()
-                    + (node.cost() > 1 ? " §b◆" + node.cost() : "");
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 260);
-            layout.centered(graphics, font, badge, x + NODE / 2, y + NODE + 0.4F, SMALL_TEXT, 0xFFFFFFFF);
-            graphics.pose().popPose();
-        }
-        return hovered;
-    }
-
-    private void hLine(GuiGraphics graphics, float x0, float x1, float y, int color) {
-        layout.fill(graphics, Math.min(x0, x1), y - 0.5F, Math.max(x0, x1) + 0.01F, y + 0.5F, color);
-    }
-
-    private void vLine(GuiGraphics graphics, float x, float y0, float y1, int color) {
-        layout.fill(graphics, x - 0.5F, Math.min(y0, y1) - 0.5F, x + 0.5F, Math.max(y0, y1) + 0.5F, color);
-    }
-
-    private static float boxX(PlayerTreeNode node) {
-        return TREE_X + node.col() * COL_STEP + (COL_STEP - NODE) / 2;
-    }
-
-    private static float boxY(PlayerTreeNode node) {
-        return TREE_Y + node.row() * ROW_STEP;
-    }
+    private static final Map<String, ItemStack> ICONS = new HashMap<>();
 
     private static ItemStack icon(PlayerTreeNode node) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(node.icon())));
+        return ICONS.computeIfAbsent(node.icon(), id -> new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id))));
     }
 
-    /** Прибавка узла при {@code rank} рангах, коротко: «+6%», «+5», «−24%». */
-    static String effect(PlayerTreeNode node, int rank) {
-        return effectText(node.effect(), rank * node.perRank());
-    }
-
+    /** Прибавка коротко: «+6%», «+0,25», «−24%». */
     static String effectText(PlayerTreeNode.Effect effect, double value) {
-        return switch (effect) {
-            case MAX_HEALTH, AURA, TOUGHNESS -> "+" + fmt(value);
-            case ARMY_LIMIT -> "+" + Math.round(value);
-            case COOLDOWN -> "−" + Math.round(Math.min(value, 0.75) * 100) + "%";
-            default -> "+" + (Math.abs(value * 100 - Math.round(value * 100)) < 0.05 ? Long.toString(Math.round(value * 100))
-                    : String.format("%.1f", value * 100)) + "%";
-        };
+        if (effect == PlayerTreeNode.Effect.COOLDOWN) return "−" + Math.round(Math.min(value, 0.75) * 100) + "%";
+        return "+" + (effect.percent() ? fmt(value * 100) + "%" : fmt(value));
+    }
+
+    static MutableComponent name(PlayerTreeNode node) {
+        MutableComponent name = Component.translatable(node.translationKey());
+        return node.number() > 0 ? name.append(" " + node.roman()) : name;
     }
 
     private List<FormattedCharSequence> tooltip(PlayerTreeNode node) {
         List<Component> lines = new ArrayList<>();
-        int rank = stats.getTreeRank(node);
         PlayerTree.State state = PlayerTree.state(stats, node);
-        lines.add(Component.translatable(node.translationKey()).withStyle(state == PlayerTree.State.MAXED
-                ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
+        boolean learned = state == PlayerTree.State.LEARNED;
+        lines.add(name(node).withStyle(s -> s.withBold(node.ability()).withColor(learned ? COLOR_LEARNED & 0xFFFFFF : 0xE8D8FF)));
         lines.add(Component.translatable("tree.moon_dark.branch." + node.branch().id()).withStyle(s -> s.withColor(node.branch().color() & 0xFFFFFF)));
-        lines.add(Component.translatable("tree.moon_dark.effect." + node.effect().id(), effect(node, 1)).withStyle(ChatFormatting.GRAY));
-        if (node.secondEffect() != null) {
-            lines.add(Component.translatable("tree.moon_dark.effect." + node.secondEffect().id(),
-                    effectText(node.secondEffect(), node.perRank())).withStyle(ChatFormatting.GRAY));
+        if (node.ability()) {
+            lines.add(Component.translatable(node.translationKey() + ".desc", abilityArgs(node)).withStyle(ChatFormatting.GRAY));
         }
-        lines.add(Component.translatable("gui.moon_dark.tree.rank", rank, node.maxRank()).withStyle(ChatFormatting.WHITE));
-        if (node.cost() > 1) lines.add(Component.translatable("gui.moon_dark.tree.cost", node.cost()).withStyle(ChatFormatting.AQUA));
-        if (rank > 0) lines.add(Component.translatable("gui.moon_dark.tree.now", effect(node, rank)).withStyle(ChatFormatting.GREEN));
-        if (rank < node.maxRank()) {
-            lines.add(Component.translatable("gui.moon_dark.tree.next", effect(node, rank + 1)).withStyle(ChatFormatting.AQUA));
+        node.effects().forEach((effect, value) ->
+                lines.add(Component.translatable("tree.moon_dark.effect." + effect.id(), effectText(effect, value)).withStyle(ChatFormatting.GRAY)));
+        if (learned) {
+            // Вся прибавка дерева с этим узлом — видно, что дала цепочка
+            node.effects().keySet().forEach(effect -> lines.add(Component.translatable("gui.moon_dark.tree.total",
+                    effectText(effect, stats.treeSum(effect))).withStyle(ChatFormatting.GREEN)));
+            lines.add(Component.translatable("gui.moon_dark.tree.learned").withStyle(ChatFormatting.GOLD));
+            return wrap(lines);
         }
-        if (state == PlayerTree.State.LOCKED) {
-            lines.add(Component.translatable("gui.moon_dark.tree.requires_all").withStyle(ChatFormatting.RED));
+        if (node == PlayerTreeNode.AURA) {
+            lines.add(Component.translatable("gui.moon_dark.tree.aura_item", icon(node).getHoverName().copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                    .withStyle(ChatFormatting.YELLOW));
+            return wrap(lines);
+        }
+        int free = PlayerTree.freePoints(stats);
+        lines.add(Component.translatable("gui.moon_dark.tree.cost", node.cost(), free)
+                .withStyle(free >= node.cost() ? ChatFormatting.AQUA : ChatFormatting.RED));
+        if (node.level() > 1) {
+            lines.add(Component.translatable("gui.moon_dark.tree.need_level", node.level(), stats.getLevel())
+                    .withStyle(stats.getLevel() >= node.level() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        }
+        if (!node.parents().isEmpty()) {
+            lines.add(Component.translatable("gui.moon_dark.tree.requires_all").withStyle(ChatFormatting.GRAY));
             for (PlayerTreeNode parent : node.parents()) {
-                boolean done = stats.getTreeRank(parent) >= parent.maxRank();
-                lines.add(Component.literal(done ? " ✔ " : " ✘ ").append(Component.translatable(parent.translationKey()))
-                        .append(" " + stats.getTreeRank(parent) + "/" + parent.maxRank())
-                        .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.RED));
+                boolean done = stats.hasNode(parent);
+                lines.add(Component.literal(done ? " ✔ " : " ✘ ").append(name(parent)).withStyle(done ? ChatFormatting.GREEN : ChatFormatting.RED));
             }
         }
-        switch (state) {
-            case NO_POINTS -> lines.add(Component.translatable("gui.moon_dark.tree.no_points").withStyle(ChatFormatting.RED));
-            case AVAILABLE -> lines.add(Component.translatable("gui.moon_dark.tree.click").withStyle(ChatFormatting.DARK_GRAY));
-            case MAXED -> lines.add(Component.translatable("gui.moon_dark.tree.maxed").withStyle(ChatFormatting.GOLD));
-            default -> {
-            }
+        if (state == PlayerTree.State.AVAILABLE) lines.add(Component.translatable("gui.moon_dark.tree.click").withStyle(ChatFormatting.YELLOW));
+        if (state == PlayerTree.State.NO_POINTS) lines.add(Component.translatable("gui.moon_dark.tree.no_points").withStyle(ChatFormatting.DARK_GRAY));
+        return wrap(lines);
+    }
+
+    /** Числа в описании способности — из конфига, чтобы текст не расходился с игрой. */
+    private static Object[] abilityArgs(PlayerTreeNode node) {
+        if (node == PlayerTreeNode.AURA) return new Object[]{fmt(cfg(MoonDarkConfig.AURA_BASE)), fmt(cfg(MoonDarkConfig.AURA_REGEN_PER_SECOND))};
+        if (node == PlayerTreeNode.SLASHES) return new Object[]{fmt(cfg(MoonDarkConfig.SLASH_DISTANCE)), fmt(cfg(MoonDarkConfig.SLASH_DAMAGE) * 100) + "%"};
+        if (node == PlayerTreeNode.SOUL_HARVEST) return new Object[]{fmt(cfg(MoonDarkConfig.SOUL_HARVEST_AURA)), fmt(cfg(MoonDarkConfig.SOUL_HARVEST_COOLDOWN_CUT) / 20.0)};
+        if (node == PlayerTreeNode.DISSOLVE) return new Object[]{fmt(cfg(MoonDarkConfig.DISSOLVE_TICKS) / 20.0)};
+        if (node == PlayerTreeNode.AMULET) return new Object[]{fmt(cfg(MoonDarkConfig.AMULET_PAY_FRACTION) * 100) + "%"};
+        return new Object[0];
+    }
+
+    private static <T> T cfg(ModConfigSpec.ConfigValue<T> value) {
+        try {
+            return value.get();
+        } catch (IllegalStateException notLoaded) {
+            return value.getDefault();
         }
-        // Ширина подсказки — по экрану: на крупном масштабе интерфейса строки переносятся
+    }
+
+    /** Ширина подсказки — по экрану: на крупном масштабе интерфейса строки переносятся. */
+    private List<FormattedCharSequence> wrap(List<Component> lines) {
         int wrap = Math.max(120, Math.min(220, width / 3));
         List<FormattedCharSequence> out = new ArrayList<>();
         for (Component line : lines) out.addAll(font.split(line, wrap));
@@ -333,18 +561,18 @@ public class PlayerTreeScreen extends Screen {
 
     // ===== Ввод =====
 
+    /** Сдвиг мыши (единицы интерфейса), после которого нажатие — перетаскивание, а не выбор узла. */
+    private static final double DRAG_THRESHOLD = 3;
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
-        for (PlayerTreeNode node : PlayerTreeNode.values()) {
-            float x = boxX(node);
-            float y = boxY(node);
-            if (layout.inside(mouseX, mouseY, x, y, x + NODE, y + NODE)) {
-                invest(node, hasShiftDown() ? 5 : 1);
-                return true;
-            }
+        if (inView(mouseX, mouseY) && button <= 2) {
+            dragging = true;
+            dragged = button == 0 ? 0 : DRAG_THRESHOLD + 1; // правой и средней — только двигать
+            return true;
         }
-        if (layout.inside(mouseX, mouseY, TREE_X, BTN_Y, TREE_X + 60, BTN_Y + BTN_H) && stats.getTreeSpent() > 0) {
+        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+        if (layout.inside(mouseX, mouseY, 89, BTN_Y, 139, BTN_Y + BTN_H) && stats.getTreeSpent() > 0) {
             if (resetArmedUntil > ticks) {
                 PacketDistributor.sendToServer(ServerboundPlayerTreePacket.reset());
                 resetArmedUntil = -1;
@@ -353,16 +581,67 @@ public class PlayerTreeScreen extends Screen {
             }
             return true;
         }
-        if (layout.inside(mouseX, mouseY, W - 6 - 50, BTN_Y, W - 6, BTN_Y + BTN_H)) {
+        if (layout.inside(mouseX, mouseY, 143, BTN_Y, 193, BTN_Y + BTN_H)) {
+            focus(PlayerTreeNode.AURA, ZOOM_START);
+            return true;
+        }
+        if (layout.inside(mouseX, mouseY, 197, BTN_Y, 243, BTN_Y + BTN_H)) {
+            overview();
+            return true;
+        }
+        if (layout.inside(mouseX, mouseY, W - 6 - 46, BTN_Y, W - 6, BTN_Y + BTN_H)) {
             onClose();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** Вложить очки (сервер проверит каждое). Также для сценариев проверки. */
-    public void invest(PlayerTreeNode node, int times) {
-        PacketDistributor.sendToServer(new ServerboundPlayerTreePacket(node.id(), times));
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (!dragging) return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+        dragged += Math.abs(dx) + Math.abs(dy);
+        if (dragged > DRAG_THRESHOLD) {
+            float unit = zoom * layout.scale();
+            move((float) (camX - dx / unit), (float) (camY - dy / unit));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (dragging) {
+            dragging = false;
+            if (button == 0 && dragged <= DRAG_THRESHOLD) {
+                PlayerTreeNode node = nodeAt(mouseX, mouseY);
+                if (node != null && PlayerTree.state(stats, node) == PlayerTree.State.AVAILABLE) learn(node);
+            }
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** Масштаб колесом: точка под курсором остаётся на месте. */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (!inView(mouseX, mouseY) || scrollY == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        float vx = layout.canvasX(mouseX) - (VIEW_X0 + VIEW_X1) / 2, vy = layout.canvasY(mouseY) - (VIEW_Y0 + VIEW_Y1) / 2;
+        float before = zoom;
+        zoom = Mth.clamp(zoom * (float) Math.pow(1.15, scrollY), ZOOM_MIN, ZOOM_MAX);
+        move(camX + vx / before - vx / zoom, camY + vy / before - vy / zoom);
+        return true;
+    }
+
+    /** Полотно не уезжает дальше дерева. */
+    private void move(float x, float y) {
+        camX = Mth.clamp(x, -260, 260);
+        camY = Mth.clamp(y, -200, 250);
+    }
+
+    /** Изучить узел (сервер проверит условия). Также для сценариев проверки. */
+    public void learn(PlayerTreeNode node) {
+        PacketDistributor.sendToServer(new ServerboundPlayerTreePacket(node.id()));
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                node.ability() ? net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT : net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 1.1F));
     }
 
     private static String tr(String key, Object... args) {

@@ -51,6 +51,18 @@ public class ModEntities {
                             .fireImmune()
                             .build("rift"));
 
+    /** Разрез пространства («Разрезы»): стоит на месте, путь считается от возраста. */
+    public static final Supplier<EntityType<com.moonDark.ability.slash.SlashEntity>> SLASH =
+            ENTITIES.register("slash",
+                    () -> EntityType.Builder.<com.moonDark.ability.slash.SlashEntity>of(com.moonDark.ability.slash.SlashEntity::new, MobCategory.MISC)
+                            .sized(0.5f, 0.5f)
+                            .clientTrackingRange(4)
+                            .updateInterval(20)
+                            .fireImmune()
+                            .noSave()
+                            .noSummon()
+                            .build("slash"));
+
     public static final Supplier<EntityType<EnergySphereProjectile>> ENERGY_SPHERE =
             ENTITIES.register("energy_sphere",
                     () -> EntityType.Builder.<EnergySphereProjectile>of(

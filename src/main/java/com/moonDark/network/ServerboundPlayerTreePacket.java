@@ -13,21 +13,20 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Клиент → сервер: дерево развития игрока — вложить {@code times} очков в узел {@code node}
- * или сбросить дерево ({@code node} пустой). Условия проверяет сервер на каждое очко.
+ * Клиент → сервер: дерево развития игрока — изучить узел {@code node} или сбросить дерево
+ * ({@code node} пустой). Условия (родители, уровень, очки) проверяет сервер.
  */
-public record ServerboundPlayerTreePacket(String node, int times) implements CustomPacketPayload {
+public record ServerboundPlayerTreePacket(String node) implements CustomPacketPayload {
 
     public static final Type<ServerboundPlayerTreePacket> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "player_tree"));
 
     public static final StreamCodec<ByteBuf, ServerboundPlayerTreePacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, ServerboundPlayerTreePacket::node,
-            ByteBufCodecs.VAR_INT, ServerboundPlayerTreePacket::times,
             ServerboundPlayerTreePacket::new);
 
     public static ServerboundPlayerTreePacket reset() {
-        return new ServerboundPlayerTreePacket("", 0);
+        return new ServerboundPlayerTreePacket("");
     }
 
     @Override
@@ -42,10 +41,7 @@ public record ServerboundPlayerTreePacket(String node, int times) implements Cus
                 PlayerTree.reset(player);
             } else {
                 PlayerTreeNode node = PlayerTreeNode.byId(packet.node());
-                if (node == null) return;
-                for (int i = 0; i < Math.min(packet.times(), node.maxRank()); i++) {
-                    if (!PlayerTree.invest(player, node)) break;
-                }
+                if (node == null || !PlayerTree.learn(player, node)) return;
             }
             MonarchManager.syncToClient(player);
             MonarchManager.get(player).markClean();
