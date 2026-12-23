@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "moon_dark:block/void_transmitter"
+    },
+    "lit=false": {
+      "model": "moon_dark:block/void_transmitter_off"
     }
   }
 }

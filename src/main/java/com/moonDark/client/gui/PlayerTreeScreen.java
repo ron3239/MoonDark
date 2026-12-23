@@ -88,9 +88,15 @@ public class PlayerTreeScreen extends Screen {
     private void reload() {
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
+        MonarchStats before = loaded == null ? null : stats;
         loaded = player.getPersistentData().getCompound("MonarchStats");
         stats = new MonarchStats();
         stats.load(loaded);
+        if (before == null) return;
+        // Вспышка — когда изучение подтвердил сервер, а не просто по щелчку
+        for (PlayerTreeNode node : PlayerTreeNode.values()) {
+            if (stats.hasNode(node) && !before.hasNode(node)) learnedAt.put(node, Util.getMillis());
+        }
     }
 
     @Override
@@ -268,6 +274,51 @@ public class PlayerTreeScreen extends Screen {
         }
     }
 
+    /** Когда узел изучен при открытом окне: вспышка и, у последнего в цепочке, свет по рамке. */
+    private final Map<PlayerTreeNode, Long> learnedAt = new HashMap<>();
+    private static final int FLASH_MS = 160, RUN_MS = 800;
+
+    /** Последний узел своей цепочки: дальше такой прибавки нет. */
+    private static boolean lastInChain(PlayerTreeNode node) {
+        if (node.number() <= 0) return node.ability();
+        String id = node.id();
+        return PlayerTreeNode.byId(id.substring(0, id.lastIndexOf('_') + 1) + (node.number() + 1)) == null;
+    }
+
+    /** Идёт ли анимация изучения (для сценариев). */
+    public boolean celebrating() {
+        return learnedAt.values().stream().anyMatch(at -> Util.getMillis() - at < RUN_MS);
+    }
+
+    private void celebrate(GuiGraphics graphics, PlayerTreeNode node, float x, float y, float h, float px) {
+        Long at = learnedAt.get(node);
+        if (at == null) return;
+        long passed = Util.getMillis() - at;
+        if (passed >= RUN_MS) {
+            learnedAt.remove(node);
+            return;
+        }
+        if (passed < FLASH_MS) {
+            layout.fill(graphics, x - h, y - h, x + h, y + h, alpha(0xFFFFFF, 1 - passed / (float) FLASH_MS * 0.6F));
+        }
+        if (!lastInChain(node)) return;
+        // Огонёк с хвостом один раз обходит рамку по часовой стрелке от верхнего левого угла
+        float head = passed / (float) RUN_MS * 4, r = 1.3F * px;
+        for (int i = 0; i < 14; i++) {
+            float s = head - i * 0.07F;
+            if (s < 0) break;
+            float along = (s % 1) * 2 - 1, cx, cy;
+            switch ((int) s % 4) {
+                case 0 -> { cx = along; cy = -1; }
+                case 1 -> { cx = 1; cy = along; }
+                case 2 -> { cx = -along; cy = 1; }
+                default -> { cx = -1; cy = -along; }
+            }
+            float q = r * (1 - i / 18F);
+            layout.fill(graphics, x + cx * h - q, y + cy * h - q, x + cx * h + q, y + cy * h + q, alpha(0xFFFFE9, 1 - i / 14F));
+        }
+    }
+
     private static final Map<PlayerTreeNode, Float> DISTANCE = new HashMap<>();
 
     /** Длина пути по связям от «Ауры» до узла. */
@@ -336,6 +387,7 @@ public class PlayerTreeScreen extends Screen {
                 layout.centered(graphics, font, label, x, y + h + 0.6F, 0.33F * Math.min(1.4F, zoom), learned ? 0xFFFFE9B0 : state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : 0xFF8C8496);
             }
         }
+        celebrate(graphics, node, x, y, h, px);
         graphics.pose().popPose();
     }
 

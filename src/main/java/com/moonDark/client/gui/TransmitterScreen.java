@@ -28,12 +28,14 @@ import org.jetbrains.annotations.NotNull;
 @EventBusSubscriber(modid = MoonDark.MOD_ID, value = Dist.CLIENT)
 public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> {
 
-    private static final int TABLE_W = 150;
+    /** Само окно (слоты и состояние) — левая часть, таблица — правая. */
+    private static final int WIN = TransmitterMenu.WIDTH, WIN_H = 192, TABLE_W = 150;
 
     public TransmitterScreen(TransmitterMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        this.imageWidth = TransmitterMenu.WIDTH;
-        this.imageHeight = 192;
+        // Окно вместе с таблицей: по этому размеру JEI ставит свой список, а щелчок по таблице — не «мимо окна»
+        this.imageWidth = WIN + 4 + TABLE_W;
+        this.imageHeight = WIN_H + TAB_H;
         this.inventoryLabelX = TransmitterMenu.INV_X;
         this.inventoryLabelY = TransmitterMenu.INV_Y - 11;
     }
@@ -44,22 +46,15 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
     }
 
     @Override
-    protected void init() {
-        super.init();
-        // Окно вместе с таблицей — по центру экрана
-        leftPos = (width - imageWidth - TABLE_W - 4) / 2;
-    }
-
-    @Override
     protected void renderBg(@NotNull GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
-        panel(g, x, y, imageWidth, imageHeight);
+        panel(g, x, y, WIN, WIN_H);
         for (Slot slot : menu.slots) {
             g.fill(x + slot.x - 1, y + slot.y - 1, x + slot.x + 17, y + slot.y + 17, 0xFF120C18);
             g.fill(x + slot.x, y + slot.y, x + slot.x + 16, y + slot.y + 16, slot.index < TransmitterBlockEntity.SLOTS * 2 ? 0xFF3A2456 : 0xFF3A2C46);
         }
         // Поток между входом и выходом
-        int cx = x + imageWidth / 2;
+        int cx = x + WIN / 2;
         int status = menu.status();
         boolean working = status == TransmitterBlockEntity.STATUS_WORKING;
         long t = minecraft.level.getGameTime();
@@ -68,8 +63,8 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
             g.fill(px, y + 43, px + 3, y + 46, working ? 0xFFC9A6FF : 0xFF4A3A5A);
         }
         // Таблица ресурсов или сборка — вкладки над панелью
-        int tx = x + imageWidth + 4;
-        panel(g, tx, y + TAB_H, TABLE_W, imageHeight);
+        int tx = x + WIN + 4;
+        panel(g, tx, y + TAB_H, TABLE_W, WIN_H);
         tab(g, tx, y, TABLE_W / 2 - 1, !assembly, mouseX, mouseY);
         tab(g, tx + TABLE_W / 2 + 1, y, TABLE_W / 2 - 1, assembly, mouseX, mouseY);
     }
@@ -92,7 +87,7 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        int tx = leftPos + imageWidth + 4;
+        int tx = leftPos + WIN + 4;
         if (my >= topPos && my < topPos + TAB_H && mx >= tx && mx < tx + TABLE_W) {
             assembly = mx >= tx + TABLE_W / 2;
             return true;
@@ -119,8 +114,8 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
         g.drawString(font, title, 8, 6, 0xFFE0C8FF, false);
         g.drawString(font, Component.translatable("gui.moon_dark.transmitter.to_domain"), TransmitterMenu.INPUT_X, 19, 0xFFB8A8D0, false);
         Component from = Component.translatable("gui.moon_dark.transmitter.from_domain");
-        g.drawString(font, from, imageWidth - 8 - font.width(from), 19, 0xFFB8A8D0, false);
-        int cx = imageWidth / 2;
+        g.drawString(font, from, WIN - 8 - font.width(from), 19, 0xFFB8A8D0, false);
+        int cx = WIN / 2;
         int half = (TransmitterMenu.OUTPUT_X - TransmitterMenu.INPUT_X - 54) / 2 - 3;
         clipped(g, Component.translatable("gui.moon_dark.transmitter.tier", roman(menu.tier())), cx, 31, half, 0xFFE8D8FF);
         clipped(g, Component.translatable("gui.moon_dark.transmitter.speed", TransmitterBlockEntity.rate(menu.tier()) * 2), cx, 50, half, 0xFF9A90AA);
@@ -136,9 +131,9 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
         clipped(g, status, cx, 61, half, color);
         clipped(g, Component.translatable("gui.moon_dark.transmitter.sent", menu.sent()), cx, 72, half, 0xFF9A90AA);
         // Плата — над инвентарём во всю ширину окна
-        clipped(g, Component.translatable("gui.moon_dark.transmitter.fee", DomainTransfer.ITEMS_PER_FEE), cx, 87, imageWidth / 2 - 8, 0xFF7A7090);
+        clipped(g, Component.translatable("gui.moon_dark.transmitter.fee", DomainTransfer.ITEMS_PER_FEE), cx, 87, WIN / 2 - 8, 0xFF7A7090);
         g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFFB8A8D0, false);
-        int tabX = imageWidth + 4;
+        int tabX = WIN + 4;
         tabLabel(g, Component.translatable("gui.moon_dark.transmitter.tab_resources"), tabX, TABLE_W / 2 - 1, !assembly);
         tabLabel(g, Component.translatable("gui.moon_dark.transmitter.tab_assembly"), tabX + TABLE_W / 2 + 1, TABLE_W / 2 - 1, assembly);
         if (assembly) renderAssembly(g);
@@ -172,7 +167,7 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
      * Передатчика) — зелёным готовое, фиолетовым недостающее, красным чужой блок на месте схемы.
      */
     private void renderAssembly(GuiGraphics g) {
-        int x = imageWidth + 4 + 6, y = TAB_H + 5, w = TABLE_W - 12;
+        int x = WIN + 4 + 6, y = TAB_H + 5, w = TABLE_W - 12;
         net.minecraft.core.BlockPos core = menu.pos();
         var checks = com.moonDark.block.TransmitterStructure.check(minecraft.level, core);
         int tier = com.moonDark.block.TransmitterStructure.tier(minecraft.level, core);
@@ -251,7 +246,7 @@ public class TransmitterScreen extends AbstractContainerScreen<TransmitterMenu> 
     }
 
     private void renderTable(GuiGraphics g) {
-        int x = imageWidth + 4 + 6;
+        int x = WIN + 4 + 6;
         int y = TAB_H + 5;
         int c1 = x + 18, c2 = x + 62, c3 = x + 102;
         g.drawString(font, Component.translatable("gui.moon_dark.transmitter.col_inv"), c1, y, 0xFF9A90AA, false);

@@ -64,6 +64,8 @@ public final class ScenarioRunner {
             Map.entry("travel", TravelScenario::build),
             Map.entry("model", ModelScenario::build),
             Map.entry("edits", EditsScenario::build),
+            Map.entry("effects", EffectsScenario::build),
+            Map.entry("visual", VisualScenario::build),
             Map.entry("exit", ExitScenario::build));
 
     private interface Step {

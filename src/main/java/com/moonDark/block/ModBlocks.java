@@ -44,7 +44,7 @@ public class ModBlocks {
     }
 
     public static final DeferredBlock<TransmitterBlock> TRANSMITTER = registerBlock("void_transmitter",
-            () -> new TransmitterBlock(transmitterProps().lightLevel(s -> 10)));
+            () -> new TransmitterBlock(transmitterProps().lightLevel(s -> s.getValue(TransmitterBlock.LIT) ? 10 : 0)));
     public static final DeferredBlock<TransmitterPortBlock> TRANSMITTER_PORT = registerBlock("void_transmitter_port",
             () -> new TransmitterPortBlock(Block.Properties.of().strength(4F, 1200F).requiresCorrectToolForDrops()
                     .sound(net.minecraft.world.level.block.SoundType.METAL)));

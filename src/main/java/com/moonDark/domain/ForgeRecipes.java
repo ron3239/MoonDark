@@ -103,6 +103,7 @@ public final class ForgeRecipes {
         Recipe r = byId(b.transmuteTarget);
         if (r == null || b.level < r.level()) return false;
         b.buffer += b.workSpeed() * DomainLogic.debugSpeed;
+        boolean shown = false;
         do {
             if (b.paid == 0) {
                 // Ресурсы берутся в начале штуки: их не потратит стройка, пока идёт ковка
@@ -120,6 +121,9 @@ public final class ForgeRecipes {
                 plot.storage.refund(r.cost());
             }
             plot.storage.addProduct(r.item(), 1);
+            net.minecraft.server.level.ServerLevel level = DomainManager.domainLevel(server);
+            if (!shown && level != null) com.moonDark.effects.MoonEffects.forged(level, b.origin(plot.center()), b);
+            shown = true; // при ускорении за такт куётся много штук — эффект один
         } while (!Production.made(server, plot, b, r.item()));
         return true;
     }

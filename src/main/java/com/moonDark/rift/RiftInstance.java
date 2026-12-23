@@ -53,6 +53,9 @@ public final class RiftInstance {
     @org.jetbrains.annotations.Nullable
     UUID boss;
     boolean bossDefeated;
+    /** Где босса видели в последний раз — место прощального эффекта; не сохраняется. */
+    @org.jetbrains.annotations.Nullable
+    net.minecraft.world.phys.Vec3 bossPos;
     /** Когда разлом схлопнется после смерти босса (игровое время мира), 0 — не назначено. */
     long closeAt;
 

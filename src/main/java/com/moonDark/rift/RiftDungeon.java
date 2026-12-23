@@ -349,12 +349,15 @@ public final class RiftDungeon {
         for (RiftRoom room : instance.layout) {
             if (!room.kind.fights()) continue;
             if (room.state == RiftRoom.ACTIVE) {
+                // Пока чанки комнаты не загружены, мобов не видно, но они живы: ход комнаты ждёт
+                if (!loaded(level, room)) continue;
                 room.mobs.removeIf(uuid -> {
                     Entity e = level.getEntity(uuid);
                     return e == null || !e.isAlive() || Warriors.owner(e) != null;
                 });
                 if (room.boss()) {
                     Entity boss = instance.boss == null ? null : level.getEntity(instance.boss);
+                    if (boss != null) instance.bossPos = boss.position();
                     if (!instance.bossDefeated && (boss == null || !boss.isAlive() || Warriors.owner(boss) != null)) {
                         defeatBoss(server, level, manager, instance, room, now);
                     }
@@ -362,6 +365,7 @@ public final class RiftDungeon {
                     room.state = RiftRoom.CLEARED;
                     instance.cleared++;
                     gates(level, room, p, false);
+                    for (RiftRoom.Gate gate : room.gates) com.moonDark.effects.MoonEffects.passageOpened(level, gate);
                     if (room.kind == RiftRoom.Kind.VAULT && level.getDifficulty() != Difficulty.PEACEFUL) vaultChests(level, instance, room);
                     BlockPos at = room.gates.isEmpty() ? room.center() : room.gates.get(0).base();
                     level.playSound(null, at, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0F, 0.6F);
@@ -393,6 +397,18 @@ public final class RiftDungeon {
                 }
             }
         }
+    }
+
+    /** Все чанки комнаты активны и их сущности загружены: ненайденный моб действительно погиб. */
+    private static boolean loaded(ServerLevel level, RiftRoom room) {
+        BoundingBox b = room.box;
+        for (int x = b.minX() >> 4; x <= b.maxX() >> 4; x++) {
+            for (int z = b.minZ() >> 4; z <= b.maxZ() >> 4; z++) {
+                net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(x, z);
+                if (!level.areEntitiesLoaded(chunk.toLong()) || !level.isPositionEntityTicking(chunk.getWorldPosition())) return false;
+            }
+        }
+        return true;
     }
 
     /** Разлом из сохранения до правок 7: восстановить линейную раскладку и ход по номерам комнат. */
@@ -516,7 +532,9 @@ public final class RiftDungeon {
         if (bar != null) bar.removeAllPlayers();
         int seconds = MoonDarkConfig.RIFT_CLOSE_AFTER_BOSS_TICKS.get() / 20;
         tell(server, instance, Component.translatable("message.moon_dark.rift.boss_defeated", seconds));
-        level.playSound(null, room.center(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
+        // Без отдельного звука: у босса есть свой звук смерти
+        com.moonDark.effects.MoonEffects.bossFallen(level, instance.bossPos != null ? instance.bossPos
+                : net.minecraft.world.phys.Vec3.atBottomCenterOf(room.bossSpot != null ? room.bossSpot : room.center()), instance.theme);
         // Трещина выхода в зале: забрать воина и лут и уйти, не дожидаясь таймера
         BlockPos at = room.exitSpot != null ? room.exitSpot : room.center();
         RiftEntity exit = RiftEntity.exit(level, instance);

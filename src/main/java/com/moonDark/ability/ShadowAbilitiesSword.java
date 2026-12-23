@@ -78,6 +78,9 @@ public class ShadowAbilitiesSword {
 
         AbillitiesEffects.spawnTransformEffects(target, com.moonDark.army.Warriors.role(shadow),
                 com.moonDark.player.MonarchLeveling.isBoss(target));
+        boolean boss = com.moonDark.player.MonarchLeveling.isBoss(target);
+        com.moonDark.effects.MoonEffects.rise(shadow, !boss); // у босса свой громкий звук
+        if (shadow instanceof com.moonDark.rift.castellan.CastellanConstruct) com.moonDark.effects.MoonEffects.circuitWave(shadow);
     }
 
     // ===== ОБМЕН МЕСТАМИ =====

@@ -1,0 +1,6 @@
+{
+  "parent": "moon_dark:block/void_transmitter",
+  "textures": {
+    "crystal": "moon_dark:block/void_transmitter_crystal_off"
+  }
+}

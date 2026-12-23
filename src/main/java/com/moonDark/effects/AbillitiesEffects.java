@@ -93,7 +93,7 @@ public class AbillitiesEffects {
                             pos.y + level.random.nextDouble() * h, pos.z + (level.random.nextDouble() - 0.5) * w * 2, 1, 0, 0, 0, 0);
                 }
                 level.sendParticles(ParticleTypes.SWEEP_ATTACK, pos.x, pos.y + h / 2, pos.z, 3, w / 2, h / 4, w / 2, 0);
-                target.playSound(SoundEvents.WITHER_SPAWN, 0.4F, 0.7F);
+                // Звук — общий для подъёма тени (MoonEffects.rise)
             }
         }
     }

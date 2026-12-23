@@ -42,11 +42,14 @@ public class MonarchEvents {
         }
     }
 
-    private static void giveMonarchXP(Player player, int xpGain) {
+    public static void giveMonarchXP(Player player, int xpGain) {
         // Опыт получает только игрок с классом: без класса прокачки нет
         if (!PlayerClasses.hasClass(player) || xpGain <= 0) return;
         xpGain = (int) Math.round(xpGain * MonarchManager.get(player).getXpMultiplier()); // «Жатва»
+        int before = MonarchManager.get(player).getLevel();
         boolean leveledUp = MonarchManager.addXp(player, xpGain);
+        // Вехи — каждый десятый уровень, а не каждый
+        if (MonarchManager.get(player).getLevel() / 10 > before / 10) com.moonDark.effects.MoonEffects.milestone(player);
 
         MonarchStats monarch = MonarchManager.get(player);
 

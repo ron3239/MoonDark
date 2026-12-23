@@ -221,6 +221,7 @@ public class TransmitterBlockEntity extends BlockEntity implements com.moonDark.
             be.tier = detectTier(level, pos);
             // Алтарь собран: вспышка и звук один раз — не при загрузке чанка
             if (be.tierKnown && be.tier == 3 && was < 3) completed(server, pos);
+            else if (be.tierKnown && be.tier < was) TransmitterBlock.dim(server, pos, state);
             be.tierKnown = true;
         }
         if (be.owner == null) {

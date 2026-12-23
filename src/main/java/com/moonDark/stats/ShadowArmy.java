@@ -223,6 +223,7 @@ public class ShadowArmy {
 
         addEliteWarrior(warrior);
         record.onSummon();
+        com.moonDark.effects.MoonEffects.summon(warrior);
 
         MoonDark.LOGGER.debug("DEBUG: УСПЕХ! Воин " + id + " призван");
         return true;
@@ -360,6 +361,7 @@ public class ShadowArmy {
         if (spawned) {
             addEliteWarrior(warrior);
             record.onSummon();
+            com.moonDark.effects.MoonEffects.summon(warrior);
             MoonDark.LOGGER.debug("summonEliteAtPosition: ✅ Successfully spawned " + record.getName() + " at " + position);
             return true;
         }
@@ -421,6 +423,7 @@ public class ShadowArmy {
             warrior.setHealth(Math.min(entry.getValue(), warrior.getMaxHealth()));
             player.level().addFreshEntity(warrior);
             addEliteWarrior(warrior);
+            com.moonDark.effects.MoonEffects.summon(warrior);
             moved++;
         }
         if (moved > 0) dirty = true;
@@ -440,6 +443,7 @@ public class ShadowArmy {
      */
     public void returnEliteToCollection(Mob warrior) {
         if (eliteWarriors.remove(warrior)) {
+            com.moonDark.effects.MoonEffects.recall(warrior);
             warrior.discard();
         }
     }
@@ -449,6 +453,7 @@ public class ShadowArmy {
      */
     public void returnAllEliteToCollection() {
         for (Mob warrior : eliteWarriors) {
+            com.moonDark.effects.MoonEffects.recall(warrior);
             warrior.discard();
         }
         eliteWarriors.clear();

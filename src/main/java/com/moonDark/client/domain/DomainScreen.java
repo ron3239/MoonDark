@@ -314,7 +314,7 @@ public class DomainScreen extends Screen {
             if (n <= 0 && r != DomainResource.DARK_MATTER) continue;
             String text = compact(n);
             int w = 14 + font.width(text) + 6;
-            if (x + w > width - 70) break;
+            if (x + w > width - 88) break; // дальше кнопка склада
             renderItemScaled(g, r.icon(), x, 1, 0.9F);
             g.drawString(font, text, x + 15, 5, n >= cap ? 0xFFFF8080 : 0xFFFFFFFF);
             hits.add(new Hit(x, 0, x + w, BAR_H, () -> {

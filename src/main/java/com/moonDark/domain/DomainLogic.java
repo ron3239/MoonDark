@@ -328,6 +328,18 @@ public final class DomainLogic {
                 }
             }
             if (dirty) changed(server, plot);
+            if (level != null && server.getTickCount() % 40 < 20) fullSign(level, plot);
+        }
+    }
+
+    /** Хоть один ресурс упёрся в ёмкость — знак над Замком. */
+    private static void fullSign(ServerLevel level, DomainManager.Plot plot) {
+        long capacity = plot.capacity(false);
+        boolean full = false;
+        for (DomainResource r : DomainResource.values()) full |= plot.storage.get(r) >= capacity;
+        if (!full) return;
+        for (Building b : plot.buildings.values()) {
+            if (b.type == BuildingType.CASTLE && b.level > 0) com.moonDark.effects.MoonEffects.storageFull(level, b.origin(plot.center()), b);
         }
     }
 
@@ -384,10 +396,10 @@ public final class DomainLogic {
             var e = order.get(i);
             BlockPos pos = o.offset(e.getKey());
             level.setBlock(pos, e.getValue(), Block.UPDATE_ALL);
-            if (i % 6 == 0) level.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 3, 0.3, 0.3, 0.3, 0.01);
+            // При ускоренной стройке за такт встают сотни блоков: пыль — не больше чем у сорока
+            if (want - done <= 40 || i % ((want - done) / 40 + 1) == 0) com.moonDark.effects.MoonEffects.blockBuilt(level, pos, e.getValue(), i);
         }
         if (want > done) {
-            if (want - done > 0) level.playSound(null, o, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.4F, 0.8F + level.random.nextFloat() * 0.3F);
             PLACED.put(key(plot, b), want);
         }
     }
@@ -410,8 +422,7 @@ public final class DomainLogic {
         if (level != null && level.isLoaded(b.origin(plot.center()))) {
             DomainBuilder.place(level, b.origin(plot.center()), BuildingBlueprints.get(b.type, b.level, b.rotation));
             BlockPos o = b.origin(plot.center());
-            level.playSound(null, o, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.8F, 0.6F);
-            level.sendParticles(ParticleTypes.END_ROD, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, 40, b.halfWidth() * 0.5, 2, b.halfDepth() * 0.5, 0.05);
+            com.moonDark.effects.MoonEffects.buildingDone(level, o, b);
         }
         if (b.type == BuildingType.CASTLE && level != null) DomainBuilder.island(level, plot, plot.radius(false));
         ServerPlayer owner = server.getPlayerList().getPlayer(plot.owner());
@@ -430,7 +441,9 @@ public final class DomainLogic {
                 long whole = (long) b.buffer;
                 if (whole > 0) {
                     b.buffer -= whole;
-                    plot.storage.add(DomainResource.DARK_MATTER, whole, plot.capacity(false));
+                    long put = plot.storage.add(DomainResource.DARK_MATTER, whole, plot.capacity(false));
+                    ServerLevel level = DomainManager.domainLevel(server);
+                    if (put > 0 && level != null) com.moonDark.effects.MoonEffects.mined(level, b.origin(plot.center()), b, put);
                     return true;
                 }
             }

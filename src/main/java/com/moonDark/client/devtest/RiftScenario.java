@@ -185,9 +185,21 @@ final class RiftScenario {
         r.expect("Бездна: здоровье мобов ×4", 5, p -> healthScaled(p, 4.0), RiftScenario::mobsState);
         r.waitTicks(10);
         r.shot("dungeon_room");
-        r.server("убить мобов комнаты", p -> roomMobs(p).forEach(Mob::kill));
+        // Чанки комнаты грузятся постепенно: часть мобов видна не сразу
+        r.repeat("убить мобов комнаты", 100, p -> {
+            roomMobs(p).forEach(Mob::kill);
+            return gatedRoom(p).state() == RiftRoom.CLEARED;
+        });
         r.expect("комната зачищена — выходы открыты", 40, p -> inst(p).cleared() == 1 && gatedRoom(p).state() == RiftRoom.CLEARED
                 && gatesAre(p, gatedRoom(p), st -> st.isAir()), RiftScenario::mobsState);
+        r.server("взгляд на открывшийся проход", p -> {
+            RiftRoom.Gate gate = gatedRoom(p).gates().get(0);
+            var in = gate.facing().getOpposite();
+            Vec3 at = Vec3.atBottomCenterOf(gate.base()).add(in.getStepX() * 3.5, 0, in.getStepZ() * 3.5);
+            p.teleportTo(p.serverLevel(), at.x, at.y, at.z, gate.facing().toYRot(), 0);
+        });
+        r.waitTicks(4);
+        r.shot("dungeon_passage");
         r.repeat("пройти остальные комнаты", 1600, p -> {
             RiftInstance i = inst(p);
             if (!roomMobs(p).isEmpty()) {
@@ -225,8 +237,18 @@ final class RiftScenario {
         }, p -> "");
         r.waitTicks(20);
         r.shot("dungeon_boss");
-        r.server("убить босса", p -> ((Mob) p.serverLevel().getEntity(inst(p).boss())).kill());
+        r.server("убить босса", p -> {
+            Mob boss = (Mob) p.serverLevel().getEntity(inst(p).boss());
+            Vec3 c = Vec3.atBottomCenterOf(bossRoom(p).center());
+            Vec3 to = boss.position().subtract(c).multiply(1, 0, 1);
+            Vec3 dir = to.length() < 1 ? new Vec3(1, 0, 0) : to.normalize();
+            Vec3 at = boss.position().subtract(dir.scale(7));
+            p.teleportTo(p.serverLevel(), at.x, boss.getY(), at.z, (float) Math.toDegrees(Math.atan2(-dir.x, dir.z)), -5);
+            boss.kill();
+        });
         r.expect("босс повержен: таймер", 40, p -> inst(p).bossDefeated() && inst(p).closeAt() > 0, RiftScenario::mobsState);
+        r.waitTicks(12);
+        r.shot("dungeon_boss_fallen");
         r.expect("глубина V: три общих сундука с лутом", 5, p -> {
             var b = bossRoom(p).box();
             int filled = 0;
@@ -469,7 +491,8 @@ final class RiftScenario {
             return p.position().distanceTo(Vec3.atBottomCenterOf(i.start())) < 2
                     && !p.level().getBlockState(i.start().below()).isAir()
                     && !p.level().getEntitiesOfClass(RiftEntity.class, p.getBoundingBox().inflate(8), RiftEntity::isExit).isEmpty();
-        }, RiftScenario::state);
+        }, p -> state(p) + " трещины выхода: " + p.level().getEntitiesOfClass(RiftEntity.class, p.getBoundingBox().inflate(40), RiftEntity::isExit).stream()
+                .map(e -> String.format("%.1f бл.", e.distanceTo(p))).toList());
         r.waitTicks(20);
         r.shot("inside");
         r.server("занятая трещина: попытка войти", p -> entry(p).use(p));
@@ -625,6 +648,7 @@ final class RiftScenario {
                         .filter(m -> m.isAlive() && m.level() == p.level()).count() == 2,
                 p -> ArmyManager.getArmy(p).getEliteWarriors().stream().map(m -> m.level().dimension().location()
                         + (m.isRemoved() ? "(убран)" : "")).toList().toString());
+        r.expect("трещина выхода видна", 100, p -> !p.level().getEntitiesOfClass(RiftEntity.class, p.getBoundingBox().inflate(10), RiftEntity::isExit).isEmpty(), RiftScenario::state);
         r.server("выход через трещину", p -> p.level().getEntitiesOfClass(RiftEntity.class, p.getBoundingBox().inflate(10), RiftEntity::isExit)
                 .forEach(e -> e.use(p)));
         r.waitTicks(60);

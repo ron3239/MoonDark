@@ -103,6 +103,7 @@ public final class PlayerTree {
         if (state(stats, node) != State.AVAILABLE) return false;
         stats.learnNode(node);
         apply(player);
+        if (node.ability()) com.moonDark.effects.MoonEffects.abilityLearned(player);
         return true;
     }
 

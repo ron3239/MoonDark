@@ -69,10 +69,17 @@ public class Klinkovik extends CastellanConstruct {
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (tickCount % 10 == 0) {
-            int others = level().getEntitiesOfClass(Klinkovik.class, getBoundingBox().inflate(FORMATION_RADIUS),
-                    k -> k != this && k.isAlive() && sameSide(this, k)).size();
-            formation = others >= FORMATION_OTHERS;
+            List<Klinkovik> others = level().getEntitiesOfClass(Klinkovik.class, getBoundingBox().inflate(FORMATION_RADIUS),
+                    k -> k != this && k.isAlive() && sameSide(this, k));
+            formation = others.size() >= FORMATION_OTHERS;
             setConstructPose(formation && getTarget() != null ? POSE_GUARD : POSE_NONE);
+            // Раз в 2 с строй виден: искры к двум ближним соседям; пару рисует тот, у кого номер меньше
+            if (formation && getTarget() != null && level().getGameTime() % 40 < 10 && level() instanceof net.minecraft.server.level.ServerLevel server) {
+                others.sort(java.util.Comparator.comparingDouble(this::distanceToSqr));
+                for (Klinkovik k : others.subList(0, Math.min(2, others.size()))) {
+                    if (getId() < k.getId()) com.moonDark.effects.MoonEffects.formationLink(server, this, k);
+                }
+            }
         }
     }
 

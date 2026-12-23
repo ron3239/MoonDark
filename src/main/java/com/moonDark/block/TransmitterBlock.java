@@ -34,11 +34,32 @@ import org.jetbrains.annotations.Nullable;
 public class TransmitterBlock extends BaseEntityBlock {
 
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 14, 16);
+    /** Ядро горит; гаснет на секунду, когда постройка потеряла ступень. */
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty LIT =
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT;
     private final MapCodec<TransmitterBlock> codec;
 
     public TransmitterBlock(Properties properties) {
         super(properties);
         this.codec = simpleCodec(TransmitterBlock::new);
+        registerDefaultState(defaultBlockState().setValue(LIT, true));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LIT);
+    }
+
+    /** Погасить ядро на секунду и подать звук: сломан пилон или камень. */
+    static void dim(ServerLevel level, BlockPos pos, BlockState state) {
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BEACON_DEACTIVATE, net.minecraft.sounds.SoundSource.BLOCKS, 1F, 0.8F);
+        level.setBlock(pos, state.setValue(LIT, false), Block.UPDATE_CLIENTS);
+        level.scheduleTick(pos, state.getBlock(), 20);
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+        if (!state.getValue(LIT)) level.setBlock(pos, state.setValue(LIT, true), Block.UPDATE_CLIENTS);
     }
 
     @Override
@@ -126,6 +147,7 @@ public class TransmitterBlock extends BaseEntityBlock {
      */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
+        if (!state.getValue(LIT)) return;
         int tier = TransmitterStructure.tier(level, pos);
         double cx = pos.getX() + 0.5, cy = pos.getY() + 0.55, cz = pos.getZ() + 0.5;
         if (random.nextInt(tier == 3 ? 2 : 5) == 0) {
