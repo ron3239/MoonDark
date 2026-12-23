@@ -34,6 +34,9 @@ public final class DomainTransfer {
     /** Сколько Передатчиков может быть у одного владельца. TODO(balance) */
     public static final int MAX_TRANSMITTERS = 3;
 
+    /** Сколько предметов за полсекунды отдают Врата в воронку или трубу. TODO(balance) */
+    public static final int GATE_RATE = 16;
+
     /** Оплаченный, но ещё не использованный остаток передачи: у каждого Передатчика и Врат свой. */
     public interface FeeAccount {
         int prepaid();
@@ -206,6 +209,29 @@ public final class DomainTransfer {
         DomainLogic.changed(player.server, plot);
         player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ITEM_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 0.8F);
         return null;
+    }
+
+    /**
+     * Выход Врат: взять со склада до {@code amount} выбранного предмета. Склад и плата меняются в том же
+     * такте, что и выдача; {@code simulate} — только посмотреть, сколько дадут.
+     */
+    public static ItemStack gateOutput(com.moonDark.block.StorageGateBlockEntity gate, int amount, boolean simulate) {
+        Item item = gate.exported();
+        if (item == null || amount <= 0 || !gate.formed() || !(gate.getLevel() instanceof ServerLevel level)) return ItemStack.EMPTY;
+        DomainManager.Plot plot = plot(level.getServer(), gate.owner());
+        if (plot == null) return ItemStack.EMPTY;
+        DomainResource resource = resourceFor(item);
+        long have = resource != null ? plot.storage.get(resource) : plot.storage.goods(item);
+        int n = (int) Math.min(Math.min(amount, item.getDefaultMaxStackSize()), Math.max(0, have));
+        n = Math.min(Math.min(n, affordable(plot, gate)), gate.exportBudget());
+        if (n <= 0) return ItemStack.EMPTY;
+        if (!simulate) {
+            if (!(resource != null ? plot.storage.takeOne(resource, n) : plot.storage.takeGoods(item, n))) return ItemStack.EMPTY;
+            charge(plot, gate, n);
+            gate.spendBudget(n);
+            DomainLogic.changed(level.getServer(), plot);
+        }
+        return new ItemStack(item, n);
     }
 
     /** Сколько таких предметов ещё поместится в инвентарь. */

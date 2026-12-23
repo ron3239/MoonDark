@@ -58,7 +58,7 @@ public final class RiftJigsaw {
     private RiftJigsaw() {
     }
 
-    /** Есть ли у темы пулы комнат (пока только Кастелан, по документу этапа — один класс разлома). */
+    /** Есть ли у темы пулы комнат (у всех трёх; без них — запасная линейная раскладка). */
     static boolean supports(ServerLevel level, RiftTheme theme) {
         return level.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).containsKey(startPool(theme));
     }

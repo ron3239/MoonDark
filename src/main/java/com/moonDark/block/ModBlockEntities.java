@@ -37,5 +37,7 @@ public class ModBlockEntities {
             TransmitterBlockEntity core = TransmitterPortBlock.core(level, pos);
             return core == null ? null : core.portHandler(side);
         }, ModBlocks.TRANSMITTER_PORT.get());
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, TRANSMITTER.get(), TransmitterBlockEntity::coreHandler);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, STORAGE_GATE.get(), (be, side) -> be.output());
     }
 }

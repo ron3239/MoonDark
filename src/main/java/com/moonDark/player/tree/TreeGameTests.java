@@ -100,7 +100,8 @@ public final class TreeGameTests {
         for (PlayerTreeNode n : PlayerTreeNode.values()) helper.assertTrue(stats.hasNode(n), "Узел изучен: " + n);
         helper.assertTrue(PlayerTree.freePoints(stats) == 0, "Очков не осталось: " + PlayerTree.freePoints(stats));
         helper.assertTrue(Math.abs(stats.treeSum(PlayerTreeNode.Effect.MAX_HEALTH) - 2.5) < 1e-9, "10 узлов здоровья по 0,25");
-        helper.assertTrue(stats.getArmyLimit() == 5 + 25 + 5, "Коллекция на 100 уровне с деревом: " + stats.getArmyLimit());
+        helper.assertTrue(stats.getArmyLimit() == 30 && stats.getBossLimit() == 6,
+                "Коллекция с полным деревом — 30 и 6: " + stats.getArmyLimit() + " и " + stats.getBossLimit());
         helper.assertTrue(stats.getHackChance() <= 1 && stats.getHackChance() >= hack, "Шанс взлома не выше 100%: " + stats.getHackChance());
         double golem = 100 * (1 + stats.getHealthBonus()) * ShadowRole.TANK.healthMultiplier();
         helper.assertTrue(golem <= 300, "Голем-танк не сильнее 300 ❤: " + golem);

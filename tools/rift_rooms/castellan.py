@@ -1,187 +1,73 @@
 """
-Комнаты разлома Кастелана (этап 4.2, правки 7): отдельные шаблоны структур, которые собирает
-ванильная Jigsaw-генерация. Запуск: python tools/rift_rooms/castellan.py <корень ресурсов>.
-
-Соглашения (их же читает код мода, rift/RiftJigsaw):
-- пол шаблона на y = 0, ноги на y = 1; стены цельные, проходы не вырезаны;
-- проход — jigsaw-блок в плоскости стены на уровне ног, лицом наружу, имя и цель «moon_dark:door»;
-  если к нему ничего не пристыковалось, он становится стеной (final_state), дыр в пустоту нет;
-  состыкованные проходы 3 × 4 код прорезает сам после сборки;
-- двери комнат ведут в пул коридоров, двери коридоров — в пул комнат: зал — коридор — зал;
-- зал босса (пул boss) код ставит отдельно: к свободному проходу коридора, самому дальнему от начала;
-- метки — структурные блоки DATA: «kind:<вид>», «mob», «boss», «chest», «exit».
+Комнаты разлома Кастелана: Цитадель-механизм. Всё по линейке — прямые углы, симметрия, цоколь, пилястры
+через равный шаг и фриз; белый мрамор, золото, синие энергоканалы, шестерни и прессы.
 """
-import json
-import os
-import sys
+import math
 
-sys.path.insert(0, os.path.dirname(__file__))
-import nbt  # noqa: E402
-
-NS = "moon_dark"
-THEME = "castellan"
-DATA_VERSION = 3955  # 1.21.1
+from lib import CHAIN, Template as Base, Theme, build, pillar_state, slab as _slab, stairs
 
 # Палитра темы (геймкарта: «Кастелан (Цитадель) — белый мрамор, золото, синие светящиеся схемы»)
-F = "minecraft:calcite"
+F = "moon_dark:citadel_tiles"
 FT = "minecraft:smooth_quartz"
-W = "minecraft:quartz_bricks"
-WC = "minecraft:polished_diorite"
-T = "minecraft:smooth_quartz"
-P = "minecraft:chiseled_quartz_block"
+W = "moon_dark:citadel_bricks"
+T = "moon_dark:citadel_panel"
+P = pillar_state("moon_dark:citadel_pillar")
+CH = "moon_dark:citadel_chiseled"
+INL = "moon_dark:citadel_inlay"
 G = "minecraft:light_blue_stained_glass"
-L = "minecraft:sea_lantern"
-M = "minecraft:gold_block"
-AU = "minecraft:gold_block"
-CU = "minecraft:light_blue_concrete"  # «синие схемы»
-CUB = "minecraft:sea_lantern"
-CHAIN = "minecraft:chain[axis=y,waterlogged=false]"
+L = "moon_dark:citadel_lamp"
+M = AU = "minecraft:gold_block"
+CU = "moon_dark:citadel_crystal"  # «синие схемы»
+CUB = "moon_dark:citadel_core"
+PE = "moon_dark:citadel_pedestal"
+GR = "moon_dark:citadel_grate"
 BF = "minecraft:blast_furnace[facing={f},lit=true]"
 ANVIL = "minecraft:anvil[facing={f}]"
 ROD = "minecraft:lightning_rod[facing=up,powered=false,waterlogged=false]"
 
+TH = Theme("castellan", W, P, AU)
+ROOMS_POOL, CORRIDORS_POOL = TH.rooms, TH.corridors
+
 
 def stair(facing, half="bottom"):
-    return f"minecraft:quartz_stairs[facing={facing},half={half},shape=straight,waterlogged=false]"
+    return stairs("moon_dark:citadel_bricks_stairs", facing, half)
 
 
 def slab(kind="bottom"):
-    return f"minecraft:smooth_quartz_slab[type={kind},waterlogged=false]"
+    return _slab("moon_dark:citadel_bricks_slab", kind)
 
 
-ROOMS_POOL = f"{NS}:rift/{THEME}/rooms"
-CORRIDORS_POOL = f"{NS}:rift/{THEME}/corridors"
-DIRS = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}
-
-
-class Template:
+class Template(Base):
     def __init__(self, name, w, h, d, kind):
-        self.name, self.w, self.h, self.d, self.kind = name, w, h, d, kind
-        self.blocks = {}
-        self.doors = []
-
-    # ----- блоки -----
-    def set(self, x, y, z, state, tag=None):
-        assert 0 <= x < self.w and 0 <= y < self.h and 0 <= z < self.d, (self.name, x, y, z)
-        self.blocks[(x, y, z)] = (state, tag)
-
-    def air(self, x, y, z):
-        self.blocks.pop((x, y, z), None)
-
-    def get(self, x, y, z):
-        b = self.blocks.get((x, y, z))
-        return b[0] if b else None
-
-    def fill(self, x0, y0, z0, x1, y1, z1, state):
-        for x in range(min(x0, x1), max(x0, x1) + 1):
-            for y in range(min(y0, y1), max(y0, y1) + 1):
-                for z in range(min(z0, z1), max(z0, z1) + 1):
-                    if state is None:
-                        self.air(x, y, z)
-                    else:
-                        self.set(x, y, z, state)
+        super().__init__(TH, name, w, h, d, kind)
 
     def cells(self, interior, y0, y1, wall=W, floor=F, ceil=FT):
-        """Помещение по клеткам: пол на y0 под клетками и стенами, стены до y1, потолок y1 над клетками."""
-        interior = set(interior)
-        walls = set()
-        for (x, z) in interior:
-            for dx in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    c = (x + dx, z + dz)
-                    if c not in interior:
-                        walls.add(c)
-        for (x, z) in interior:
-            self.set(x, y0, z, floor)
-            for y in range(y0 + 1, y1):
-                self.air(x, y, z)
-            if ceil:
-                self.set(x, y1, z, ceil)
+        """Помещение с отделкой: цоколь из плит, пилястры через шесть блоков, фриз с каналом, кессоны потолка."""
+        walls = super().cells(interior, y0, y1, wall, floor, ceil)
         for (x, z) in walls:
-            for y in range(y0, y1 + 1):
-                self.set(x, y, z, wall)
-        self.interior = interior
+            along = x + z
+            for y in range(y0 + 1, y1):
+                if y == y0 + 1:
+                    s = T
+                elif y == y1 - 1:
+                    s = CU if along % 6 in (2, 3, 4) else CH
+                elif along % 6 == 0:
+                    s = P
+                elif y == y0 + 5 and y1 - y0 > 8:
+                    s = AU if along % 6 in (1, 5) else INL
+                elif y > y0 + 7 and (y - y0) % 7 == 0:
+                    s = AU
+                else:
+                    continue
+                self.set(x, y, z, s)
+        if ceil:
+            for (x, z) in self.interior:
+                if x % 5 == 0 or z % 5 == 0:
+                    self.set(x, y1, z, T)
         return walls
 
     def box(self, x0, z0, x1, z1, y0, y1, **kw):
         return self.cells([(x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1)], y0, y1, **kw)
-
-    # ----- проходы и метки -----
-    def door(self, x, y, z, facing, pool):
-        dx, dz = DIRS[facing]
-        lat = (1, 0) if dx == 0 else (0, 1)
-        # Рама прохода в плоскости стены: столбы по бокам и перемычка
-        for s in (-2, 2):
-            for yy in range(y, y + 4):
-                self.set(x + lat[0] * s, yy, z + lat[1] * s, P)
-        for s in range(-2, 3):
-            self.set(x + lat[0] * s, y + 4, z + lat[1] * s, AU)  # золотая перемычка
-        for s in (-1, 0, 1):
-            for yy in range(y, y + 4):
-                self.set(x + lat[0] * s, yy, z + lat[1] * s, W)
-        tag = {"id": "minecraft:jigsaw", "name": f"{NS}:door", "target": f"{NS}:door", "pool": pool,
-               "joint": "aligned", "final_state": W, "placement_priority": 0, "selection_priority": 0}
-        self.set(x, y, z, f"minecraft:jigsaw[orientation={facing}_up]", tag)
-        self.doors.append((x, y, z, facing))
-
-    def anchor(self, x, y, z):
-        tag = {"id": "minecraft:jigsaw", "name": f"{NS}:start", "target": "minecraft:empty", "pool": "minecraft:empty",
-               "joint": "rollable", "final_state": "minecraft:air", "placement_priority": 0, "selection_priority": 0}
-        self.set(x, y, z, "minecraft:jigsaw[orientation=up_north]", tag)
-
-    def marker(self, x, y, z, meta):
-        assert self.get(x, y, z) is None, (self.name, "метка в блоке", x, y, z, meta, self.get(x, y, z))
-        self.set(x, y, z, "minecraft:structure_block[mode=data]",
-                 {"id": "minecraft:structure_block", "mode": "DATA", "metadata": meta, "name": "",
-                  "posX": 0, "posY": 1, "posZ": 0, "sizeX": 0, "sizeY": 0, "sizeZ": 0, "rotation": "NONE",
-                  "mirror": "NONE", "author": "moon_dark", "ignoreEntities": nbt.Byte(1), "powered": nbt.Byte(0),
-                  "showair": nbt.Byte(0), "showboundingbox": nbt.Byte(0), "integrity": 1.0, "seed": 0})
-
-    def mobs(self, points):
-        for (x, y, z) in points:
-            self.marker(x, y, z, "mob")
-
-    # ----- запись -----
-    def save(self, root):
-        palette, index = [], {}
-        blocks = []
-        for (x, y, z), (state, tag) in sorted(self.blocks.items()):
-            if state not in index:
-                index[state] = len(palette)
-                name, props = state, {}
-                if "[" in state:
-                    name, rest = state[:-1].split("[", 1)
-                    props = dict(p.split("=") for p in rest.split(","))
-                entry = {"Name": name}
-                if props:
-                    entry["Properties"] = props
-                palette.append(entry)
-            b = {"pos": [x, y, z], "state": index[state]}
-            if tag:
-                b["nbt"] = tag
-            blocks.append(b)
-        out = {"DataVersion": DATA_VERSION, "size": [self.w, self.h, self.d], "palette": palette,
-               "blocks": blocks, "entities": []}
-        path = os.path.join(root, "data", NS, "structure", "rift", THEME, self.name + ".nbt")
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        nbt.write(path, out)
-        return path
-
-    def check(self):
-        """Проход — стена, за ней внутри помещения свободно; метки внутри помещения."""
-        for (x, y, z, facing) in self.doors:
-            dx, dz = DIRS[facing]
-            inner = (x - dx, z - dz)
-            assert inner in self.interior, (self.name, "проход не у помещения", x, z, facing)
-            for s in (-1, 0, 1):
-                lat = (1, 0) if dx == 0 else (0, 1)
-                for yy in range(y, y + 4):
-                    ix, iz = inner[0] + lat[0] * s, inner[1] + lat[1] * s
-                    st = self.get(ix, yy, iz)
-                    assert st is None or "structure_block" in st, (self.name, "проход закрыт изнутри", ix, yy, iz, st)
-            # Наружная сторона прохода — край шаблона: соседний кусок встанет вплотную
-            ox, oz = x + dx, z + dz
-            assert not (0 <= ox < self.w and 0 <= oz < self.d), (self.name, "проход не на краю шаблона", x, z, facing)
 
 
 def lantern_ceiling(t, y, step=5, offset=2):
@@ -192,15 +78,17 @@ def lantern_ceiling(t, y, step=5, offset=2):
 
 def floor_grid(t, step=6, offset=0):
     for (x, z) in t.interior:
-        if t.get(x, 0, z) == F and ((x - offset) % step == 0 or (z - offset) % step == 0):
-            t.set(x, 0, z, FT)
+        a, b = (x - offset) % step == 0, (z - offset) % step == 0
+        if t.get(x, 0, z) == F and (a or b):
+            t.set(x, 0, z, INL if a and b else FT)
 
 
 def pillar(t, x, z, y0, y1, w=1, mat=P, band=None):
+    """Колонна с золотой базой и капителью."""
     for xx in range(x - w + 1, x + w):
         for zz in range(z - w + 1, z + w):
             for y in range(y0, y1 + 1):
-                t.set(xx, y, zz, band if band and y in band[0] else mat)
+                t.set(xx, y, zz, band if band and y in band[0] else AU if mat == P and y in (y0, y1) else mat)
 
 
 # ===================== Комнаты =====================
@@ -479,6 +367,49 @@ def crossroads():
     return t
 
 
+def gear(t, cx, y, cz, r, mat, hub=CUB, phase=0.0):
+    """Шестерня плашмя: обод, спицы, зубья."""
+    for x in range(cx - r - 1, cx + r + 2):
+        for z in range(cz - r - 1, cz + r + 2):
+            d = math.hypot(x - cx, z - cz)
+            a = (math.atan2(z - cz, x - cx) / math.tau + phase) * (r * 2)
+            tooth = r + 0.5 < d <= r + 1.5 and abs(a - round(a)) < 0.27
+            spoke = d < r and (abs(x - cx) < 1 or abs(z - cz) < 1)
+            if (r - 1.2 < d <= r + 0.5 or tooth or spoke or d < 1.5) and (x, z) in t.interior:
+                t.set(x, y, z, hub if d < 0.5 else mat)
+
+
+def gear_hall():
+    """Часовой зал: пол — механизм из сцепленных шестерён, над ним такие же на цепях, между ними маятник."""
+    t = Template("gear_hall", 27, 17, 27, "combat")
+    c = 13
+    inside = [(x, z) for x in range(1, 26) for z in range(1, 26) if abs(x - c) + abs(z - c) <= 17]
+    t.cells(inside, 0, 16)
+    gear(t, c, 0, c, 6, AU)
+    for (x, z, ph) in ((5, 5, 0.1), (21, 5, 0.0), (5, 21, 0.0), (21, 21, 0.1)):
+        gear(t, x, 0, z, 4, CU if (x == z) else AU, L, ph)
+    gear(t, 9, 9, 9, 4, AU)
+    gear(t, 18, 11, 17, 5, T)
+    gear(t, 17, 8, 8, 2, AU, L)
+    for (x, y, z) in ((9, 9, 9), (18, 11, 17), (17, 8, 8)):
+        for yy in range(y + 1, 16):
+            t.set(x, yy, z, CHAIN)
+    for y in range(5, 16):
+        t.set(c, y, c, CHAIN)
+    for (dx, dy, dz) in ((0, 0, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0)):
+        t.set(c + dx, 5 + dy, c + dz, CUB if dx or dz else AU)
+    for (x, z) in ((7, 13), (19, 13), (13, 7), (13, 19)):
+        pillar(t, x, z, 1, 15, mat=P)
+        t.set(x, 5, z, L)
+    lantern_ceiling(t, 16, 6, 1)
+    t.door(c, 1, 0, "north", CORRIDORS_POOL)
+    t.door(c, 1, 26, "south", CORRIDORS_POOL)
+    t.door(26, 1, c, "east", CORRIDORS_POOL)
+    t.marker(9, 1, 3, "kind:combat")
+    t.mobs([(10, 1, 10), (16, 1, 16), (10, 1, 16), (16, 1, 10), (4, 1, 13), (22, 1, 13), (13, 1, 4), (13, 1, 22), (7, 1, 19), (19, 1, 7), (20, 1, 20)])
+    return t
+
+
 def vault():
     t = Template("vault", 13, 9, 13, "vault")
     t.box(1, 1, 11, 11, 0, 8, wall=W)
@@ -525,7 +456,6 @@ def boss_citadel():
             t.set(x, y, 2, M if x in (16, 22) or y in (4, 10) else G)
     t.set(19, 7, 2, L)
     # Кольцо колонн
-    import math
     for i in range(8):
         a = math.pi * 2 * i / 8
         x, z = round(19 + math.cos(a) * 13), round(21 + math.sin(a) * 13)
@@ -627,6 +557,7 @@ def corridor_stairs():
 
 def corridor_bridge():
     t = Template("corridor_bridge", 7, 8, 17, "passage")
+    t.open = True
     # Открытый мост над пустотой между двумя арками
     for z in range(0, 17):
         for x in range(1, 6):
@@ -654,35 +585,10 @@ def corridor_bridge():
 
 
 # Зал босса — не в пуле комнат: код пристыковывает его к самому дальнему свободному проходу коридора
-ROOMS = [(hall_great, 3), (arena_pit, 2), (gallery, 3), (tower_shaft, 2), (forge_l, 3), (crossroads, 2), (vault, 2)]
+ROOMS = [(hall_great, 3), (arena_pit, 2), (gallery, 3), (tower_shaft, 2), (forge_l, 3), (crossroads, 2), (gear_hall, 3), (vault, 2)]
 CORRIDORS = [(corridor_straight, 4), (corridor_long, 2), (corridor_l, 3), (corridor_t, 2), (corridor_cross, 1),
              (corridor_stairs, 2), (corridor_bridge, 2)]
 
 
-def pool(root, name, entries):
-    path = os.path.join(root, "data", NS, "worldgen", "template_pool", "rift", THEME, name + ".json")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    data = {"fallback": "minecraft:empty", "elements": [
-        {"weight": w, "element": {"element_type": "minecraft:single_pool_element",
-                                  "location": f"{NS}:rift/{THEME}/{t}", "projection": "rigid",
-                                  "processors": "minecraft:empty"}} for t, w in entries]}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-
-
 def main(root):
-    built = {}
-    for fn, _ in [(start_hall, 1), (boss_citadel, 1)] + ROOMS + CORRIDORS:
-        t = fn()
-        t.check()
-        t.save(root)
-        built[fn] = t
-        print(f"{t.name:18s} {t.w:2d}x{t.h:2d}x{t.d:2d} блоков {len(t.blocks):5d} проходов {len(t.doors)}")
-    pool(root, "start", [("start_hall", 1)])
-    pool(root, "rooms", [(built[fn].name, w) for fn, w in ROOMS])
-    pool(root, "corridors", [(built[fn].name, w) for fn, w in CORRIDORS])
-    pool(root, "boss", [("boss_citadel", 1)])
-
-
-if __name__ == "__main__":
-    main(sys.argv[1])
+    return build(root, TH, start_hall, boss_citadel, ROOMS, CORRIDORS)

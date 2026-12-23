@@ -235,7 +235,7 @@ final class ArmyScenario {
                 .findFirst().ifPresent(w -> ArmyManager.getArmy(p).saveToCollection(w)));
         r.expect("босс в отдельном лимите", 5, p -> {
             ShadowArmy army = ArmyManager.getArmy(p);
-            return army.getBossCount() == 1 && army.getNormalCount() == 1 && army.getMaxBossCollectionSize() == 6;
+            return army.getBossCount() == 1 && army.getNormalCount() == 1 && army.getMaxBossCollectionSize() == 1;
         }, p -> {
             ShadowArmy army = ArmyManager.getArmy(p);
             return "боссов=" + army.getBossCount() + "/" + army.getMaxBossCollectionSize()

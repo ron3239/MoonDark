@@ -523,7 +523,7 @@ public class PlayerTreeScreen extends Screen {
         stat(graphics, "warriors", "§c❤+" + Math.round(stats.getHealthBonus() * 100) + "% §6⚔+"
                 + Math.round(stats.getDamageBonus() * 100) + "%", E, y);
         y += line;
-        stat(graphics, "collection", "§f" + stats.getArmyLimit(), PlayerTreeNode.Effect.ARMY_LIMIT, y);
+        stat(graphics, "collection", "§f" + stats.getArmyLimit() + " §7+ §6" + stats.getBossLimit() + "♛", E, y);
     }
 
     /** Крупное число с подписью под ним — половина ширины панели. */

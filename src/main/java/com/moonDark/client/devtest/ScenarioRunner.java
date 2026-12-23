@@ -57,6 +57,7 @@ public final class ScenarioRunner {
             Map.entry("army", ArmyScenario::build),
             Map.entry("growth", GrowthScenario::build),
             Map.entry("rift", RiftScenario::build),
+            Map.entry("rooms", RoomsScenario::build),
             Map.entry("domain", DomainScenario::build),
             Map.entry("skills", SkillsScenario::build),
             Map.entry("castellan", CastellanScenario::build),
@@ -94,30 +95,38 @@ public final class ScenarioRunner {
         if (!SCENARIO.isEmpty() && !titleSeen && event.getNewScreen() instanceof TitleScreen) titleSeen = true;
     }
 
-    private static boolean windowHidden;
+    /** Запуск {@code tools/scenario.py -m}: окно свёрнуто с самого начала, фокус и мышь остаются у пользователя. */
+    private static final boolean MINIMIZED = Boolean.getBoolean("moondark.minimized");
+    private static final int WIDTH = 854, HEIGHT = 480;
 
     /**
-     * Окно сценария уходит за пределы экрана и не забирает фокус: проверка идёт в фоне
-     * и не мешает работать, а случайный клик или клавиша не сбивают её (слот хотбара, пауза).
-     * Рендер и снимки продолжаются. {@code -Dmoondark.visible=true} — оставить окно на экране.
+     * Свёрнутому окну система сообщает размер 0 × 0, а рисовать и снимать нужно как обычно: размер
+     * задаётся самой игре. Проверяется каждый такт — сценарий мог сменить масштаб или полный экран.
      */
-    private static void hideWindow(Minecraft mc) {
-        // По умолчанию окно обычное; за край экрана — только с -Pvisible=false
-        if (!"false".equals(System.getProperty("moondark.visible"))) return;
-        long window = mc.getWindow().getWindow();
-        org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_FOCUS_ON_SHOW, org.lwjgl.glfw.GLFW.GLFW_FALSE);
-        org.lwjgl.glfw.GLFW.glfwSetWindowPos(window, -20000, 200);
+    private static void keepSize(Minecraft mc) {
+        if (!MINIMIZED) return;
         mc.options.pauseOnLostFocus = false;
+        var window = mc.getWindow();
+        if (window.getWidth() == WIDTH && window.getHeight() == HEIGHT && window.getScreenWidth() == WIDTH && window.getScreenHeight() == HEIGHT) return;
+        try {
+            for (var e : Map.of("width", WIDTH, "height", HEIGHT).entrySet()) {
+                var field = window.getClass().getDeclaredField(e.getKey());
+                field.setAccessible(true);
+                field.setInt(window, e.getValue());
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Размер свёрнутого окна", e);
+        }
+        window.setWidth(WIDTH);
+        window.setHeight(HEIGHT);
+        mc.resizeDisplay();
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (SCENARIO.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (!windowHidden) {
-            windowHidden = true;
-            hideWindow(mc);
-        }
+        keepSize(mc);
         if (titleSeen && !worldRequested) {
             worldRequested = true;
             mc.options.pauseOnLostFocus = false;
@@ -288,7 +297,7 @@ public final class ScenarioRunner {
         steps.add(new Entry("снимок " + name, (mc, server, t) -> {
             // Свёрнутое окно даёт снимок 1 × 1: развернуть и дать кадрам прорисоваться
             long window = mc.getWindow().getWindow();
-            if (org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) != 0) {
+            if (!MINIMIZED && org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) != 0) {
                 org.lwjgl.glfw.GLFW.glfwRestoreWindow(window);
                 restoredAt = t;
                 return false;

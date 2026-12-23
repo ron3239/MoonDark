@@ -97,8 +97,17 @@ public abstract class CastellanConstruct extends Monster implements GeoEntity, O
         this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this, CastellanConstruct.class).setAlertOthers());
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        // Случайный удар своего не ссорит строй, но взломанный конструкт — уже враг
+        this.targetSelector.addGoal(1, new HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                LivingEntity by = this.mob.getLastHurtByMob();
+                return !(by instanceof CastellanConstruct && sameSide(this.mob, by)) && super.canUse();
+            }
+        }.setAlertOthers());
+        // Ближайший враг: игрок или воин Монарха, в том числе тень такого же конструкта
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
+                e -> e instanceof Player || Warriors.isWarrior(e)));
     }
 
     protected abstract void addCombatGoals();

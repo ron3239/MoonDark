@@ -85,13 +85,13 @@ public final class RiftDungeon {
         return switch (theme) {
             case CASTELLAN -> new Palette(Blocks.POLISHED_DEEPSLATE.defaultBlockState(), Blocks.DEEPSLATE_BRICKS.defaultBlockState(),
                     Blocks.CHISELED_DEEPSLATE.defaultBlockState(), Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState(),
-                    Blocks.SEA_LANTERN.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState());
+                    Blocks.SEA_LANTERN.defaultBlockState(), grate(theme));
             case ASKADAR -> new Palette(Blocks.SMOOTH_SANDSTONE.defaultBlockState(), Blocks.CUT_SANDSTONE.defaultBlockState(),
                     Blocks.CHISELED_SANDSTONE.defaultBlockState(), Blocks.GOLD_BLOCK.defaultBlockState(),
-                    Blocks.SHROOMLIGHT.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState());
+                    Blocks.SHROOMLIGHT.defaultBlockState(), grate(theme));
             case MALKHOR -> new Palette(Blocks.POLISHED_BLACKSTONE.defaultBlockState(), Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(),
                     Blocks.CRYING_OBSIDIAN.defaultBlockState(), Blocks.AMETHYST_BLOCK.defaultBlockState(),
-                    Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState());
+                    Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(), grate(theme));
         };
     }
 
@@ -246,6 +246,34 @@ public final class RiftDungeon {
         return instance.layout;
     }
 
+    /** Для витрины: все комнаты темы — начало, зал босса, комнаты и коридоры. */
+    public static List<String> debugRooms(RiftTheme theme) {
+        List<String> out = new ArrayList<>();
+        for (String pool : new String[]{"start", "boss", "rooms", "corridors"}) {
+            try (java.io.InputStream in = RiftDungeon.class.getResourceAsStream("/data/" + MoonDark.MOD_ID + "/worldgen/template_pool/rift/" + theme.id() + "/" + pool + ".json")) {
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                for (var e : json.getAsJsonArray("elements")) {
+                    String id = e.getAsJsonObject().getAsJsonObject("element").get("location").getAsString();
+                    out.add(id.substring(id.lastIndexOf('/') + 1));
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        return out;
+    }
+
+    /** Для витрины: одна комната углом в точке — так же, как её ставит сборка. */
+    public static BoundingBox debugRoom(ServerLevel level, RiftTheme theme, String name, BlockPos at) {
+        var templates = level.getStructureManager();
+        var element = net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement.single(MoonDark.MOD_ID + ":rift/" + theme.id() + "/" + name)
+                .apply(net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool.Projection.RIGID);
+        BoundingBox box = element.getBoundingBox(templates, at, net.minecraft.world.level.block.Rotation.NONE);
+        element.place(templates, level, level.structureManager(), level.getChunkSource().getGenerator(), at, at, net.minecraft.world.level.block.Rotation.NONE,
+                BoundingBox.infinite(), level.random, net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING, false);
+        return box;
+    }
+
     /** Для сценария проверок: убрать собранное {@link #debugBuild}. */
     public static void debugClear(ServerLevel level, List<RiftRoom> rooms, BlockPos start) {
         RiftInstance instance = new RiftInstance(-1, 0, RiftTheme.CASTELLAN, RiftStage.values()[0], 1, 1, level.dimension(),
@@ -315,10 +343,22 @@ public final class RiftDungeon {
         }
     }
 
+    /** Решётка ворот темы. */
+    private static BlockState grate(RiftTheme theme) {
+        return com.moonDark.block.ThemeBlocks.get(switch (theme) {
+            case CASTELLAN -> com.moonDark.block.ThemeBlocks.Theme.CITADEL;
+            case ASKADAR -> com.moonDark.block.ThemeBlocks.Theme.STAR;
+            case MALKHOR -> com.moonDark.block.ThemeBlocks.Theme.VOID;
+        }, com.moonDark.block.ThemeBlocks.Form.GRATE).defaultBlockState();
+    }
+
     /** Выходы комнаты вглубь: закрыть (решётка) или открыть (воздух). */
     static void gates(ServerLevel level, RiftRoom room, Palette p, boolean closed) {
         for (RiftRoom.Gate gate : room.gates) {
-            for (BlockPos pos : gate.opening()) level.setBlock(pos, closed ? p.gate() : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            for (BlockPos pos : gate.opening()) {
+                // Решётка сразу соединяется с рамой и соседними прутьями
+                level.setBlock(pos, closed ? Block.updateFromNeighbourShapes(p.gate(), level, pos) : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
         }
     }
 

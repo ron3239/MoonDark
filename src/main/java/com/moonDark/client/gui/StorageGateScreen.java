@@ -30,7 +30,7 @@ import java.util.Map;
 
 /**
  * Окно Врат Склада. Арка собрана — содержимое склада владений: щелчок забирает стопку, с Shift —
- * сколько поместится, правой кнопкой — одну штуку. Не собрана — список недостающих блоков, схема
+ * сколько поместится, правой кнопкой — одну штуку, средней — назначает выход для воронки под ядром. Не собрана — список недостающих блоков, схема
  * спереди и кнопка призрака в мире.
  */
 public class StorageGateScreen extends Screen {
@@ -149,6 +149,12 @@ public class StorageGateScreen extends Screen {
         int fy = y + 154;
         g.renderItem(DomainResource.DARK_MATTER.icon(), x + 7, fy - 2);
         g.drawString(font, Component.translatable("gui.moon_dark.storage_gate.fuel", fuel, DomainTransfer.ITEMS_PER_FEE), x + 25, fy + 2, fuel > 0 ? ToolUi.TEXT : UiTheme.BAD, false);
+        // Ячейка выхода: что ядро отдаёт воронке снизу
+        Item out = gate() == null ? null : gate().exported();
+        g.fill(x + W - 27, y + 152, x + W - 8, y + 171, out == null ? 0xFF3A2456 : 0xFFC9A6FF);
+        g.fill(x + W - 26, y + 153, x + W - 9, y + 170, 0xFF1C1424);
+        if (out != null) g.renderItem(new ItemStack(out), x + W - 26, y + 153);
+        else g.drawCenteredString(font, "▼", x + W - 17, y + 158, ToolUi.DIM);
         int ty = y + 172;
         for (var line : font.split(Component.translatable("gui.moon_dark.storage_gate.hint"), W - 16)) {
             g.drawString(font, line, x + 8, ty, ToolUi.DIM, false);
@@ -205,6 +211,12 @@ public class StorageGateScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         super.render(g, mx, my, pt);
         if (wasFormed) {
+            if (overOutput(mx, my)) {
+                Item out = gate() == null ? null : gate().exported();
+                g.renderTooltip(font, font.split(out == null ? Component.translatable("gui.moon_dark.storage_gate.output_none")
+                        : Component.translatable("gui.moon_dark.storage_gate.output", out.getDescription()), 170), mx, my);
+                return;
+            }
             List<Entry> list = entries();
             int i = cellAt(mx, my);
             if (i < 0 || i >= list.size()) return;
@@ -225,8 +237,32 @@ public class StorageGateScreen extends Screen {
         return i < 0 || i >= list.size() ? ItemStack.EMPTY : new ItemStack(list.get(i).item);
     }
 
+    private boolean overOutput(double mx, double my) {
+        return mx >= x + W - 27 && mx < x + W - 8 && my >= y + 152 && my < y + 171;
+    }
+
+    /** Назначить выход для воронки; пустая строка — закрыть. */
+    private void export(String item) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("Export", item);
+        ServerboundBlockEditPacket.send(pos, tag);
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (wasFormed && overOutput(mx, my)) {
+            export("");
+            return true;
+        }
+        if (wasFormed && button == 2) {
+            List<Entry> list = entries();
+            int i = cellAt(mx, my);
+            if (i >= 0 && i < list.size()) {
+                boolean same = gate() != null && gate().exported() == list.get(i).item;
+                export(same ? "" : BuiltInRegistries.ITEM.getKey(list.get(i).item).toString());
+                return true;
+            }
+        }
         if (wasFormed) {
             List<Entry> list = entries();
             int i = cellAt(mx, my);

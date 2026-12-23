@@ -58,7 +58,7 @@ public final class PlayerTreeNode {
     public enum Effect {
         MELEE_DAMAGE(true), ATTACK_SPEED(true), LIFESTEAL(true), MAX_HEALTH(false), ARMOR(false), TOUGHNESS(false),
         REGEN(false), KNOCKBACK(true), MOVE_SPEED(true), COOLDOWN(true), AURA(false), XP(true), EXECUTION(true), HACK(true),
-        WARRIOR_HEALTH(true), WARRIOR_DAMAGE(true), ARMY_LIMIT(false);
+        WARRIOR_HEALTH(true), WARRIOR_DAMAGE(true), ARMY_LIMIT(false), BOSS_LIMIT(false);
 
         private final boolean percent;
 
@@ -220,7 +220,8 @@ public final class PlayerTreeNode {
 
         // ===== Армия: места, здоровье и урон воинов → Рокировка =====
         b = Branch.ARMY;
-        PlayerTreeNode[] limit = chain(b, "army_limit", "minecraft:ender_chest", 5, AURA, 1, 0, Effect.ARMY_LIMIT, 1.0);
+        // Коллекция: на старте 5 мест и 1 для босса (конфиг), со всей цепочкой — 30 и 6
+        PlayerTreeNode[] limit = chain(b, "army_limit", "minecraft:ender_chest", 5, AURA, 1, 0, Effect.ARMY_LIMIT, 5.0, Effect.BOSS_LIMIT, 1.0);
         PlayerTreeNode[] flesh = chain(b, "warrior_health", "minecraft:bone", 5, limit[0], 2, -1, Effect.WARRIOR_HEALTH, 0.05);
         PlayerTreeNode[] blade = chain(b, "warrior_damage", "minecraft:stone_sword", 5, limit[0], 2, 1, Effect.WARRIOR_DAMAGE, 0.05);
         CASTLING = ability(b, "castling", "minecraft:ender_pearl", level(() -> MoonDarkConfig.UNLOCK_CASTLING_LEVEL), 7.6, 0,

@@ -177,7 +177,7 @@ final class RiftScenario {
         r.expect("в Бездне глубины V", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
         r.expect("глубина V: 6–8 боевых комнат и один зал босса (Jigsaw)", 5, p -> inst(p).rooms() >= 6 && inst(p).rooms() <= 8
                 && rooms(p).size() == inst(p).rooms() && bosses(p) == 1, RiftScenario::mobsState);
-        r.expect("выходы боевой комнаты закрыты решёткой", 5, p -> gatesAre(p, gatedRoom(p), st -> st.is(Blocks.IRON_BARS)), RiftScenario::mobsState);
+        r.expect("выходы боевой комнаты закрыты решёткой", 5, p -> gatesAre(p, gatedRoom(p), st -> st.is(com.moonDark.block.ThemeBlocks.get(com.moonDark.block.ThemeBlocks.Theme.CITADEL, com.moonDark.block.ThemeBlocks.Form.GRATE))), RiftScenario::mobsState);
         r.waitTicks(10);
         r.shot("dungeon_start");
         r.server("в комнату с выходами", p -> enterRoom(p, gatedRoom(p)));
@@ -294,112 +294,10 @@ final class RiftScenario {
         r.server("закрыть", p -> command(p, "md rift closeall"));
         r.expect("дома, площадка убрана", 40, p -> p.level().dimension() == Level.OVERWORLD && manager(p).instances().isEmpty()
                 && RiftManager.riftLevel(p.server).getBlockState(lastStartOr(p)).isAir(), RiftScenario::state);
-        roomShowcase(r);
         r.server("подземелье: уборка", p -> {
             p.setInvulnerable(false);
             command(p, "difficulty peaceful");
             MoonDarkConfig.RIFT_CLOSE_AFTER_BOSS_TICKS.set(1200);
-        });
-    }
-
-    // ===== Витрина комнат (этап 4.2): три сборки, планы и снимки каждого вида комнаты =====
-
-    private static final List<List<RiftRoom>> SHOW = new java.util.ArrayList<>();
-    private static final String[] SHOW_ROOMS = {"start_hall", "hall_great", "arena_pit", "gallery", "tower_shaft", "forge_l",
-            "crossroads", "vault", "boss_citadel", "corridor_bridge", "corridor_stairs", "corridor_cross"};
-
-    private static BlockPos showStart(int i) {
-        return new BlockPos(100_000 + i * 4000, 64, 0);
-    }
-
-    private static void roomShowcase(ScenarioRunner r) {
-        r.server("витрина: три сборки Кастелана", p -> {
-            ServerLevel rift = RiftManager.riftLevel(p.server);
-            SHOW.clear();
-            StringBuilder json = new StringBuilder("[");
-            for (int i = 0; i < 3; i++) {
-                List<RiftRoom> rooms = RiftDungeon.debugBuild(rift, RiftTheme.CASTELLAN, 2 + i * 2, showStart(i), 900 + i);
-                SHOW.add(rooms);
-                json.append(i == 0 ? "" : ",").append("[");
-                for (int k = 0; k < rooms.size(); k++) {
-                    RiftRoom room = rooms.get(k);
-                    var b = room.box();
-                    json.append(k == 0 ? "" : ",").append(String.format("{\"t\":\"%s\",\"k\":\"%s\",\"b\":[%d,%d,%d,%d,%d,%d],\"g\":[",
-                            room.template(), room.kind(), b.minX() - showStart(i).getX(), b.minY(), b.minZ(), b.maxX() - showStart(i).getX(), b.maxY(), b.maxZ()));
-                    for (int g = 0; g < room.gates().size(); g++) {
-                        RiftRoom.Gate gate = room.gates().get(g);
-                        json.append(g == 0 ? "" : ",").append(String.format("[%d,%d,\"%s\"]", gate.base().getX() - showStart(i).getX(),
-                                gate.base().getZ(), gate.facing().getName()));
-                    }
-                    json.append("]}");
-                }
-                json.append("]");
-            }
-            json.append("]");
-            try {
-                java.nio.file.Path out = net.minecraft.client.Minecraft.getInstance().gameDirectory.toPath().resolve("scenario/rift/layouts.json");
-                java.nio.file.Files.createDirectories(out.getParent());
-                java.nio.file.Files.writeString(out, json.toString());
-            } catch (java.io.IOException e) {
-                r.fail("витрина: раскладки записаны", e.toString());
-            }
-            r.ok("витрина: собраны три подземелья", SHOW.stream().map(l -> l.size() + " помещений, боевых "
-                    + l.stream().filter(x -> x.kind() == RiftRoom.Kind.COMBAT || x.kind() == RiftRoom.Kind.VAULT).count()).toList().toString());
-            p.setGameMode(GameType.SPECTATOR);
-            p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 20 * 600, 0, false, false));
-        });
-        r.client("снимки без интерфейса, шире угол", mc -> {
-            mc.options.hideGui = true;
-            mc.options.fov().set(95);
-        });
-        for (String name : SHOW_ROOMS) {
-            r.server("в комнату " + name, p -> {
-                for (List<RiftRoom> rooms : SHOW) {
-                    for (RiftRoom room : rooms) {
-                        if (!room.template().equals(name)) continue;
-                        var b = room.box();
-                        double cx = (b.minX() + b.maxX() + 1) / 2.0, cz = (b.minZ() + b.maxZ() + 1) / 2.0;
-                        // Свободная точка на диагонали от угла к середине: чтобы камера не встала в лестницу или балкон
-                        ServerLevel rift = RiftManager.riftLevel(p.server);
-                        double x = b.minX() + 2.5, z = b.minZ() + 2.5;
-                        double y = b.minY() + Math.min(7, Math.max(2, (b.maxY() - b.minY()) / 2));
-                        search:
-                        for (double t = 0.08; t < 0.5; t += 0.04) {
-                            double tx = b.minX() + 1 + (cx - b.minX() - 1) * t * 2, tz = b.minZ() + 1 + (cz - b.minZ() - 1) * t * 2;
-                            for (int h = (b.maxY() - b.minY()) * 2 / 3; h >= 2; h--) {
-                                BlockPos at = BlockPos.containing(tx, b.minY() + h, tz);
-                                boolean free = true;
-                                for (BlockPos q : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1)))
-                                    if (!rift.getBlockState(q).isAir()) free = false;
-                                if (free) {
-                                    x = tx;
-                                    z = tz;
-                                    y = b.minY() + h;
-                                    break search;
-                                }
-                            }
-                        }
-                        float yaw = (float) Math.toDegrees(Math.atan2(-(cx - x), cz - z));
-                        float pitch = (float) Math.toDegrees(Math.atan2(y - (b.minY() + 1), Math.hypot(cx - x, cz - z)));
-                        p.teleportTo(RiftManager.riftLevel(p.server), x, y, z, yaw, pitch);
-                        return;
-                    }
-                }
-                r.note("комнаты " + name + " нет ни в одной сборке");
-            });
-            r.waitTicks(110); // чанки на новом месте прорисовываются не сразу
-            r.shot("room_" + name);
-        }
-        r.client("интерфейс обратно", mc -> {
-            mc.options.hideGui = false;
-            mc.options.fov().set(70);
-        });
-        r.server("витрина: убрать", p -> {
-            ServerLevel rift = RiftManager.riftLevel(p.server);
-            for (int i = 0; i < SHOW.size(); i++) RiftDungeon.debugClear(rift, SHOW.get(i), showStart(i));
-            p.setGameMode(GameType.SURVIVAL);
-            p.removeEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
-            p.teleportTo(p.server.overworld(), 0.5, -60, 0.5, -90, 0);
         });
     }
 
