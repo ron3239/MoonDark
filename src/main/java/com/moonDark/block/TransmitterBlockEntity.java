@@ -28,7 +28,7 @@ import java.util.UUID;
 /**
  * Передатчик Владений (правки 7). Вход — 9 ячеек для ресурсов, выход — 9 ячеек для выданного со склада.
  * Раз в полсекунды отправляет на склад владельца столько предметов, сколько позволяет ступень.
- * Воронки работают через {@link TransmitterPortBlock}: в порт сверху и сбоку — во вход, снизу — из выхода.
+ * Воронки: к самому Передатчику или через {@link TransmitterPortBlock} — сверху и сбоку во вход, снизу из выхода.
  */
 public class TransmitterBlockEntity extends BlockEntity implements com.moonDark.domain.DomainTransfer.FeeAccount, MenuProvider {
 
@@ -281,6 +281,18 @@ public class TransmitterBlockEntity extends BlockEntity implements com.moonDark.
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new TransmitterMenu(id, inventory, this, data);
+    }
+
+    /** Сам Передатчик для воронок и труб: вставить — во вход, забрать — из выхода; снизу только забрать. */
+    private final IItemHandler sides = new net.neoforged.neoforge.items.wrapper.CombinedInvWrapper(input, output) {
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return slot < SLOTS ? ItemStack.EMPTY : super.extractItem(slot, amount, simulate); // отправляемое не вытягивать
+        }
+    };
+
+    public IItemHandler coreHandler(@Nullable Direction side) {
+        return side == Direction.DOWN ? output : sides;
     }
 
     /** Порт у этой стороны: вставка во вход, снизу — забрать из выхода. */

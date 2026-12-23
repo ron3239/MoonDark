@@ -95,11 +95,13 @@ public final class MonarchLeveling {
                 && !(entity instanceof com.moonDark.entity.ShadowEntity);
     }
 
-    /** Лимит боссов в коллекции на уровне: base + уровень / perLevels. */
-    public static int bossLimit(int level) {
-        int base = cfgInt(MoonDarkConfig.ARMY_BOSS_LIMIT_BASE);
-        int per = cfgInt(MoonDarkConfig.ARMY_BOSS_LIMIT_PER_LEVELS);
-        return base + (per > 0 ? level / per : 0);
+    /** Мест в коллекции на старте (из конфига); остальные даёт дерево развития. */
+    public static int baseArmyLimit() {
+        return cfgInt(MoonDarkConfig.ARMY_LIMIT_BASE);
+    }
+
+    public static int baseBossLimit() {
+        return cfgInt(MoonDarkConfig.ARMY_BOSS_LIMIT_BASE);
     }
 
     private static int cfgInt(net.neoforged.neoforge.common.ModConfigSpec.IntValue value) {

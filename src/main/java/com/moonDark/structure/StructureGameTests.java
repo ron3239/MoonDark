@@ -165,6 +165,65 @@ public final class StructureGameTests {
         helper.succeed();
     }
 
+    /** Воронка под ядром Врат берёт только выбранный ресурс, склад и плата сходятся; закрытый выход ничего не отдаёт. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void hopperTakesFromStorageGate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(new BlockPos(2, 2, 2)).above(60);
+        level.setBlock(core, ModBlocks.STORAGE_GATE.get().defaultBlockState().setValue(StorageGateBlock.FACING, Direction.NORTH), 3);
+        StorageGateStructure.build(level, core, Direction.NORTH);
+        level.setBlock(core.below(), Blocks.HOPPER.defaultBlockState(), 3);
+        var owner = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var gate = (com.moonDark.block.StorageGateBlockEntity) level.getBlockEntity(core);
+        gate.setOwner(owner);
+        var storage = com.moonDark.domain.DomainManager.get(level.getServer()).plotFor(owner.getUUID()).storage;
+        storage.addGoods(Items.EMERALD, 20);
+        storage.addGoods(Items.DIAMOND, 7);
+        storage.add(com.moonDark.domain.DomainResource.DARK_MATTER, 50, 100000);
+        long fuel = storage.get(com.moonDark.domain.DomainResource.DARK_MATTER);
+        var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(core.below());
+        helper.startSequence().thenIdle(30).thenExecute(() -> {
+            helper.assertTrue(gate.formed(), "Врата собраны с воронкой под ядром");
+            helper.assertTrue(hopper.isEmpty(), "Выход закрыт — воронка пуста");
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Export", "minecraft:emerald");
+            gate.edit(null, tag);
+        }).thenIdle(50).thenExecute(() -> {
+            int got = hopper.countItem(Items.EMERALD);
+            helper.assertTrue(got >= 4 && hopper.countItem(Items.DIAMOND) == 0, "В воронке изумруды: " + got);
+            helper.assertTrue(storage.goods(Items.EMERALD) + got == 20 && storage.goods(Items.DIAMOND) == 7, "Склад сходится: " + storage.goods(Items.EMERALD));
+            long fees = fuel - storage.get(com.moonDark.domain.DomainResource.DARK_MATTER);
+            helper.assertTrue(fees * com.moonDark.domain.DomainTransfer.ITEMS_PER_FEE == got + gate.prepaid(), "Плата: " + fees + ", наперёд " + gate.prepaid());
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Export", "");
+            gate.edit(null, tag);
+            hopper.clearContent();
+        }).thenIdle(30).thenExecute(() -> helper.assertTrue(hopper.isEmpty(), "Закрыли — больше не идёт")).thenSucceed();
+    }
+
+    /** Воронка под Передатчиком третьей ступени вместо среднего камня: ступень на месте, берёт только из выхода. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void hopperTakesFromTransmitter(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(new BlockPos(2, 2, 2)).above(70);
+        level.setBlock(core, ModBlocks.TRANSMITTER.get().defaultBlockState(), 3);
+        com.moonDark.block.TransmitterStructure.build(level, core, 3);
+        level.setBlock(core.below(), Blocks.HOPPER.defaultBlockState(), 3);
+        helper.assertTrue(com.moonDark.block.TransmitterStructure.tier(level, core) == 3, "Ступень с воронкой: " + com.moonDark.block.TransmitterStructure.tier(level, core));
+        var be = (com.moonDark.block.TransmitterBlockEntity) level.getBlockEntity(core);
+        be.input().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 9));
+        CompoundTag tag = be.saveWithoutMetadata(level.registryAccess());
+        var out = new net.neoforged.neoforge.items.ItemStackHandler(com.moonDark.block.TransmitterBlockEntity.SLOTS);
+        out.setStackInSlot(0, new ItemStack(Items.EMERALD, 3));
+        tag.put("Output", out.serializeNBT(level.registryAccess()));
+        be.loadWithComponents(tag, level.registryAccess());
+        var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(core.below());
+        helper.startSequence().thenIdle(60).thenExecute(() -> {
+            helper.assertTrue(hopper.countItem(Items.EMERALD) == 3 && hopper.countItem(Items.IRON_INGOT) == 0, "В воронке только выданное: " + hopper.countItem(Items.EMERALD));
+            helper.assertTrue(be.input().getStackInSlot(0).getCount() == 9, "Отправляемое на месте");
+        }).thenSucceed();
+    }
+
     @GameTest(template = PLATFORM)
     public static void themeBlocksAreComplete(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

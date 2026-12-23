@@ -85,18 +85,18 @@ public class MonarchStats {
         return level * LEVEL_WARRIOR_BONUS + PlayerTree.sum(this, PlayerTreeNode.Effect.WARRIOR_HEALTH);
     }
 
-    /** Лимит коллекции (вопрос В27): 5 + уровень/4, 30 на 100 уровне; + «Места в армии». */
+    /** Мест в коллекции: на старте из конфига (5), остальное — «Места в армии» дерева (до 30). Уровень мест не даёт. */
     public int getArmyLimit() {
-        return 5 + level / 4 + (int) Math.round(PlayerTree.sum(this, PlayerTreeNode.Effect.ARMY_LIMIT));
+        return MonarchLeveling.baseArmyLimit() + (int) Math.round(PlayerTree.sum(this, PlayerTreeNode.Effect.ARMY_LIMIT));
     }
 
     private double treeValue(PlayerTreeNode.Effect effect) {
         return PlayerTree.sum(this, effect);
     }
 
-    /** Лимит боссов в коллекции: свой, растёт медленнее обычного (правки 2, п. 13). */
+    /** Мест для боссов: на старте из конфига (1), остальное — «Места в армии» дерева (до 6). */
     public int getBossLimit() {
-        return MonarchLeveling.bossLimit(level);
+        return MonarchLeveling.baseBossLimit() + (int) Math.round(PlayerTree.sum(this, PlayerTreeNode.Effect.BOSS_LIMIT));
     }
 
     /** Шанс взлома на текущем уровне, 0…1. */

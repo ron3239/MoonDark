@@ -353,6 +353,22 @@ final class CastellanScenario {
         r.shot("hacked_trio");
         r.client("интерфейс", mc -> mc.options.hideGui = false);
 
+        // ===== Клинковик против теневого Клинковика =====
+        r.server("дикие Клинковики рядом с теневым", p -> {
+            Mob shadow = HACKED.get(0);
+            shadow.setNoAi(false);
+            shadow.setHealth(shadow.getMaxHealth());
+            for (int i = 0; i < 2; i++) {
+                line[i] = spawn(p, ModEntities.KLINKOVIK.get(), shadow.getX() - 3 + i * 6, shadow.getZ(), 0);
+                line[i].setNoAi(false);
+            }
+        });
+        r.expect("дикий Клинковик бьёт теневого", 200, p -> line[0].getLastHurtMob() == HACKED.get(0) || line[1].getLastHurtMob() == HACKED.get(0),
+                p -> "цели диких: " + line[0].getTarget() + ", " + line[1].getTarget() + "; здоровье теневого " + HACKED.get(0).getHealth());
+        r.expect("теневой отвечает, дикие друг друга не трогают", 200, p -> HACKED.get(0).getLastHurtMob() instanceof Klinkovik
+                        && line[0].getTarget() != line[1] && line[1].getTarget() != line[0],
+                p -> "цель теневого " + HACKED.get(0).getTarget() + "; здоровье диких " + line[0].getHealth() + ", " + line[1].getHealth());
+
         // ===== Отряд комнаты разлома =====
         r.expect("отряд Кастелана: связки и особые", 5, p -> {
             var squad = RiftDungeon.squad(RiftTheme.CASTELLAN, 8, 5, p.getRandom());

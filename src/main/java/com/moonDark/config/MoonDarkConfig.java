@@ -35,7 +35,7 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.IntValue ARMY_COOLDOWN_TICKS;
     public static final ModConfigSpec.IntValue ARMY_BOSS_COOLDOWN_TICKS;
     public static final ModConfigSpec.IntValue ARMY_BOSS_LIMIT_BASE;
-    public static final ModConfigSpec.IntValue ARMY_BOSS_LIMIT_PER_LEVELS;
+    public static final ModConfigSpec.IntValue ARMY_LIMIT_BASE;
     public static final ModConfigSpec.DoubleValue DEFENSE_ARMOR_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue DEFENSE_HEALTH_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue DEFENSE_REGEN_PER_LEVEL;
@@ -166,10 +166,9 @@ public final class MoonDarkConfig {
                 .defineInRange("cooldownTicks", 20 * 90, 0, 20 * 60 * 60);
         ARMY_BOSS_COOLDOWN_TICKS = b.comment("Перезарядка босса из коллекции, тики (было 30 с). TODO(balance)")
                 .defineInRange("bossCooldownTicks", 20 * 240, 0, 20 * 60 * 60);
-        b.comment("Боссы (тег c:bosses) — элита коллекции со своим лимитом: base + уровень / perLevels").push("bossCollection");
-        ARMY_BOSS_LIMIT_BASE = b.comment("Слотов боссов на 1 уровне. TODO(balance)").defineInRange("base", 1, 0, 1000);
-        ARMY_BOSS_LIMIT_PER_LEVELS = b.comment("+1 слот каждые N уровней; 0 — не растёт. TODO(balance)")
-                .defineInRange("perLevels", 20, 0, 100);
+        b.comment("Места в коллекции на старте. Дальше их даёт только дерево развития: +25 воинов и +5 боссов (5 → 30 и 1 → 6)").push("collection");
+        ARMY_LIMIT_BASE = b.comment("Мест для воинов с самого начала").defineInRange("warriors", 5, 0, 1000);
+        ARMY_BOSS_LIMIT_BASE = b.comment("Мест для боссов (тег c:bosses) с самого начала").defineInRange("bosses", 1, 0, 1000);
         b.pop();
         b.comment("Параметры способностей классов воинов").push("roles");
         TANK_KNOCKBACK_RESISTANCE = b.comment("Танк: сопротивление отбрасыванию (держит строй). TODO(balance)")

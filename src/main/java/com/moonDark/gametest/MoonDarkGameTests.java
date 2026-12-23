@@ -486,12 +486,26 @@ public class MoonDarkGameTests {
     }
 
     @GameTest(template = PLATFORM)
-    public static void armyLimitsFollowLevel(GameTestHelper helper) {
+    public static void armyLimitsComeFromConfigAndTree(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         MonarchManager.setLevel(player, 1);
-        helper.assertTrue(com.moonDark.stats.ArmyManager.getArmy(player).getMaxCollectionSize() == 5, "Уровень 1 — 5 мест");
-        MonarchManager.setLevel(player, 100);
-        helper.assertTrue(com.moonDark.stats.ArmyManager.getArmy(player).getMaxCollectionSize() == 30, "Уровень 100 — 30 мест");
+        for (int level : new int[]{1, 100}) {
+            MonarchManager.setLevel(player, level);
+            var limits = com.moonDark.stats.ArmyManager.getArmy(player);
+            helper.assertTrue(limits.getMaxCollectionSize() == 5 && limits.getMaxBossCollectionSize() == 1,
+                    "Уровень " + level + " без дерева — 5 мест и 1 для босса");
+        }
+        var base = com.moonDark.config.MoonDarkConfig.ARMY_LIMIT_BASE;
+        var bosses = com.moonDark.config.MoonDarkConfig.ARMY_BOSS_LIMIT_BASE;
+        try {
+            base.set(12);
+            bosses.set(3);
+            var limits = com.moonDark.stats.ArmyManager.getArmy(player);
+            helper.assertTrue(limits.getMaxCollectionSize() == 12 && limits.getMaxBossCollectionSize() == 3, "Старт равен значениям конфига");
+        } finally {
+            base.set(5);
+            bosses.set(1);
+        }
         helper.assertTrue(com.moonDark.stats.ArmyManager.getArmy(player).getMaxEliteOnField() == 0, "На поле без лимита");
 
         net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();

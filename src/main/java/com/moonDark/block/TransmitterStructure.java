@@ -21,6 +21,12 @@ public final class TransmitterStructure {
 
     /** Блок схемы: смещение от Передатчика, нужный блок, ступень, для которой нужен. */
     public record Part(BlockPos offset, Block block, int tier) {
+
+        /** Подходит ли блок. Прямо под Передатчиком вместо камня алтаря можно поставить воронку или порт — выход ресурсов. */
+        public boolean fits(BlockState s) {
+            return s.is(block) || offset.equals(BlockPos.ZERO.below())
+                    && (s.getBlock() instanceof net.minecraft.world.level.block.HopperBlock || s.getBlock() instanceof TransmitterPortBlock);
+        }
     }
 
     public enum State { OK, MISSING, WRONG }
@@ -51,7 +57,7 @@ public final class TransmitterStructure {
         for (Part p : parts()) {
             BlockPos pos = core.offset(p.offset());
             BlockState s = level.getBlockState(pos);
-            State st = s.is(p.block()) ? State.OK : s.canBeReplaced() ? State.MISSING : State.WRONG;
+            State st = p.fits(s) ? State.OK : s.canBeReplaced() ? State.MISSING : State.WRONG;
             out.add(new Check(p, pos, st));
         }
         return out;
@@ -62,7 +68,7 @@ public final class TransmitterStructure {
         int tier = 1;
         for (int t = 2; t <= 3; t++) {
             for (Part p : parts()) {
-                if (p.tier() == t && !level.getBlockState(core.offset(p.offset())).is(p.block())) return tier;
+                if (p.tier() == t && !p.fits(level.getBlockState(core.offset(p.offset())))) return tier;
             }
             tier = t;
         }

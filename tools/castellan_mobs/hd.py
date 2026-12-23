@@ -1,10 +1,11 @@
 """
-Покраска Клинковика в высоком разрешении (правки 4): 4 пикселя текстуры на пиксель модели. Геометрия,
-развёртка и анимации прежние — UV в geo.json заданы в единицах 128×64, а текстура вчетверо больше.
+Покраска Клинковика в плотности Minecraft: один пиксель текстуры на пиксель модели, как у ванильных мобов.
+Геометрия, развёртка и анимации прежние.
 
-Каждая грань рисуется в непрерывных координатах (пиксели модели) с избыточной выборкой и сводится к
-пикселям текстуры, поэтому линии ровные и тоньше пикселя модели. Стиль — референс docs/refs/klinkovik.jpg:
-мрамор с прожилками, выпуклая золотая окантовка с тёмным швом, тонкие голубые каналы, золотые диски
+Каждая грань рисуется в непрерывных координатах (пиксели модели) с избыточной выборкой, затем каждый
+пиксель текстуры выбирает материал голосованием: узкие важные линии (голубые каналы, золотая окантовка)
+весят больше фона, поэтому не размываются, а мелкая фактура уходит. Цвет — ступени палитры материала.
+Стиль — референс docs/refs/klinkovik.jpg: мрамор, золотая окантовка, голубые каналы, золотые диски
 суставов, тёмная механика под пластинами. Модификатор «@имя» в материале куба выбирает рисунок детали.
 """
 import math
@@ -13,8 +14,8 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw
 
-SCALE = 4       # пикселей текстуры на пиксель модели
-SS = 4          # выборок на пиксель текстуры
+SCALE = 1       # пикселей текстуры на пиксель модели (1 — плотность ванильных мобов)
+SS = 16         # выборок на пиксель текстуры
 K = SCALE * SS  # выборок на пиксель модели
 
 PAL = {
@@ -33,6 +34,18 @@ PAL = {
         "blade": (66, 42, 104), "blade_hi": (128, 84, 186), "blade_lo": (32, 18, 54),
     },
 }
+# Материалы для голосования: ступени палитры и вес выборки (тонкие линии важнее фона)
+FAMILIES = (
+    (("marble_lo", "cloud", "marble", "marble_hi"), 1.0),
+    (("gold_lo", "gold", "gold_hi"), 1.35),
+    (("metal_lo", "metal", "metal_hi"), 1.0),
+    (("line",), 0.35),
+    (("void",), 1.0),
+    (("blade_lo", "blade", "blade_hi"), 1.0),
+    (("cyan_lo", "cyan", "cyan_hi"), 1.0),
+)
+LIT_WEIGHT = 1.9  # светящаяся выборка
+STEPS = 6         # ступеней цвета у материала
 SHADE = {"up": 1.06, "down": 0.66, "north": 1.0, "south": 0.88, "east": 0.94, "west": 0.94}
 
 
@@ -206,17 +219,42 @@ class Face:
 
     # --- в пиксели текстуры ---
     def result(self, shade):
-        lit = self.lit
-        col = np.where(lit[..., None], self.col, self.col * shade)
-        n = SS * SS
+        """Сведение к пикселям текстуры: материал — голосованием, цвет — средний по материалу, ступенями."""
+        p, count = self.pal, len(FAMILIES)
+        keys = [(i, np.array(p[k], float)) for i, (names, _) in enumerate(FAMILIES) for k in names]
+        far = np.stack([((self.col - c) ** 2).sum(-1) for _, c in keys])
+        family = np.array([i for i, _ in keys])[far.argmin(0)]
+        family[self.lit] = count - 1
+        weight = np.array([w for _, w in FAMILIES])[family]
+        weight[self.lit] = LIT_WEIGHT
+        weight *= self.alpha
 
-        def down(a):
-            return a.reshape(self.h * SCALE, SS, self.w * SCALE, SS, -1).sum(axis=(1, 3)) / n
+        def cells(m):
+            return m.reshape(self.h * SCALE, SS, self.w * SCALE, SS, -1).sum(axis=(1, 3))
 
-        cover = down(self.alpha.astype(float))[..., 0]
-        rgb = down(col * self.alpha[..., None]) / np.maximum(cover, 1e-6)[..., None]
-        glow = down((lit & self.alpha).astype(float))[..., 0] >= 0.5
+        votes = np.concatenate([cells(np.where(family == i, weight, 0)) for i in range(count)], axis=-1)
+        best = votes.argmax(-1)
+        rgb = np.zeros(best.shape + (3,))
+        for i, (names, _) in enumerate(FAMILIES):
+            mask = (family == i) & self.alpha
+            mean = cells(self.col * mask[..., None]) / np.maximum(cells(mask.astype(float)), 1e-6)
+            rgb = np.where((best == i)[..., None], self.ramp(mean, [np.array(p[k], float) for k in names]), rgb)
+        glow = (best == count - 1) & (cells(self.lit.astype(float))[..., 0] > 0)
+        cover = cells(self.alpha.astype(float))[..., 0] / (SS * SS)
+        rgb = np.where(glow[..., None], rgb, rgb * shade)
         return np.clip(rgb, 0, 255).astype(np.uint8), cover >= 0.5, glow
+
+    @staticmethod
+    def ramp(rgb, stops):
+        """Ближайшая ступень палитры материала по яркости."""
+        if len(stops) == 1:
+            return np.broadcast_to(stops[0], rgb.shape)
+        light = np.array([c.sum() for c in stops])
+        order = light.argsort()
+        light, stops = light[order], np.array(stops)[order]
+        t = np.clip((rgb.sum(-1) - light[0]) / (light[-1] - light[0]), 0, 1)
+        t = np.round(t * (STEPS - 1)) / (STEPS - 1) * (light[-1] - light[0]) + light[0]
+        return np.stack([np.interp(t, light, stops[:, k]) for k in range(3)], axis=-1)
 
 
 SIDES = ("north", "south", "east", "west")
@@ -532,6 +570,78 @@ def blade(f, face):
     f.put((t < 0.05) | (t > 0.95), p["cyan_hi"], True)
 
 
+# ===== Пиксельные рисунки главных деталей =====
+# Голосование хорошо передаёт фактуру, но лицо, солнце и окантовку надёжнее поставить попиксельно.
+# M m l h — мрамор (основной, тень, глубокая тень, блик); G g Y — золото (основное, тень, блик);
+# k K n — механика; C W — свечение (основное, яркое), c — тусклый канал; v — провал; . — вырез; пробел — как есть.
+INK = {"M": "marble", "m": "cloud", "l": "marble_lo", "h": "marble_hi", "G": "gold", "g": "gold_lo", "Y": "gold_hi", "k": "metal", "K": "metal_lo",
+       "n": "metal_hi", "C": "cyan", "W": "cyan_hi", "c": "cyan_lo", "v": "void", "b": "blade", "B": "blade_hi", "d": "blade_lo"}
+DISC = ("YGG", "Gvg", "Ggg")
+PIXELS = {
+    ("helmet", "north"): ("hhMMhm", "hMMMMm", "GGMMGG", "vvGGvv", "WCCCCW", "vvCCvv", "MmvvmM"),
+    ("helmet", "east"): ("hhhMMm", "MMMMMm", "GMMMMm", "vMMMMm", "CCMMMm", "vMmMMl", "MGGGGG"),
+    ("helmet", "west"): ("mMMhhh", "mMMMMM", "mMMMMG", "mMMMMv", "mMMMCC", "lMMmMv", "GGGGGM"),
+    ("helmet", "south"): ("hhMMhh", "hmMMmM", "MmMMmM", "MmvvmM", "MmMMml", "MmvvmM", "GGGGGG"),
+    ("helmet", "up"): ("hMMMMh", "MmMMmM", "MmMMmM", "MmMMmM", "MmMMmM", "MMmmMM"),
+    ("sun", "north"): ("G.Y.G", ".YYG.", "YYCGG", ".GGg.", "G.G.g"),
+    ("chest", "north"): ("GGGGGGGGGGG", "hCMMMhMMMCm", "MCCMMMMMCCm", "MMCMMMMMCMm", "MmMMMMMMMml", "GGGGGGGGGGG"),
+    ("chest", "south"): ("GGGGGGGGGGG", "hMmMMMMMmMm", "MMmMMMMMmMm", "MMmMMMMMmMm", "MMmMMMMMmml", "GGGGGGGGGGG"),
+    ("chest", "east"): ("GGGGGG", "hMMhMm", "MMMMMm", "CCMMMm", "MCCCCC", "GGGGGG"),
+    ("chest", "west"): ("GGGGGG", "hMMhMm", "MMMMMm", "MMMMCC", "CCCCCm", "GGGGGG"),
+    ("belly", "north"): ("hMCMMMCMm", "MMCmMmCMm", "mMMmMmMml"),
+    ("back", "south"): ("GYYYYYG", "GKKGKKg", "GCCGCCg", "GKKGKKg", "GCCGCCg", "GKKGKKg", "ggggggg"),
+    ("pelvis", "north"): ("GGGGGGGG", "hMMMMMMm", "MMGGGGMl"),
+    ("tasset", "north"): ("GMG", "GMG", "GMG", "GmG", ".G."),
+    ("pauldron", "north"): ("YGGGGG", "hMMMMm", "MCCCMm", "GGGGGg"),
+    ("pauldron", "south"): ("YGGGGG", "hMMMMm", "MMMMMl", "GGGGGg"),
+    ("pauldron", "east"): ("YGGGGGG", "hMMGMMm", "CMGYGMC", "GGGGGGg"),
+    ("pauldron", "west"): ("YGGGGGG", "hMMGMMm", "CMGYGMC", "GGGGGGg"),
+    ("pauldron", "up"): ("GGGGGG", "GMMMMG", "GMMMMG", "GMGGMG", "GMMMMG", "GMMMMG", "GGGGGG"),
+    ("lame", "north"): ("hm", "Mm", "GG"), ("lame", "south"): ("hm", "Mm", "GG"),
+    ("lame", "east"): ("hMMMMm", "MMMMMl", "GGGGGG"), ("lame", "west"): ("hMMMMm", "MMMMMl", "GGGGGG"),
+    ("bracer", "north"): ("GGGGG", "hMCMm", "MMCCm", "GGGGG"), ("bracer", "south"): ("GGGGG", "hMMMm", "MMMMl", "GGGGG"),
+    ("bracer", "east"): ("GGGGG", "hMCMm", "MCCMm", "GGGGG"), ("bracer", "west"): ("GGGGG", "hMCMm", "MMCCm", "GGGGG"),
+    ("upperarm", "east"): ("hCm", "MCm", "MCm", "Mml"), ("upperarm", "west"): ("hCm", "MCm", "MCm", "Mml"),
+    ("upperarm", "north"): ("hMm", "MMm", "MMm", "Mml"), ("upperarm", "south"): ("hMm", "MMm", "MMm", "Mml"),
+    ("elbow", "east"): ("GYGg", "gvgg"), ("elbow", "west"): ("GYGg", "gvgg"), ("elbow", "north"): ("YGGg", "gggg"), ("elbow", "south"): ("YGGg", "gggg"),
+    ("thigh", "north"): ("hMm", "MMm", "MMm", "MMm", "MMm", "Mml"),
+    ("thigh", "east"): ("hMCm", "MMCm", "MCCm", "MCMm", "MCMm", "MMml"), ("thigh", "west"): ("hCMm", "MCMm", "MCCm", "MMCm", "MMCm", "MMml"),
+    ("thigh", "south"): ("hMm", "MMm", "mmm", "MMm", "MMm", "Mml"),
+    ("greave", "north"): ("YGGGG", "hGGGm", "MMGMm", "MCMCm", "MCMCm", "GGGGG"),
+    ("greave", "south"): ("GGGGG", "hKgKm", "MKgKm", "MKgKm", "MKgKm", "GGGGG"),
+    ("greave", "east"): ("GGGGG", "hMCMm", "MMCMm", "MCCMm", "MCMml", "GGGGG"), ("greave", "west"): ("GGGGG", "hMCMm", "MMCMm", "MMCCm", "MMmCl", "GGGGG"),
+    ("guard", "north"): ("YG", "Gg", "gg", "Gg", "Gg"), ("guard", "south"): ("YG", "Gg", "gg", "Gg", "Gg"),
+}
+
+
+def pixels(f, face, mat):
+    """Попиксельный рисунок грани: цвет, непрозрачность, свечение — или None, если рисунка под этот размер нет."""
+    name = next((p[1:] for p in mat.split("+") if p.startswith("@")), "")
+    rows = PIXELS.get((name, face))
+    if name == "disc" and f.w == 3 and f.h == 3:
+        rows = DISC
+    if mat.split("+")[0] == "blade" and min(f.w, f.h) == 2:
+        # Клинок: светлая грань и светящаяся кромка, редкие сколы кристалла
+        long = "".join("b" if i % 5 == 3 else "B" for i in range(max(f.w, f.h)))
+        rows = (long, "C" * f.w) if f.h == 2 else tuple(c + "C" for c in long)
+    if SCALE != 1 or rows is None or len(rows) != f.h or any(len(r) != f.w for r in rows):
+        return None
+    rgb, solid, lit = f.result(SHADE[face])
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == " ":
+                continue
+            solid[y, x] = ch != "."
+            lit[y, x] = ch in "CW"
+            if ch != ".":
+                k = 1.0 if lit[y, x] else SHADE[face] * (1 + f.rnd.uniform(-0.035, 0.035))
+                ink = np.array(f.pal[INK[ch]], float)
+                if ch == "g":  # тень золота мягче, чем тёмный шов
+                    ink = ink * 0.45 + np.array(f.pal["gold"], float) * 0.55
+                rgb[y, x] = np.clip(ink * k, 0, 255)
+    return rgb, solid, lit
+
+
 def paint_hd(bones, tw, th, variant, seed, faces):
     """@return цвет и свечение размером (tw × th) · SCALE."""
     size = (th * SCALE, tw * SCALE)
@@ -543,7 +653,7 @@ def paint_hd(bones, tw, th, variant, seed, faces):
             for i, (face, (fx, fy, fw, fh)) in enumerate(faces(c).items()):
                 f = Face(fw, fh, PAL[variant], random.Random(seed * 1000 + n * 10 + i))
                 design(f, face, c.mat)
-                rgb, solid, lit = f.result(SHADE[face])
+                rgb, solid, lit = pixels(f, face, c.mat) or f.result(SHADE[face])
                 y, x = fy * SCALE, fx * SCALE
                 block = np.dstack([rgb, np.where(solid, 255, 0).astype(np.uint8)])
                 block[~solid] = 0
