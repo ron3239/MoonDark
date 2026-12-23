@@ -85,6 +85,18 @@ public final class WarriorPreview {
                 null, entity);
     }
 
+    /** Голова воина в квадрате {@code size}: у стоячих мобов — верх модели, у низких и широких — целиком. */
+    public static void renderHead(GuiGraphics graphics, LivingEntity entity, int x, int y, int size) {
+        float w = Math.max(0.2F, entity.getBbWidth()), h = Math.max(0.2F, entity.getBbHeight());
+        boolean tall = h > w * 1.4F;
+        float scale = tall ? size * 2.7F / Math.min(h, 1.95F) : size * 0.8F / Math.max(w, h);
+        float feet = tall ? y + size * 0.12F + h * scale : y + size / 2F + h * scale / 2;
+        graphics.enableScissor(x, y, x + size, y + size);
+        InventoryScreen.renderEntityInInventory(graphics, x + size / 2F, feet, scale, new Vector3f(0, 0, 0),
+                new Quaternionf().rotateY((float) Math.toRadians(25)).rotateX((float) Math.toRadians(180F)), null, entity);
+        graphics.disableScissor();
+    }
+
     /**
      * Размер модели по её габаритам: гаст и равагер помещаются в ту же рамку, что и зомби,
      * а курица и чешуйница — заметно крупнее, но не во всю рамку.

@@ -74,6 +74,7 @@ public final class DomainRts {
         place(camera);
         mc.setCameraEntity(camera);
         DomainAppear.start(mc);
+        DomainScreen.entered();
         mc.setScreen(new DomainScreen());
         lastFrame = System.nanoTime();
     }
@@ -227,6 +228,12 @@ public final class DomainRts {
     // ===== Что скрыть в режиме камеры =====
 
     private static boolean chatLifted;
+
+    /** Окно владений открыто — события строек и заказов показывает его лента, чат свободен. */
+    @SubscribeEvent
+    public static void onDomainMessage(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event) {
+        if (!event.isOverlay() && Minecraft.getInstance().screen instanceof DomainScreen && DomainScreen.news(event.getMessage())) event.setCanceled(true);
+    }
 
     @SubscribeEvent
     public static void onGuiLayerPost(RenderGuiLayerEvent.Post event) {

@@ -1,5 +1,6 @@
 package com.moonDark.client.tool;
 
+import com.moonDark.client.gui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -13,20 +14,17 @@ import java.util.function.BooleanSupplier;
 /** Общий вид окон строителя: тёмная панель, плоские кнопки, числовые поля с колесом. */
 public final class ToolUi {
 
-    public static final int TEXT = 0xFFE8D8FF, DIM = 0xFF9A90AA;
+    public static final int TEXT = UiTheme.TEXT, DIM = UiTheme.DIM;
 
     private ToolUi() {
     }
 
     public static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xFF0A060E);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF7A5A92);
-        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xFF2E2238);
+        UiTheme.panel(g, x, y, w, h);
     }
 
     public static void slot(GuiGraphics g, int x, int y) {
-        g.fill(x - 1, y - 1, x + 17, y + 17, 0xFF120C18);
-        g.fill(x, y, x + 16, y + 16, 0xFF3A2C46);
+        UiTheme.slot(g, x, y);
     }
 
     /** Плоская кнопка; {@code lit} — подсвечена, когда условие верно (вкладка, флажок). */
@@ -49,7 +47,7 @@ public final class ToolUi {
             boolean on = lit.getAsBoolean();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             g.fill(x, y, x + w, y + h, !active ? 0xFF1E1826 : on ? 0xFF5A3A90 : isHoveredOrFocused() ? 0xFF4A3468 : 0xFF3A2456);
-            g.renderOutline(x, y, w, h, !active ? 0xFF3A3046 : on ? 0xFFC9A6FF : 0xFF7A5A92);
+            g.renderOutline(x, y, w, h, !active ? 0xFF3A3046 : on ? UiTheme.ACCENT : UiTheme.FRAME);
             var font = Minecraft.getInstance().font;
             int tw = font.width(getMessage());
             float k = Math.min(1, (w - 4F) / tw);

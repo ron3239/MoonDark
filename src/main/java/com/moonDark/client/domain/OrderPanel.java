@@ -1,5 +1,6 @@
 package com.moonDark.client.domain;
 
+import com.moonDark.client.gui.UiTheme;
 import com.moonDark.client.domain.DomainScreen.Hit;
 import com.moonDark.domain.Building;
 import com.moonDark.domain.BuildingDefs;
@@ -98,22 +99,21 @@ final class OrderPanel {
         int need = 0;
         for (Row r : rows) need += r.items == null ? 10 : CELL;
         int h = Math.min(gridTop - y + need + footer + 4, bottom - y);
-        g.fill(x, y, x + W, y + h, 0xF0100818);
-        g.renderOutline(x, y, W, h, 0xFF7A5A92);
-        g.drawString(font, "§l" + b.type.displayName().getString(), x + 6, y + 5, 0xFFE8D8FF);
+        UiTheme.glass(g, x, y, W, h);
+        UiTheme.title(g, font, b.type.displayName(), x + 1, y + 1, W - 2, 0);
 
         int sy = y + 18;
         if (active) {
             Item item = item(b.transmuteTarget);
             g.renderItem(new ItemStack(item), x + 5, sy);
             String name = font.plainSubstrByWidth(item.getDescription().getString(), W - 50);
-            g.drawString(font, name, x + 25, sy, problem == null ? 0xFFA0FFA0 : 0xFFE8D8FF);
+            g.drawString(font, name, x + 25, sy, problem == null ? 0xFFA0FFA0 : UiTheme.TEXT);
             String left = b.orderLeft < 0 ? Component.translatable("gui.moon_dark.domain.order_endless").getString()
                     : Component.translatable("gui.moon_dark.domain.order_left", b.orderTotal - b.orderLeft, b.orderTotal).getString();
             g.drawString(font, left, x + 25, sy + 9, 0xFFB8A8D0);
             screen.textButton(g, x + W - 19, sy, x + W - 5, sy + 14, "✕", () -> DomainScreen.send(ServerboundDomainActionPacket.of("transmute")
                     .with("Id", b.id).with("Item", "")), List.of(Component.translatable("gui.moon_dark.domain.order_stop")));
-            g.fill(x + 6, sy + 20, x + W - 6, sy + 23, 0xFF1C1424);
+            g.fill(x + 6, sy + 20, x + W - 6, sy + 23, UiTheme.DEEP);
             g.fill(x + 6, sy + 20, x + 6 + (int) ((W - 12) * Production.progress(b, true)), sy + 23, problem == null ? 0xFFB080FF : 0xFF804050);
             sy += 26;
         }
@@ -124,7 +124,7 @@ final class OrderPanel {
         if (b.type == BuildingType.TRANSMUTER) {
             BuildingDefs.Level def = BuildingDefs.level(b.type, Math.max(1, b.level), true);
             long used = b.day == DomainScreen.day() ? b.dayUsed : 0;
-            if (def != null) g.drawString(font, Component.translatable("gui.moon_dark.domain.daily", used, (long) def.stat("daily_limit")), x + 6, sy, 0xFF9A90AA);
+            if (def != null) g.drawString(font, Component.translatable("gui.moon_dark.domain.daily", used, (long) def.stat("daily_limit")), x + 6, sy, UiTheme.DIM);
         }
 
         // Список
@@ -153,7 +153,7 @@ final class OrderPanel {
         if (maxScroll > 0) {
             int track = gridBottom - gridTop, bar = Math.max(8, track * (rows.size() - maxScroll) / rows.size());
             int by = gridTop + (track - bar) * scroll / maxScroll;
-            g.fill(x + W - 3, by, x + W - 1, by + bar, 0xFF7A5A92);
+            g.fill(x + W - 3, by, x + W - 1, by + bar, UiTheme.FRAME);
         }
 
         footerTop = footer == 0 ? Integer.MAX_VALUE : y + h - footer;
@@ -167,16 +167,21 @@ final class OrderPanel {
         ForgeRecipes.Recipe r = b.type == BuildingType.FORGE ? ForgeRecipes.byId(id) : null;
         boolean open = r == null || b.level >= r.level();
         boolean making = id.equals(b.transmuteTarget), chosen = id.equals(draft);
-        g.fill(cx, cy, cx + s, cy + s, making ? 0xFF5A3A90 : 0xFF1C1424);
-        if (chosen) g.renderOutline(cx, cy, s, s, 0xFFFFE070);
+        g.fill(cx, cy, cx + s, cy + s, making ? 0xFF5A3A90 : UiTheme.DEEP);
+        if (chosen) g.renderOutline(cx, cy, s, s, UiTheme.HOVER);
         ItemStack stack = new ItemStack(item);
         g.renderItem(stack, cx + 2, cy + 2);
         if (screen.hover(cx, cy, cx + s, cy + s)) screen.hoveredItem = stack;
         if (!open) {
             g.pose().pushPose();
             g.pose().translate(0, 0, 200);
-            g.fill(cx, cy, cx + s, cy + s, 0xB0100818);
-            g.drawCenteredString(font, Integer.toString(r.level()), cx + s / 2, cy + 7, 0xFFFF9090);
+            // Закрытый рецепт: предмет виден серым, в углу — нужный уровень Кузни
+            g.fill(cx, cy, cx + s, cy + s, 0xA82E2A34);
+            String level = Integer.toString(r.level());
+            g.fill(cx + s - 8, cy + s - 8, cx + s, cy + s, 0xE0100818);
+            g.pose().translate(cx + s - 4, cy + s - 6.5F, 1);
+            g.pose().scale(0.75F, 0.75F, 1);
+            g.drawString(font, level, -font.width(level) / 2, 0, UiTheme.BAD, false);
             g.pose().popPose();
         }
         List<Component> tip = new ArrayList<>();
@@ -195,10 +200,10 @@ final class OrderPanel {
 
     private void footer(GuiGraphics g, Font font, DomainManager.Plot plot, Building b, int x, int y) {
         g.fill(x + 1, y, x + W - 1, y + FOOTER - 1, 0xFF181024);
-        g.fill(x + 1, y, x + W - 1, y + 1, 0xFF5A3A78);
+        g.fill(x + 1, y, x + W - 1, y + 1, UiTheme.FRAME_DARK);
         Item item = item(draft);
         g.renderItem(new ItemStack(item), x + 5, y + 4);
-        g.drawString(font, font.plainSubstrByWidth(item.getDescription().getString(), W - 32), x + 25, y + 8, 0xFFFFE070);
+        g.drawString(font, font.plainSubstrByWidth(item.getDescription().getString(), W - 32), x + 25, y + 8, UiTheme.HOVER);
 
         // − число + ∞
         int by = y + 23, ph = 13;
@@ -208,7 +213,7 @@ final class OrderPanel {
         g.fill(x + 21, by, x + 65, by + ph, 0xFF0A0610);
         g.renderOutline(x + 21, by, 44, ph, 0xFF9A7AC0);
         String value = endless ? "∞" : Integer.toString(count);
-        g.drawCenteredString(font, value, x + 43, by + 3, fresh ? 0xFFC9A6FF : 0xFFFFFFFF);
+        g.drawCenteredString(font, value, x + 43, by + 3, fresh ? UiTheme.ACCENT : 0xFFFFFFFF);
         screen.hits.add(new Hit(x + 21, by, x + 65, by + ph, () -> fresh = true, List.of(Component.translatable("gui.moon_dark.domain.order_type"))));
         screen.textButton(g, x + 67, by, x + 81, by + ph, "+", () -> step(1), stepTip);
         screen.textButton(g, x + 84, by, x + 98, by + ph, "∞", () -> count = endless ? 1 : Production.ENDLESS,
@@ -223,7 +228,7 @@ final class OrderPanel {
             boolean enough = plot.storage.get(e.getKey()) >= e.getValue();
             String num = DomainScreen.compact(e.getValue());
             screen.renderItemScaled(g, e.getKey().icon(), cx, y + 39, 0.7F);
-            g.drawString(font, num, cx + 12, y + 41, enough ? 0xFFA0FFA0 : 0xFFFF9090);
+            g.drawString(font, num, cx + 12, y + 41, enough ? 0xFFA0FFA0 : UiTheme.BAD);
             int w = 14 + font.width(num) + 4;
             screen.hits.add(new Hit(cx, y + 38, cx + w, y + 51, DomainScreen.NOTHING, List.of(e.getKey().displayName(),
                     Component.translatable("gui.moon_dark.domain.order_have", plot.storage.get(e.getKey()), e.getValue()).withStyle(enough ? ChatFormatting.GREEN : ChatFormatting.RED))));
@@ -231,7 +236,7 @@ final class OrderPanel {
         }
         String time = b.workers.isEmpty() ? Component.translatable("gui.moon_dark.domain.stop.workers").getString()
                 : Component.translatable("gui.moon_dark.domain.time", DomainScreen.duration((int) Math.min(Integer.MAX_VALUE, Math.ceil(Production.secondsPerItem(b, draft, true) * n)))).getString();
-        g.drawString(font, font.plainSubstrByWidth(time, W - 10), x + 5, y + 54, b.workers.isEmpty() ? 0xFFFF9090 : 0xFF9A90AA);
+        g.drawString(font, font.plainSubstrByWidth(time, W - 10), x + 5, y + 54, b.workers.isEmpty() ? UiTheme.BAD : UiTheme.DIM);
     }
 
     private static Map<DomainResource, Integer> cost(Building b, String id, int n) {

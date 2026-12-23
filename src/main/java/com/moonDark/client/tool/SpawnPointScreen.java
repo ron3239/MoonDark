@@ -1,5 +1,6 @@
 package com.moonDark.client.tool;
 
+import com.moonDark.client.gui.UiTheme;
 import com.moonDark.client.tool.ToolUi.Btn;
 import com.moonDark.client.tool.ToolUi.IntBox;
 import com.moonDark.network.ServerboundBlockEditPacket;
@@ -87,11 +88,11 @@ public class SpawnPointScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
         ToolUi.panel(g, x, y, W, H);
-        g.drawString(font, title, x + 8, y + 6, 0xFFE0C8FF, false);
+        UiTheme.title(g, font, title, x + 2, y + 2, W - 4, 0);
         boolean mobOk = SpawnPointBlockEntity.type(mob) != null;
         var state = SpawnPointBlockEntity.parse(replacement);
-        g.drawString(font, Component.translatable("gui.moon_dark.spawn_point.mob"), x + 8, y + 20, mobOk ? ToolUi.DIM : 0xFFFF9090, false);
-        g.drawString(font, Component.translatable("gui.moon_dark.spawn_point.replacement"), x + 8, y + 56, state != null ? ToolUi.DIM : 0xFFFF9090, false);
+        g.drawString(font, Component.translatable("gui.moon_dark.spawn_point.mob"), x + 8, y + 20, mobOk ? ToolUi.DIM : UiTheme.BAD, false);
+        g.drawString(font, Component.translatable("gui.moon_dark.spawn_point.replacement"), x + 8, y + 56, state != null ? ToolUi.DIM : UiTheme.BAD, false);
         ToolUi.slot(g, x + W - 24, y + 66);
         if (state != null) g.renderItem(new ItemStack(state.getBlock()), x + W - 24, y + 66);
         int ly = y + 88;

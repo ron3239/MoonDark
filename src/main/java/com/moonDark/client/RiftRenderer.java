@@ -151,7 +151,7 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
     }
 
     /**
-     * Табличка разлома (правки 8): тёмная панель с полосой цвета темы. Сверху — тема, ниже — стадия
+     * Табличка разлома (правки 8): тёмная панель с полосой цвета опасности (зелёный, жёлтый, красный). Сверху — тема, ниже — стадия
      * и глубина значками, рекомендуемый уровень (красным, если стадия не по силам) и состояние входа.
      * Издалека (дальше 14 блоков) — только название, чтобы не загромождать вид.
      */
@@ -159,6 +159,11 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
         java.util.List<Component> lines = new java.util.ArrayList<>();
         int accent = 0xFF000000 | rift.theme().edgeColor();
         Minecraft mc = Minecraft.getInstance();
+        double distance = Math.sqrt(entityRenderDispatcher.distanceToSqr(rift));
+        RiftStage mine = mc.player == null ? rift.stage() : RiftStage.forLevel(RiftEntity.playerLevel(mc.player));
+        int above = rift.stage().ordinal() - mine.ordinal();
+        // Полоса — опасность для этого игрока: видна и с расстояния, где остальных строк ещё нет
+        int danger = rift.isExit() ? accent : above <= 0 ? 0xFF60D080 : above == 1 ? 0xFFFFC040 : 0xFFFF4858;
         boolean near = mc.player != null && mc.player.distanceToSqr(rift) < 14 * 14;
         if (rift.isExit()) {
             lines.add(Component.translatable("rift.moon_dark.label.exit").withStyle(s -> s.withColor(accent & 0xFFFFFF).withBold(true)));
@@ -170,8 +175,7 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
                 String pips = "◆".repeat(depth) + "◇".repeat(5 - depth);
                 lines.add(Component.translatable("rift.moon_dark.stage." + rift.stage().id()).withStyle(s -> s.withColor(STAGE_COLORS[rift.stage().ordinal()]))
                         .append(Component.literal("  " + pips).withStyle(s -> s.withColor(0xC9A6FF))));
-                RiftStage own = mc.player == null ? rift.stage() : RiftStage.forLevel(RiftEntity.playerLevel(mc.player));
-                boolean fits = Math.abs(own.ordinal() - rift.stage().ordinal()) <= 1;
+                boolean fits = Math.abs(above) <= 1;
                 lines.add(Component.translatable("rift.moon_dark.label.level", rift.stage().minLevel())
                         .withStyle(s -> s.withColor(fits ? 0x9A90AA : 0xFF7070)));
             }
@@ -186,7 +190,9 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
         pose.pushPose();
         pose.translate(0, height + 0.9 + (rift.isExit() ? 0 : 0.5) + lines.size() * 0.25, 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
-        pose.scale(0.025F, -0.025F, 0.025F);
+        // Ближе 6 блоков табличка уменьшается вместе с расстоянием: на экране она не растёт
+        float size = 0.025F * (float) Mth.clamp(distance / 6, 0.35, 1);
+        pose.scale(size, -size, size);
         Matrix4f matrix = pose.last().pose();
         Font font = getFont();
         int w = 0;
@@ -195,8 +201,8 @@ public class RiftRenderer extends EntityRenderer<RiftEntity> {
         float x0 = -w / 2F - 5, x1 = w / 2F + 5;
         VertexConsumer bg = buffers.getBuffer(RenderType.textBackgroundSeeThrough());
         rect(bg, matrix, x0, -4, x1, h, 0xB0100818);
-        rect(bg, matrix, x0, -4, x1, -3, accent);
-        rect(bg, matrix, x0, h - 1, x1, h, (accent & 0xFFFFFF) | 0x60000000);
+        rect(bg, matrix, x0, near ? -5 : -8, x1, -2, danger); // издалека полоса толще: цвет должен читаться
+        rect(bg, matrix, x0, h - 1, x1, h, (danger & 0xFFFFFF) | 0x80000000);
         for (int i = 0; i < lines.size(); i++) text(font, lines.get(i), matrix, buffers, i * 10);
         pose.popPose();
     }

@@ -1,5 +1,6 @@
 package com.moonDark.client.tool;
 
+import com.moonDark.client.gui.UiTheme;
 import com.moonDark.client.tool.ToolUi.Btn;
 import com.moonDark.client.tool.ToolUi.IntBox;
 import com.moonDark.network.ServerboundBlockEditPacket;
@@ -172,7 +173,7 @@ public class ConstructorScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
         ToolUi.panel(g, x, y, W, H);
-        g.drawString(font, title, x + 8, y + 6, 0xFFE0C8FF, false);
+        UiTheme.title(g, font, title, x + 2, y + 2, W - 4, 0);
         g.drawString(font, tr("corner"), x + 8, y + 64, ToolUi.DIM, false);
         g.drawString(font, tr(load ? "turn" : "size"), x + 8, y + 84, ToolUi.DIM, false);
         // Итог: размер и объём
@@ -181,7 +182,7 @@ public class ConstructorScreen extends Screen {
         Component info = load && volume == 0 ? tr("not_found")
                 : Component.translatable("gui.moon_dark.constructor.info", s.getX(), s.getY(), s.getZ(), String.format("%,d", volume));
         boolean bad = load ? volume == 0 : volume > StructureJobs.MAX_VOLUME;
-        g.drawString(font, volume > StructureJobs.MAX_VOLUME ? tr("too_big") : info, x + 8, y + 123, bad ? 0xFFFF9090 : ToolUi.TEXT, false);
+        g.drawString(font, volume > StructureJobs.MAX_VOLUME ? tr("too_big") : info, x + 8, y + 123, bad ? UiTheme.BAD : ToolUi.TEXT, false);
         // Ход работы
         g.fill(x + 8, y + 135, x + W - 8, y + 139, 0xFF140C1C);
         if (be.percent() > 0) g.fill(x + 8, y + 135, x + 8 + (W - 16) * be.percent() / 100, y + 139, 0xFFB080FF);

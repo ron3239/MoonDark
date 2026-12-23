@@ -54,7 +54,8 @@ public class CollectionScreen extends Screen {
     // Правая панель (список)
     private static final float RIGHT_X = 158, RIGHT_W = 61, ROW_Y = 18, ROW_H = 10, ROW_TEXT_X = 170;
     private static final float PAGE_Y = 102, PAGE_H = 10;
-    private static final int ITEMS_PER_PAGE = 8;
+    /** Высота списка до кнопок страниц и строки-заголовка класса. */
+    private static final float LIST_H = 83, HEADER_H = 6.5F;
 
     // Размер текста в долях пикселя холста
     private static final float TITLE_TEXT = 0.45F;
@@ -168,31 +169,86 @@ public class CollectionScreen extends Screen {
         renderListTooltip(graphics, mouseX, mouseY);
     }
 
+    /** Строка списка: заголовок класса ({@code index} −1) или воин {@code records.get(index)}; {@code y} — на странице. */
+    private record Row(com.moonDark.entity.ShadowRole role, int index, float y) {
+        float height() {
+            return index < 0 ? HEADER_H : ROW_H;
+        }
+    }
+
+    /** Страницы списка: воины по классам, внутри класса — порядок коллекции. */
+    private final List<List<Row>> pages = new ArrayList<>();
+
+    private void buildPages() {
+        pages.clear();
+        List<Row> page = new ArrayList<>();
+        float y = 0;
+        for (com.moonDark.entity.ShadowRole role : com.moonDark.entity.ShadowRole.values()) {
+            boolean header = true;
+            for (int i = 0; i < records.size(); i++) {
+                if (role(records.get(i)) != role) continue;
+                // Не влезает — новая страница, заголовок класса повторяется
+                if (y + (header ? HEADER_H : 0) + ROW_H > LIST_H) {
+                    pages.add(page);
+                    page = new ArrayList<>();
+                    y = 0;
+                    header = true;
+                }
+                if (header) {
+                    page.add(new Row(role, -1, y));
+                    y += HEADER_H;
+                    header = false;
+                }
+                page.add(new Row(role, i, y));
+                y += ROW_H;
+            }
+        }
+        if (!page.isEmpty()) pages.add(page);
+    }
+
+    private static com.moonDark.entity.ShadowRole role(ShadowRecord record) {
+        return record.getRole() == null ? com.moonDark.entity.ShadowRole.UNASSIGNED : record.getRole();
+    }
+
+    private List<Row> pageRows() {
+        if (pages.isEmpty()) return List.of();
+        currentPage = Math.max(0, Math.min(currentPage, getMaxPage()));
+        return pages.get(currentPage);
+    }
+
+    /** Воин под указателем: место в коллекции или −1. */
+    private int rowAt(double mouseX, double mouseY) {
+        for (Row row : pageRows()) {
+            float y = ROW_Y + row.y();
+            if (row.index() >= 0 && layout.inside(mouseX, mouseY, RIGHT_X, y, RIGHT_X + RIGHT_W, y + ROW_H)) return row.index();
+        }
+        return -1;
+    }
+
     /** Подсказка над строкой списка: всё, чем одна тень отличается от другой того же вида. */
     private void renderListTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        List<ShadowRecord> pageRecords = getCurrentPageRecords();
-        for (int i = 0; i < pageRecords.size(); i++) {
-            float rowY = ROW_Y + i * ROW_H;
-            if (!layout.inside(mouseX, mouseY, RIGHT_X, rowY, RIGHT_X + RIGHT_W, rowY + ROW_H)) continue;
-            ShadowRecord r = pageRecords.get(i);
+        int at = rowAt(mouseX, mouseY);
+        if (at >= 0) {
+            ShadowRecord r = records.get(at);
             List<Component> tip = new java.util.ArrayList<>();
             tip.add(Component.literal(marks(r) + "§f" + listName(r)));
             tip.add(Component.literal("§d" + tr("tip_rank", r.getCurrentRank(), r.getCurrentXP(), r.getXPForNextRank())));
             if (r.getRole() != null) tip.add(Component.literal("§b").append(r.getRole().displayName()));
+            UiTheme.gap(tip);
             tip.add(Component.literal("§7" + tr("tip_record", r.getKillsCount(), r.getSummonCount(), (long) r.getTotalDamage())));
+            if (r.isWorking() || !r.isReady() || r.hasEquipment()) UiTheme.gap(tip);
             if (r.isWorking()) tip.add(Component.literal("§3" + tr("tip_working")));
             if (!r.isReady()) tip.add(Component.literal("§c" + tr("tip_cooldown", r.getCooldownSeconds())));
             if (r.hasEquipment()) tip.add(Component.literal("§6" + tr("tip_equipped")));
             graphics.renderComponentTooltip(font, tip, mouseX, mouseY);
-            return;
         }
     }
 
     private void renderButtons(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean has = selected() != null;
-        layout.button(graphics, font, tr("equipment"), FRAME_X0, BTN_Y, EQUIP_X1, BTN_Y + BTN_H, mouseX, mouseY, has, 0xFFE0C8FF);
+        layout.button(graphics, font, tr("equipment"), FRAME_X0, BTN_Y, EQUIP_X1, BTN_Y + BTN_H, mouseX, mouseY, has, UiTheme.TITLE);
         String release = releaseArmedUntil > ticks ? tr("release_confirm") : tr("release");
-        layout.button(graphics, font, release, RELEASE_X0, BTN_Y, FRAME_X1, BTN_Y + BTN_H, mouseX, mouseY, has, 0xFFFF6060);
+        layout.dangerButton(graphics, font, release, RELEASE_X0, BTN_Y, FRAME_X1, BTN_Y + BTN_H, mouseX, mouseY, has);
 
         if (getMaxPage() > 0) {
             layout.button(graphics, font, "<<", RIGHT_X + 1, PAGE_Y, RIGHT_X + 14, PAGE_Y + PAGE_H, mouseX, mouseY, currentPage > 0, 0xFFFFFFFF);
@@ -208,15 +264,18 @@ public class CollectionScreen extends Screen {
             layout.centered(graphics, font, "§7" + tr("empty"), RIGHT_X + RIGHT_W / 2, ROW_Y + 4, LIST_TEXT, 0xFFAAAAAA);
             return;
         }
-        List<ShadowRecord> pageRecords = getCurrentPageRecords();
         Player player = Minecraft.getInstance().player;
         float lineGap = layout.textHeight(LIST_TEXT) + 1;
 
-        for (int i = 0; i < pageRecords.size(); i++) {
-            ShadowRecord record = pageRecords.get(i);
-            float rowY = ROW_Y + i * ROW_H;
+        for (Row row : pageRows()) {
+            float rowY = ROW_Y + row.y();
+            if (row.index() < 0) {
+                groupHeader(graphics, row.role(), rowY);
+                continue;
+            }
+            ShadowRecord record = records.get(row.index());
 
-            if (currentPage * ITEMS_PER_PAGE + i == selectedIndex) {
+            if (row.index() == selectedIndex) {
                 layout.fill(graphics, RIGHT_X, rowY, RIGHT_X + RIGHT_W, rowY + ROW_H, 0x509B30FF);
             } else if (layout.inside(mouseX, mouseY, RIGHT_X, rowY, RIGHT_X + RIGHT_W, rowY + ROW_H)) {
                 layout.fill(graphics, RIGHT_X, rowY, RIGHT_X + RIGHT_W, rowY + ROW_H, 0x20FFFFFF);
@@ -239,6 +298,24 @@ public class CollectionScreen extends Screen {
                     + (record.isReady() ? "" : " §7⏱" + tr("seconds", record.getCooldownSeconds()));
             layout.text(graphics, font, stats, ROW_TEXT_X, textTop + lineGap, LIST_TEXT, maxW, 0xFFFFFFFF);
         }
+    }
+
+    /** «Мечники 3/5»: готовы к призыву из всех воинов класса. */
+    private void groupHeader(GuiGraphics graphics, com.moonDark.entity.ShadowRole role, float y) {
+        int all = 0, ready = 0;
+        for (ShadowRecord r : records) {
+            if (role(r) != role) continue;
+            all++;
+            if (r.isReady() && !r.isWorking()) ready++;
+        }
+        int color = UiTheme.role(role);
+        layout.fill(graphics, RIGHT_X, y, RIGHT_X + RIGHT_W, y + HEADER_H - 0.5F, 0x60100818);
+        layout.fill(graphics, RIGHT_X, y, RIGHT_X + 1, y + HEADER_H - 0.5F, color);
+        String count = ready + "/" + all;
+        float w = layout.textWidth(font, count, LIST_TEXT), ty = y + (HEADER_H - 0.5F - layout.textHeight(LIST_TEXT)) / 2;
+        layout.text(graphics, font, "§l" + Component.translatable("shadow_role.moon_dark." + role.id() + ".many").getString(),
+                RIGHT_X + 2.5F, ty, LIST_TEXT, RIGHT_W - w - 5, color);
+        layout.text(graphics, font, count, RIGHT_X + RIGHT_W - 1 - w, ty, LIST_TEXT, w + 1, UiTheme.TEXT);
     }
 
     private void renderWarriorStatistics(GuiGraphics graphics) {
@@ -349,8 +426,27 @@ public class CollectionScreen extends Screen {
         if (preview == null) return;
         // Модель — только внутри центральной рамки, даже если модель мода больше своего хитбокса
         graphics.enableScissor(layout.ix(FRAME_X0), layout.iy(FRAME_Y0), layout.ix(FRAME_X1), layout.iy(FRAME_Y1));
+        podium(graphics);
         WarriorPreview.render(graphics, preview, layout.x(MODEL_X), layout.y(MODEL_FEET_Y), MODEL_HEIGHT * layout.scale(), 45);
         graphics.disableScissor();
+    }
+
+    /** Светлый круг под ногами и фиолетовый ореол за моделью: тёмная тень не сливается с фоном. */
+    private void podium(GuiGraphics graphics) {
+        for (int i = 6; i >= 1; i--) ellipse(graphics, MODEL_X, MODEL_FEET_Y - 20, 9 + i * 4.5F, 10 + i * 4.5F, 0x129A5CF0);
+        float y = MODEL_FEET_Y + 1;
+        for (int i = 4; i >= 1; i--) ellipse(graphics, MODEL_X, y, 22 + i * 2.2F, 5 + i * 1.1F, 0x229A5CF0);
+        ellipse(graphics, MODEL_X, y + 1.2F, 22, 5.2F, 0xFF4A3560);
+        ellipse(graphics, MODEL_X, y, 22, 5, 0xFFB8A4D8);
+        ellipse(graphics, MODEL_X, y, 20, 4.3F, 0xFFD8CCEC);
+    }
+
+    /** Эллипс полосками в полпикселя холста. */
+    private void ellipse(GuiGraphics graphics, float cx, float cy, float rx, float ry, int color) {
+        for (float y = -ry; y < ry; y += 0.5F) {
+            float t = (y + 0.25F) / ry, half = rx * (float) Math.sqrt(Math.max(0, 1 - t * t));
+            layout.fill(graphics, cx - half, cy + y, cx + half, cy + y + 0.5F, color);
+        }
     }
 
     // ===== Данные =====
@@ -382,14 +478,7 @@ public class CollectionScreen extends Screen {
 
     private static String roleGlyph(ShadowRecord record) {
         com.moonDark.entity.ShadowRole role = record.getRole();
-        if (role == null) return "";
-        return switch (role) {
-            case CRAFTSMAN -> "⚒ ";
-            case MAGE -> "✦ ";
-            case TANK -> "⛨ ";
-            case HEALER -> "✚ ";
-            default -> "";
-        };
+        return role == null || role == com.moonDark.entity.ShadowRole.UNASSIGNED ? "" : UiTheme.roleGlyph(role) + " ";
     }
 
     static String displayName(ShadowRecord record) {
@@ -410,7 +499,9 @@ public class CollectionScreen extends Screen {
         if (index < 0 || index >= records.size()) return;
         if (renameField != null && selected() != null) saveNameFromField();
         selectedIndex = index;
-        currentPage = index / ITEMS_PER_PAGE;
+        for (int p = 0; p < pages.size(); p++) {
+            for (Row row : pages.get(p)) if (row.index() == index) currentPage = p;
+        }
         releaseArmedUntil = -1;
         if (renameField != null) renameField.setValue(displayName(records.get(index)));
     }
@@ -435,13 +526,10 @@ public class CollectionScreen extends Screen {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         if (renameField.isFocused() && !renameField.isMouseOver(mouseX, mouseY)) renameField.setFocused(false);
 
-        List<ShadowRecord> pageRecords = getCurrentPageRecords();
-        for (int i = 0; i < pageRecords.size(); i++) {
-            float rowY = ROW_Y + i * ROW_H;
-            if (layout.inside(mouseX, mouseY, RIGHT_X, rowY, RIGHT_X + RIGHT_W, rowY + ROW_H)) {
-                select(currentPage * ITEMS_PER_PAGE + i);
-                return true;
-            }
+        int at = rowAt(mouseX, mouseY);
+        if (at >= 0) {
+            select(at);
+            return true;
         }
         if (getMaxPage() > 0) {
             if (layout.inside(mouseX, mouseY, RIGHT_X + 1, PAGE_Y, RIGHT_X + 14, PAGE_Y + PAGE_H) && currentPage > 0) {
@@ -515,6 +603,7 @@ public class CollectionScreen extends Screen {
         bossLimit = army.getMaxBossCollectionSize();
         normalLimit = army.getMaxCollectionSize();
         records = army.getRecordsAsList();
+        buildPages();
         selectedIndex = -1;
         for (int i = 0; selectedId != null && i < records.size(); i++) {
             if (records.get(i).getId().equals(selectedId)) selectedIndex = i;
@@ -535,14 +624,6 @@ public class CollectionScreen extends Screen {
     }
 
     private int getMaxPage() {
-        if (records.isEmpty()) return 0;
-        return (records.size() - 1) / ITEMS_PER_PAGE;
-    }
-
-    private List<ShadowRecord> getCurrentPageRecords() {
-        if (records.isEmpty()) return List.of();
-        currentPage = Math.max(0, Math.min(currentPage, getMaxPage()));
-        int start = currentPage * ITEMS_PER_PAGE;
-        return records.subList(start, Math.min(start + ITEMS_PER_PAGE, records.size()));
+        return Math.max(0, pages.size() - 1);
     }
 }
