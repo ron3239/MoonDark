@@ -1,5 +1,6 @@
 package com.moonDark.client.tool;
 
+import com.moonDark.client.gui.UiTheme;
 import com.moonDark.MoonDark;
 import com.moonDark.client.tool.ToolUi.Btn;
 import com.moonDark.client.tool.ToolUi.IntBox;
@@ -96,11 +97,11 @@ public class LootCacheScreen extends AbstractContainerScreen<LootCacheMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics g, int mx, int my) {
-        g.drawString(font, title, 8, 6, 0xFFE0C8FF, false);
+        UiTheme.title(g, font, title, 2, 2, imageWidth - 4, 0);
         g.drawString(font, Component.translatable("gui.moon_dark.loot_cache.table"), 8, 17, ToolUi.DIM, false);
         boolean random = !table.getValue().isBlank();
         String text = Component.translatable(random ? "gui.moon_dark.loot_cache.mode_table" : "gui.moon_dark.loot_cache.mode_items").getString();
-        g.drawString(font, font.plainSubstrByWidth(text, imageWidth - 16), 8, 82, random ? 0xFFC9A6FF : 0xFFA0FFA0, false);
+        g.drawString(font, font.plainSubstrByWidth(text, imageWidth - 16), 8, 82, random ? UiTheme.ACCENT : 0xFFA0FFA0, false);
         g.drawString(font, playerInventoryTitle, 8, LootCacheMenu.INV_Y - 11, ToolUi.DIM, false);
     }
 

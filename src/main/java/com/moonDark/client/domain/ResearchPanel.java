@@ -1,5 +1,6 @@
 package com.moonDark.client.domain;
 
+import com.moonDark.client.gui.UiTheme;
 import com.moonDark.army.WarriorSkill;
 import com.moonDark.client.domain.DomainScreen.Hit;
 import com.moonDark.domain.Building;
@@ -57,16 +58,15 @@ final class ResearchPanel {
         for (WarriorSkill s : WarriorSkill.values()) if (s.role == tab) skills.add(s);
         int stateH = state.size() * 9 + (current != null ? 18 : 0);
         int h = 20 + stateH + 4 + 20 + 12 + 4 * ROW + 4;
-        g.fill(x, y, x + W, y + h, 0xF0100818);
-        g.renderOutline(x, y, W, h, 0xFF7A5A92);
-        g.drawString(font, "§l" + Component.translatable("research.moon_dark.title").getString(), x + 6, y + 6, 0xFFE8D8FF);
+        UiTheme.glass(g, x, y, W, h);
         String have = Long.toString(pearls);
-        g.drawString(font, have, x + W - 6 - font.width(have), y + 6, 0xFFFFFFFF);
-        g.renderItem(DomainResource.VOID_PEARL.icon(), x + W - 24 - font.width(have), y + 1);
+        UiTheme.title(g, font, Component.translatable("research.moon_dark.title"), x + 1, y + 1, W - 2, font.width(have) + 18);
+        g.drawString(font, have, x + W - 6 - font.width(have), y + 3, 0xFFFFFFFF);
+        screen.renderItemScaled(g, DomainResource.VOID_PEARL.icon(), x + W - 20 - font.width(have), y + 1, 0.75F);
 
         int sy = y + 20;
         if (current != null) {
-            g.drawString(font, font.plainSubstrByWidth(current.title().getString(), W - 30), x + 6, sy + 1, 0xFFFFE070);
+            g.drawString(font, font.plainSubstrByWidth(current.title().getString(), W - 30), x + 6, sy + 1, UiTheme.HOVER);
             screen.textButton(g, x + W - 19, sy - 1, x + W - 5, sy + 11, "✕", () -> DomainScreen.send(ServerboundDomainActionPacket.of("research_stop").with("Id", b.id)),
                     List.of(Component.translatable("research.moon_dark.cancel")));
             bar(g, x + 6, sy + 12, W - 12, b.buffer / current.work(), b.workers.isEmpty());
@@ -83,9 +83,9 @@ final class ResearchPanel {
             ShadowRole role = TABS[i];
             int tx = x + 6 + i * tw;
             boolean on = role == tab, hover = screen.hover(tx, ty, tx + tw - 2, ty + 16);
-            g.fill(tx, ty, tx + tw - 2, ty + 16, on ? 0xFF5A3A90 : hover ? 0xFF3A2A50 : 0xFF1C1424);
-            g.renderOutline(tx, ty, tw - 2, 16, on ? 0xFFFFE070 : 0xFF5A3A78);
-            g.drawCenteredString(font, DomainScreen.roleGlyph(role), tx + tw / 2 - 1, ty + 4, 0xFFE0C8FF);
+            g.fill(tx, ty, tx + tw - 2, ty + 16, on ? 0xFF5A3A90 : hover ? 0xFF3A2A50 : UiTheme.DEEP);
+            g.renderOutline(tx, ty, tw - 2, 16, on ? UiTheme.HOVER : UiTheme.FRAME_DARK);
+            g.drawCenteredString(font, UiTheme.roleGlyph(role), tx + tw / 2 - 1, ty + 4, UiTheme.role(role));
             screen.hits.add(new Hit(tx, ty, tx + tw - 2, ty + 16, () -> tab = role, List.of(role.displayName())));
         }
         long known = skills.stream().filter(stats::knows).count();
@@ -107,15 +107,16 @@ final class ResearchPanel {
                 g.pose().pushPose();
                 g.pose().translate(x + 8, ry + 13, 0);
                 g.pose().scale(0.8F, 0.8F, 1);
-                g.drawString(font, time, 0, 0, 0xFF9A90AA);
+                g.drawString(font, time, 0, 0, UiTheme.DIM);
                 g.pose().popPose();
                 String price = Integer.toString(skill.pearls);
-                g.drawString(font, price, x + W - 9 - font.width(price), ry + 7, pearls >= skill.pearls ? 0xFFFFFFFF : 0xFFFF9090);
+                g.drawString(font, price, x + W - 9 - font.width(price), ry + 7, pearls >= skill.pearls ? 0xFFFFFFFF : UiTheme.BAD);
                 screen.renderItemScaled(g, DomainResource.VOID_PEARL.icon(), x + W - 23 - font.width(price), ry + 4, 0.8F);
             }
             List<Component> tip = new ArrayList<>();
             tip.add(skill.title().copy().withStyle(ChatFormatting.GOLD));
             tip.add(Component.translatable("skill.moon_dark." + skill.id + ".desc"));
+            UiTheme.gap(tip);
             if (learned) tip.add(Component.translatable("research.moon_dark.known").withStyle(ChatFormatting.GREEN));
             else if (busy) tip.add(Component.translatable("research.moon_dark.busy_this").withStyle(ChatFormatting.LIGHT_PURPLE));
             else {
@@ -132,7 +133,7 @@ final class ResearchPanel {
     }
 
     private static void bar(GuiGraphics g, int x, int y, int w, double f, boolean stopped) {
-        g.fill(x, y, x + w, y + 3, 0xFF1C1424);
+        g.fill(x, y, x + w, y + 3, UiTheme.DEEP);
         g.fill(x, y, x + (int) (w * Math.min(1, f)), y + 3, stopped ? 0xFF804050 : 0xFFB080FF);
     }
 }

@@ -58,8 +58,8 @@ public class PlayerTreeScreen extends Screen {
     private static final float NODE = 13, ABILITY = 18, CORE = 24;
     private static final float ZOOM_MIN = 0.25F, ZOOM_MAX = 2.2F, ZOOM_START = 0.8F;
 
-    private static final int COLOR_LOCKED = 0xFF4A4450;
-    private static final int COLOR_OPEN = 0xFF7A5A92;
+    private static final int COLOR_LOCKED = 0xFF5C5762;
+    private static final int COLOR_OPEN = UiTheme.FRAME;
     private static final int COLOR_LEARNED = 0xFFF0C860;
 
     private PixelLayout layout;
@@ -174,16 +174,13 @@ public class PlayerTreeScreen extends Screen {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
-        int free = PlayerTree.freePoints(stats);
-
         layout.panel(graphics, 0, 0, W, H);
-        layout.fill(graphics, 2, 15, W - 2, 16, 0xFF7A5A92);
-        layout.fill(graphics, 85, 16, 86, H - 2, 0xFF7A5A92);
-        layout.text(graphics, font, "§l" + tr("title"), 6, 4.5F, TITLE_TEXT, 78, 0xFFE8D8FF);
-        String points = tr("free_points", (free > 0 ? "§a" : "§f") + free + "§7");
-        float pointsW = layout.textWidth(font, points, BODY_TEXT);
-        layout.text(graphics, font, "§7" + points, W - 6 - pointsW, 5, BODY_TEXT, 80, 0xFFFFFFFF);
-        layout.text(graphics, font, "§8" + tr("controls"), VIEW_X0 + 2, 5, BODY_TEXT, W - 14 - pointsW - VIEW_X0, 0xFFFFFFFF);
+        layout.fill(graphics, 2, 2, W - 2, 15, UiTheme.TITLE_BAR);
+        layout.fill(graphics, 2, 2, 4, 15, UiTheme.ACCENT);
+        layout.fill(graphics, 2, 15, W - 2, 16, UiTheme.FRAME);
+        layout.fill(graphics, 85, 16, 86, H - 2, UiTheme.FRAME);
+        layout.text(graphics, font, "§l" + tr("title"), 7, 5F, TITLE_TEXT, 76, UiTheme.TITLE);
+        layout.text(graphics, font, tr("controls"), VIEW_X0 + 2, 6, BODY_TEXT, W - 12 - VIEW_X0, UiTheme.DIM);
 
         renderInfo(graphics, player, mouseX, mouseY);
 
@@ -198,9 +195,9 @@ public class PlayerTreeScreen extends Screen {
         graphics.disableScissor();
 
         String reset = resetArmedUntil > ticks ? tr("reset_confirm") : tr("reset");
-        layout.button(graphics, font, reset, 89, BTN_Y, 139, BTN_Y + BTN_H, mouseX, mouseY, stats.getTreeSpent() > 0, 0xFFFF8080);
-        layout.button(graphics, font, tr("center"), 143, BTN_Y, 193, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFE0C8FF);
-        layout.button(graphics, font, tr("overview"), 197, BTN_Y, 243, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFE0C8FF);
+        layout.button(graphics, font, reset, 89, BTN_Y, 139, BTN_Y + BTN_H, mouseX, mouseY, stats.getTreeSpent() > 0, UiTheme.BAD);
+        layout.button(graphics, font, tr("center"), 143, BTN_Y, 193, BTN_Y + BTN_H, mouseX, mouseY, true, UiTheme.TITLE);
+        layout.button(graphics, font, tr("overview"), 197, BTN_Y, 243, BTN_Y + BTN_H, mouseX, mouseY, true, UiTheme.TITLE);
         layout.button(graphics, font, tr("close"), W - 6 - 46, BTN_Y, W - 6, BTN_Y + BTN_H, mouseX, mouseY, true, 0xFFFFFFFF);
 
         if (hovered != null) graphics.renderTooltip(font, tooltip(hovered), mouseX, mouseY);
@@ -339,7 +336,7 @@ public class PlayerTreeScreen extends Screen {
         PlayerTree.State state = PlayerTree.state(stats, node);
         boolean learned = state == PlayerTree.State.LEARNED;
         int branch = node.branch().color();
-        float pulse = 0.5F + 0.5F * Mth.sin((Util.getMillis() % 100_000L) / 1000F * 3.2F);
+        float pulse = 0.5F + 0.5F * Mth.sin((Util.getMillis() % 100_000L) / 1000F * Mth.TWO_PI / 1.5F);
         if (node == PlayerTreeNode.AURA) {
             core(graphics, x, y, h, learned, pulse, hover);
             return;
@@ -348,13 +345,16 @@ public class PlayerTreeScreen extends Screen {
         if (learned) {
             for (int i = 3; i >= 1; i--) layout.fill(graphics, x - h - i * px, y - h - i * px, x + h + i * px, y + h + i * px, alpha(branch, 0.10F));
         } else if (state == PlayerTree.State.AVAILABLE) {
-            layout.fill(graphics, x - h - 1.5F * px, y - h - 1.5F * px, x + h + 1.5F * px, y + h + 1.5F * px, alpha(branch, 0.15F + 0.3F * pulse));
+            // Доступен сейчас: рамка цвета ветви пульсирует (период 1,5 с)
+            float o = h + (1.2F + 0.8F * pulse) * px;
+            layout.fill(graphics, x - o - px, y - o - px, x + o + px, y + o + px, alpha(branch, 0.12F + 0.14F * pulse));
+            frame(graphics, x, y, o, 0.9F * px, alpha(branch, 0.35F + 0.65F * pulse));
         }
         int border = switch (state) {
             case LEARNED -> branch;
             case AVAILABLE -> hover ? 0xFFFFFFFF : alpha(branch, 1);
-            case NO_POINTS, LEVEL -> COLOR_OPEN;
-            case LOCKED -> COLOR_LOCKED;
+            case NO_POINTS -> COLOR_OPEN;
+            case LEVEL, LOCKED -> COLOR_LOCKED;
         };
         layout.fill(graphics, x - h, y - h, x + h, y + h, 0xFF0A060E);
         layout.fill(graphics, x - h + 0.5F * px, y - h + 0.5F * px, x + h - 0.5F * px, y + h - 0.5F * px, border);
@@ -384,11 +384,26 @@ public class PlayerTreeScreen extends Screen {
             String label = node.number() > 0 ? node.roman() : "";
             if (node.cost() > 1 && !learned) label = "§b◆" + node.cost();
             if (!label.isEmpty()) {
-                layout.centered(graphics, font, label, x, y + h + 0.6F, 0.33F * Math.min(1.4F, zoom), learned ? 0xFFFFE9B0 : state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : 0xFF8C8496);
+                float size = 0.33F * Math.min(1.4F, zoom), half = layout.textWidth(font, label, size) / 2 + 1, top = y + h + 1.4F;
+                // Подложка: линия связи не проходит сквозь цифры
+                layout.fill(graphics, x - half, top - 0.8F, x + half, top + layout.textHeight(size) + 0.4F, 0xF00A060E);
+                layout.centered(graphics, font, label, x, top, size, learned ? 0xFFFFE9B0 : state == PlayerTree.State.AVAILABLE ? 0xFFFFFFFF : 0xFFA49CAE);
             }
         }
+        if ((state == PlayerTree.State.LOCKED || state == PlayerTree.State.LEVEL) && zoom >= 0.45F) lock(graphics, x + h - 1.2F * px, y + h - 1.2F * px, 0.85F * px);
         celebrate(graphics, node, x, y, h, px);
         graphics.pose().popPose();
+    }
+
+    /** Замок 5 × 5 точек; {@code x}, {@code y} — правый нижний угол. */
+    private void lock(GuiGraphics graphics, float x, float y, float dot) {
+        float x0 = x - 5 * dot, y0 = y - 5 * dot;
+        layout.fill(graphics, x0 - 0.6F * dot, y0 - 0.6F * dot, x + 0.6F * dot, y + 0.6F * dot, 0xE00A060E);
+        layout.fill(graphics, x0 + dot, y0, x - dot, y0 + dot, 0xFFC8C0D0);
+        layout.fill(graphics, x0 + dot, y0 + dot, x0 + 2 * dot, y0 + 2 * dot, 0xFFC8C0D0);
+        layout.fill(graphics, x - 2 * dot, y0 + dot, x - dot, y0 + 2 * dot, 0xFFC8C0D0);
+        layout.fill(graphics, x0, y0 + 2 * dot, x, y, 0xFF9A92A6);
+        layout.fill(graphics, x0 + 2 * dot, y0 + 3 * dot, x0 + 3 * dot, y0 + 4 * dot, 0xFF2A2430);
     }
 
     private void frame(GuiGraphics graphics, float x, float y, float half, float t, int color) {
@@ -454,21 +469,27 @@ public class PlayerTreeScreen extends Screen {
     }
 
     private void renderInfo(GuiGraphics graphics, Player player, int mouseX, int mouseY) {
-        layout.fill(graphics, INFO_X - 1, 18, INFO_X + INFO_W + 1, 50, 0xFF1C1424);
+        // Главное — крупно: уровень и свободные очки
+        int free = PlayerTree.freePoints(stats);
+        headline(graphics, Integer.toString(stats.getLevel()), tr("level_short"), INFO_X, 0xFFC090FF);
+        headline(graphics, Integer.toString(free), tr("points_short"), INFO_X + INFO_W / 2 + 1, free > 0 ? UiTheme.GOOD : UiTheme.DIM);
+
+        float top = 32, bottom = 58;
+        layout.fill(graphics, INFO_X - 1, top, INFO_X + INFO_W + 1, bottom, UiTheme.DEEP);
         // Игрок поворачивает голову и тело к курсору, как в инвентаре
-        int scale = Math.max(1, Math.round(27 * layout.scale() / 1.8F));
+        int scale = Math.max(1, Math.round(22 * layout.scale() / 1.8F));
         net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(graphics,
-                layout.ix(INFO_X - 1), layout.iy(18), layout.ix(INFO_X + INFO_W + 1), layout.iy(50),
+                layout.ix(INFO_X - 1), layout.iy(top), layout.ix(INFO_X + INFO_W + 1), layout.iy(bottom),
                 scale, 0.0625F, mouseX, mouseY, player);
 
-        float line = layout.textHeight(INFO_TEXT) + 1.4F;
-        float y = 53;
-        info(graphics, "§7" + tr("level") + " §5" + stats.getLevel(), y);
-        y += line;
+        // Шаг строк — по оставшемуся месту: на любом размере экрана список помещается целиком
+        float line = Math.min(layout.textHeight(INFO_TEXT) + 1.4F, (H - 4 - 60) / 18.6F);
+        float y = 60;
+        y = group(graphics, "group_monarch", y, line);
         info(graphics, "§7" + tr("spent_line", "§f" + stats.getTreeSpent() + "§7", "§f" + PlayerTree.totalPoints(stats) + "§7"), y);
         y += line;
         info(graphics, "§7" + tr("learned_line", "§f" + stats.getTreeCount() + "§7", "§f" + (PlayerTreeNode.values().size() - 1) + "§7"), y);
-        y += line + 1.2F;
+        y += line;
 
         // Текущие значения атрибутов: подпись слева, значение справа (с прибавкой дерева в скобках)
         final PlayerTreeNode.Effect E = null;
@@ -490,18 +511,36 @@ public class PlayerTreeScreen extends Screen {
         y += line;
         stat(graphics, "lifesteal", "§a" + effectText(PlayerTreeNode.Effect.LIFESTEAL, PlayerTree.sum(stats, PlayerTreeNode.Effect.LIFESTEAL)), E, y);
         y += line;
-        stat(graphics, "army_cooldown", "§a" + effectText(PlayerTreeNode.Effect.COOLDOWN, PlayerTree.sum(stats, PlayerTreeNode.Effect.COOLDOWN)), E, y);
-        y += line;
         stat(graphics, "xp", "§a" + effectText(PlayerTreeNode.Effect.XP, PlayerTree.sum(stats, PlayerTreeNode.Effect.XP)), E, y);
         y += line;
         stat(graphics, "execution", "§a" + effectText(PlayerTreeNode.Effect.EXECUTION, PlayerTree.sum(stats, PlayerTreeNode.Effect.EXECUTION)), E, y);
         y += line;
         stat(graphics, "hack", "§d" + String.format("%.1f%%", stats.getHackChance() * 100), PlayerTreeNode.Effect.HACK, y);
         y += line;
+        y = group(graphics, "group_warriors", y + 0.6F * line - 1, line);
+        stat(graphics, "army_cooldown", "§a" + effectText(PlayerTreeNode.Effect.COOLDOWN, PlayerTree.sum(stats, PlayerTreeNode.Effect.COOLDOWN)), E, y);
+        y += line;
         stat(graphics, "warriors", "§c❤+" + Math.round(stats.getHealthBonus() * 100) + "% §6⚔+"
                 + Math.round(stats.getDamageBonus() * 100) + "%", E, y);
         y += line;
         stat(graphics, "collection", "§f" + stats.getArmyLimit() + " §7+ §6" + stats.getBossLimit() + "♛", E, y);
+    }
+
+    /** Крупное число с подписью под ним — половина ширины панели. */
+    private void headline(GuiGraphics graphics, String value, String caption, float x, int color) {
+        float w = INFO_W / 2 - 1;
+        layout.fill(graphics, x - 1, 17.5F, x + w, 31, UiTheme.DEEP);
+        layout.centered(graphics, font, "§l" + value, x + w / 2, 18.5F, 0.85F, color);
+        layout.centered(graphics, font, caption, x + w / 2, 30.4F - layout.textHeight(0.36F), 0.36F, UiTheme.DIM);
+    }
+
+    /** Заголовок группы характеристик с чертой до края; возвращает место следующей строки. */
+    private float group(GuiGraphics graphics, String key, float y, float line) {
+        String text = "§l" + tr(key);
+        layout.text(graphics, font, text, INFO_X, y, INFO_TEXT, INFO_W, UiTheme.ACCENT);
+        float x0 = INFO_X + layout.textWidth(font, text, INFO_TEXT) + 2, mid = y + layout.textHeight(INFO_TEXT) / 2;
+        if (x0 < INFO_X + INFO_W) layout.fill(graphics, x0, mid - 0.3F, INFO_X + INFO_W, mid + 0.3F, UiTheme.FRAME_DARK);
+        return y + line;
     }
 
     /** Строка характеристики: подпись слева, значение справа; обе части сжимаются, но не залезают друг на друга. */
@@ -549,11 +588,13 @@ public class PlayerTreeScreen extends Screen {
         boolean learned = state == PlayerTree.State.LEARNED;
         lines.add(name(node).withStyle(s -> s.withBold(node.ability()).withColor(learned ? COLOR_LEARNED & 0xFFFFFF : 0xE8D8FF)));
         lines.add(Component.translatable("tree.moon_dark.branch." + node.branch().id()).withStyle(s -> s.withColor(node.branch().color() & 0xFFFFFF)));
+        UiTheme.gap(lines);
         if (node.ability()) {
             lines.add(Component.translatable(node.translationKey() + ".desc", abilityArgs(node)).withStyle(ChatFormatting.GRAY));
         }
         node.effects().forEach((effect, value) ->
                 lines.add(Component.translatable("tree.moon_dark.effect." + effect.id(), effectText(effect, value)).withStyle(ChatFormatting.GRAY)));
+        UiTheme.gap(lines);
         if (learned) {
             // Вся прибавка дерева с этим узлом — видно, что дала цепочка
             node.effects().keySet().forEach(effect -> lines.add(Component.translatable("gui.moon_dark.tree.total",
@@ -573,6 +614,7 @@ public class PlayerTreeScreen extends Screen {
             lines.add(Component.translatable("gui.moon_dark.tree.need_level", node.level(), stats.getLevel())
                     .withStyle(stats.getLevel() >= node.level() ? ChatFormatting.GREEN : ChatFormatting.RED));
         }
+        UiTheme.gap(lines);
         if (!node.parents().isEmpty()) {
             lines.add(Component.translatable("gui.moon_dark.tree.requires_all").withStyle(ChatFormatting.GRAY));
             for (PlayerTreeNode parent : node.parents()) {
@@ -580,6 +622,7 @@ public class PlayerTreeScreen extends Screen {
                 lines.add(Component.literal(done ? " ✔ " : " ✘ ").append(name(parent)).withStyle(done ? ChatFormatting.GREEN : ChatFormatting.RED));
             }
         }
+        UiTheme.gap(lines);
         if (state == PlayerTree.State.AVAILABLE) lines.add(Component.translatable("gui.moon_dark.tree.click").withStyle(ChatFormatting.YELLOW));
         if (state == PlayerTree.State.NO_POINTS) lines.add(Component.translatable("gui.moon_dark.tree.no_points").withStyle(ChatFormatting.DARK_GRAY));
         return wrap(lines);
@@ -606,9 +649,7 @@ public class PlayerTreeScreen extends Screen {
     /** Ширина подсказки — по экрану: на крупном масштабе интерфейса строки переносятся. */
     private List<FormattedCharSequence> wrap(List<Component> lines) {
         int wrap = Math.max(120, Math.min(220, width / 3));
-        List<FormattedCharSequence> out = new ArrayList<>();
-        for (Component line : lines) out.addAll(font.split(line, wrap));
-        return out;
+        return UiTheme.wrap(font, lines, wrap);
     }
 
     // ===== Ввод =====

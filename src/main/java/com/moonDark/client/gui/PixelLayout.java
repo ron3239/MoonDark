@@ -123,9 +123,14 @@ public final class PixelLayout {
 
     /** Панель в стиле окна коллекции: тёмный фон, светлая и тёмная рамки. */
     public void panel(GuiGraphics graphics, float x0, float y0, float x1, float y1) {
-        fill(graphics, x0, y0, x1, y1, 0xFF0A060E);
-        fill(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, 0xFF7A5A92);
-        fill(graphics, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0xFF2E2238);
+        fill(graphics, x0, y0, x1, y1, UiTheme.EDGE);
+        fill(graphics, x0 + 1, y0 + 1, x1 - 1, y1 - 1, UiTheme.FRAME);
+        fill(graphics, x0 + 2, y0 + 2, x1 - 2, y1 - 2, UiTheme.PANEL);
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+            float cx = i == 0 ? x0 + 1 : x1 - 5, cy = j == 0 ? y0 + 1 : y1 - 2, vx = i == 0 ? x0 + 1 : x1 - 2, vy = j == 0 ? y0 + 1 : y1 - 5;
+            fill(graphics, cx, cy, cx + 4, cy + 1, UiTheme.ACCENT);
+            fill(graphics, vx, vy, vx + 1, vy + 4, UiTheme.ACCENT);
+        }
     }
 
     /** Текстура целиком: пиксель текстуры = пиксель холста. */
@@ -225,6 +230,20 @@ public final class PixelLayout {
         draw(graphics, font, label, Math.round(((x0 + x1) / 2 - w / 2) * px) / (float) px,
                 Math.round(((y0 + y1) / 2 - h / 2 + 0.5F / px) * px) / (float) px, fontPx,
                 !active ? 0xFF777777 : hover ? 0xFFFFFFFF : textColor);
+        return hover;
+    }
+
+    /** Кнопка необратимого действия: та же, но рамка и фон красные. */
+    public boolean dangerButton(GuiGraphics graphics, Font font, String label, float x0, float y0, float x1, float y1,
+                                double mouseX, double mouseY, boolean active) {
+        boolean hover = button(graphics, font, label, x0, y0, x1, y1, mouseX, mouseY, active, 0xFFFF9090);
+        if (!active) return hover;
+        int c = hover ? 0xFFFF7070 : 0xFFC04050;
+        fill(graphics, x0 + 1, y0, x1 - 1, y0 + 0.5F, c);
+        fill(graphics, x0 + 1, y1 - 0.5F, x1 - 1, y1, c);
+        fill(graphics, x0, y0 + 1, x0 + 0.5F, y1 - 1, c);
+        fill(graphics, x1 - 0.5F, y0 + 1, x1, y1 - 1, c);
+        fill(graphics, x0 + 1, y0 + 0.5F, x1 - 1, y1 - 0.5F, 0x28FF3040);
         return hover;
     }
 

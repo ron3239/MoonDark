@@ -1,5 +1,5 @@
 """
-Покраска Клинковика в плотности Minecraft: один пиксель текстуры на пиксель модели, как у ванильных мобов.
+Покраска конструктов Цитадели в плотности Minecraft: один пиксель текстуры на пиксель модели, как у ванильных мобов.
 Геометрия, развёртка и анимации прежние.
 
 Каждая грань рисуется в непрерывных координатах (пиксели модели) с избыточной выборкой, затем каждый
@@ -25,6 +25,7 @@ PAL = {
         "metal": (74, 68, 66), "metal_hi": (132, 122, 112), "metal_lo": (28, 25, 26),
         "cyan": (70, 222, 250), "cyan_hi": (222, 254, 255), "cyan_lo": (20, 118, 158), "void": (14, 20, 28),
         "blade": (190, 232, 242), "blade_hi": (240, 254, 255), "blade_lo": (112, 178, 202),
+        "cloth": ((150, 148, 156), (220, 217, 210), (246, 244, 238)), "red": ((78, 14, 22), (158, 34, 40), (204, 66, 62)),
     },
     "shadow": {
         "marble": (42, 38, 54), "marble_hi": (92, 80, 118), "marble_lo": (16, 13, 24), "cloud": (28, 23, 40), "vein": (98, 62, 148),
@@ -32,8 +33,13 @@ PAL = {
         "metal": (28, 24, 36), "metal_hi": (62, 52, 80), "metal_lo": (8, 6, 12),
         "cyan": (166, 80, 250), "cyan_hi": (236, 208, 255), "cyan_lo": (74, 26, 132), "void": (6, 3, 12),
         "blade": (66, 42, 104), "blade_hi": (128, 84, 186), "blade_lo": (32, 18, 54),
+        "cloth": ((12, 10, 18), (34, 29, 46), (62, 52, 82)), "red": ((22, 8, 36), (58, 22, 88), (96, 44, 140)),
     },
 }
+for _pal in PAL.values():
+    for _name in ("cloth", "red"):
+        for _step, _color in zip(("lo", "mid", "hi"), _pal[_name]):
+            _pal[f"{_name}_{_step}"] = _color
 # Материалы для голосования: ступени палитры и вес выборки (тонкие линии важнее фона)
 FAMILIES = (
     (("marble_lo", "cloud", "marble", "marble_hi"), 1.0),
@@ -42,7 +48,9 @@ FAMILIES = (
     (("line",), 0.35),
     (("void",), 1.0),
     (("blade_lo", "blade", "blade_hi"), 1.0),
-    (("cyan_lo", "cyan", "cyan_hi"), 1.0),
+    (("cloth_lo", "cloth_mid", "cloth_hi"), 1.0),
+    (("red_lo", "red_mid", "red_hi"), 1.0),
+    (("cyan_lo", "cyan", "cyan_hi"), 1.0),  # свечение — всегда последним
 )
 LIT_WEIGHT = 1.9  # светящаяся выборка
 STEPS = 6         # ступеней цвета у материала
@@ -273,6 +281,16 @@ def design(f, face, mat):
             f.disc(w / 2, h / 2, min(w, h) / 2 - 0.12)
         elif name == "sun":
             sun(f, face)
+        elif name == "emblem" and w >= 3 and h >= 3:
+            f.frame(0.4)
+            f.disc(w / 2, h / 2, min(w, h) / 2 - 0.5, 8)
+            f.put(np.hypot(f.x - w / 2, f.y - h / 2) < min(w, h) * 0.13, p["cyan"], True)
+        elif name == "rack" and w >= 3 and h >= 3:
+            # Кожух поршней: щели со светом в золотой раме
+            for i in range(int(w // 2)):
+                x = 1 + (i + 0.5) * (w - 2) / (w // 2)
+                f.put((np.abs(f.x - x) < 0.5) & (f.edge() > 1.1), p["void"])
+                f.put((np.abs(f.x - x) < 0.16) & (f.edge() > 1.6), p["cyan"], True)
         elif name == "elbow" and side:
             f.metal(0.6, True)
             f.band([(0, 0.32), (w, 0.32)], 0.5)
@@ -294,6 +312,17 @@ def design(f, face, mat):
     if base == "blade":
         blade(f, face)
         return
+    if base == "steel":
+        steel(f, face)
+        return
+    if base == "cyan":
+        cell(f, face)
+        return
+    if base in ("cloth", "red"):
+        cloth(f, face, base, name)
+        return
+    if base == "dark":
+        base = "joint"
     if base == "joint":
         f.metal()
         if name == "spine" and side:
@@ -314,12 +343,31 @@ def design(f, face, mat):
                 f.put(k, p["marble"])
                 f.blend(np.where(k & (f.y < 0.35), 0.9, 0), p["marble_hi"])
                 f.blend(np.where(k & (f.y > h * 0.45), 0.6, 0), p["marble_lo"])
+        elif name == "vent" and side and w >= 3:
+            for i in range(int(h) - 1):
+                f.put((np.abs(f.x - w / 2) < w * 0.38) & (np.abs(f.y - 1 - i) < 0.2), p["cyan"], True)
+            f.frame(0.45)
         elif name == "neck":
             f.metal(0.5)
         return
     # ===== Мрамор =====
     f.marble()
     f.bevel()
+    if not name:
+        plate(f, face, "gold" in parts[1:], "cyan" in parts[1:])
+        return
+    if name == "visor":
+        visor(f, face)
+        return
+    if name == "shield":
+        shield(f, face)
+        return
+    if name == "hull":
+        hull(f, face)
+        return
+    if name == "breast":
+        breast(f, face)
+        return
     if name == "helmet":
         helmet(f, face)
     elif name == "chest":
@@ -400,6 +448,204 @@ def design(f, face, mat):
                 f.band([(0, y), (w, y)], 0.36)
         elif side:
             f.band([(0, h - 0.24), (w, h - 0.24)], 0.45)
+
+
+def plate(f, face, trim, wired):
+    """Пластина без своего рисунка: окантовка и каналы — по размеру грани, чтобы узор не повторялся на всех деталях."""
+    w, h, r = f.w, f.h, f.rnd
+    big = min(w, h)
+    side = face in SIDES
+    if trim and big >= 2:
+        if side and h >= 3:
+            t = 0.5 if big < 6 else 0.75
+            f.band([(0, t / 2 + 0.05), (w, t / 2 + 0.05)], t)
+            f.band([(0, h - t / 2 - 0.05), (w, h - t / 2 - 0.05)], t)
+        else:
+            f.frame(0.45 if big < 6 else 0.7)
+        if side and big >= 5:
+            # Ромб в середине крупной пластины
+            cx, cy, k = w / 2, h / 2, min(big * 0.24, 2.2)
+            f.put(f.poly([(cx - k - 0.2, cy), (cx, cy - k * 1.35 - 0.2), (cx + k + 0.2, cy), (cx, cy + k * 1.35 + 0.2)]), f.pal["line"])
+            f.put(f.poly([(cx - k, cy), (cx, cy - k * 1.35), (cx + k, cy), (cx, cy + k * 1.35)]), f.gold_ramp(np.abs(f.x - cx) / (k * 1.2)))
+            f.put(f.poly([(cx - k * 0.4, cy), (cx, cy - k * 0.6), (cx + k * 0.4, cy), (cx, cy + k * 0.6)]), f.pal["cyan"], True)
+        elif not side and big >= 5:
+            half_sun(f, w / 2, h / 2, big * 0.2, full=True)
+    if wired and side and w >= 3 and h >= 3:
+        a, s = w * r.choice((0.28, 0.36)), r.choice((-1, 1))
+        x0, x1 = (a, w - a) if s > 0 else (w - a, a)
+        k = min(abs(x1 - x0), h * 0.3)
+        y = h * 0.34
+        top = 0.65 if trim else 0
+        f.circuit([(x0, top), (x0, y), (x0 + s * k, y + k), (x0 + s * k, h - top)], 0.28 if big < 6 else 0.4, [(x0, y)])
+        if big >= 6:
+            f.circuit([(x0, y), (x0 - s * a * 0.55, y + a * 0.55), (x0 - s * a * 0.55, h - 1.2)], 0.24)
+    if not trim and not wired and side and h >= 4 and w >= 3:
+        # Стык двух пластин
+        f.groove([(0, h * 0.62), (w * 0.35, h * 0.62), (w * 0.5, h * 0.62 - min(1, h * 0.12)), (w, h * 0.62 - min(1, h * 0.12))], 0.13)
+
+
+def visor(f, face):
+    """Шлем с прорезью: брови к переносице, щёки, обод снизу; размеры — от размеров грани."""
+    w, h, p = f.w, f.h, f.pal
+    c = w / 2
+    if face == "north":
+        y = h * 0.42
+        f.band([(0, y - 0.45), (c, y + 0.3), (w, y - 0.45)], 0.42)
+        f.put(f.poly([(0, y - 0.2), (c, y + 0.55), (w, y - 0.2), (w, y + 1.1), (c, y + 1.85), (0, y + 1.1)]), p["void"])
+        f.put(f.poly([(0.3, y + 0.25), (c, y + 0.95), (w - 0.3, y + 0.25), (w - 0.3, y + 0.75), (c, y + 1.45), (0.3, y + 0.75)]), p["cyan"], True)
+        f.put(f.poly([(0.8, y + 0.52), (c, y + 1.08), (w - 0.8, y + 0.52), (w - 0.8, y + 0.62), (c, y + 1.28), (0.8, y + 0.62)]), p["cyan_hi"], True)
+        for s in (-1, 1):
+            f.groove([(c + s * w * 0.14, y + 2.0), (c + s * w * 0.26, h)], 0.12)
+        for i in range(3):
+            yy = y + 2.4 + i * 0.62
+            if yy < h - 0.6:
+                f.put((np.abs(f.x - c) < 0.75) & (np.abs(f.y - yy) < 0.14), p["void"])
+        f.groove([(c, 0), (c, y - 0.3)], 0.13)
+    elif face in ("east", "west"):
+        s, front = (1, 0) if face == "east" else (-1, w)
+        y = h * 0.42
+        f.band([(front, y - 0.45), (front + s * w * 0.3, y - 0.7)], 0.42)
+        f.put(f.poly([(front, y - 0.2), (front + s * w * 0.26, y - 0.3), (front + s * w * 0.2, y + 0.8), (front, y + 1.1)]), p["void"])
+        f.put(f.poly([(front, y + 0.25), (front + s * w * 0.18, y + 0.15), (front + s * w * 0.14, y + 0.55), (front, y + 0.75)]), p["cyan"], True)
+        f.disc(c + s * w * 0.08, h * 0.55, min(w, h) * 0.24, 8)
+        f.band([(front + s * w * 0.35, h - 0.28), (front + s * w, h - 0.28)], 0.45)
+    elif face == "south":
+        for k in (0.28, 0.72):
+            f.groove([(w * k, 0), (w * k, h)], 0.13)
+        f.band([(0, h - 0.28), (w, h - 0.28)], 0.45)
+    elif face == "up":
+        for k in (0.28, 0.72):
+            f.groove([(w * k, 0), (w * k, h)], 0.13)
+
+
+def breast(f, face):
+    """Кираса любого размера: окантовка ворота и низа клином, каналы от плеч к середине, на спине — радиатор."""
+    w, h, p = f.w, f.h, f.pal
+    c, t = w / 2, 0.55 if w < 12 else 0.8
+    if face == "north":
+        f.band([(w * 0.14, 0), (w * 0.3, h * 0.13), (w * 0.7, h * 0.13), (w * 0.86, 0)], t)
+        f.band([(0, h - h * 0.14), (w * 0.26, h - t / 2 - 0.05), (w * 0.74, h - t / 2 - 0.05), (w, h - h * 0.14)], t)
+        for s in (-1, 1):
+            f.circuit([(c + s * w * 0.44, h * 0.06), (c + s * w * 0.44, h * 0.24), (c + s * w * 0.35, h * 0.24 + w * 0.09), (c + s * w * 0.2, h * 0.24 + w * 0.09)],
+                      t * 0.5, [(c + s * w * 0.35, h * 0.24 + w * 0.09)])
+            f.circuit([(c + s * w * 0.5, h * 0.55), (c + s * w * 0.38, h * 0.55), (c + s * w * 0.27, h * 0.55 + w * 0.11), (c + s * w * 0.27, h * 0.86)], t * 0.42)
+            f.groove([(c + s * w * 0.46, h * 0.64), (c + s * w * 0.36, h * 0.86)], 0.14)
+        f.groove([(c, h * 0.62), (c, h * 0.9)], 0.14)
+    elif face == "south":
+        f.band([(0, t / 2), (w, t / 2)], t)
+        f.band([(0, h - t / 2), (w, h - t / 2)], t)
+        n = max(3, int(h * 0.5))
+        for i in range(n):
+            y = h * 0.2 + i * (h * 0.62) / (n - 1)
+            for s in (-1, 1):
+                x = c + s * w * 0.19
+                f.put((np.abs(f.x - x) < w * 0.13) & (np.abs(f.y - y) < 0.36), p["void"])
+                f.put((np.abs(f.x - x) < w * 0.11) & (np.abs(f.y - y - 0.08) < 0.12), p["cyan"], True)
+        f.rod(c, t)
+        for k in (0.1, 0.9):
+            f.groove([(w * k, t + 0.1), (w * k, h - t - 0.1)], 0.14)
+    elif face in ("east", "west"):
+        f.band([(0, h - t / 2), (w, h - t / 2)], t)
+        f.circuit([(0, h * 0.5), (w * 0.35, h * 0.5), (w * 0.62, h * 0.5 + w * 0.2), (w, h * 0.5 + w * 0.2)], t * 0.45, [(w * 0.35, h * 0.5)])
+        f.groove([(c, 0), (c, h * 0.38)], 0.13)
+    elif face == "up":
+        f.frame(t * 0.85)
+
+
+def shield(f, face):
+    """Щит и лоб тарана: двойная рама, солнце Цитадели, каналы к углам."""
+    w, h, p = f.w, f.h, f.pal
+    if min(w, h) < 5:
+        f.frame(0.45)
+        return
+    r = min(w, h) * 0.2
+    c, m = w / 2, h / 2
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            f.circuit([(c + sx * r * 1.3, m + sy * r * 1.3), (c + sx * (w / 2 - 2.0), m + sy * (r * 1.3 + w / 2 - 2.0 - r * 1.3)), (c + sx * (w / 2 - 2.0), m + sy * (h / 2 - 1.6))], 0.36)
+        f.groove([(c + sx * (w / 2 - 1.3), 1.2), (c + sx * (w / 2 - 1.3), h - 1.2)], 0.14)
+    f.groove([(c, 1.0), (c, m - r * 1.9)], 0.16)
+    f.groove([(c, m + r * 1.9), (c, h - 1.0)], 0.16)
+    half_sun(f, c, m, r, full=True)
+    f.frame(0.85)
+
+
+def hull(f, face):
+    """Корпус тарана: крупные плиты со швами и заклёпками, силовой канал вдоль борта."""
+    w, h, p = f.w, f.h, f.pal
+    if face == "down":
+        return
+    f.frame(0.75)
+    for i in range(1, 3):
+        f.groove([(w * i / 3, 0.9), (w * i / 3, h - 0.9)], 0.16)
+    if face in SIDES:
+        y = h * 0.3
+        f.circuit([(0.8, y), (w * 0.28, y), (w * 0.28 + h * 0.3, y + h * 0.3), (w * 0.72 - h * 0.3, y + h * 0.3), (w * 0.72, y), (w - 0.8, y)], 0.42,
+                  [(w * 0.28, y), (w * 0.72, y)])
+    for i in range(3):
+        for sx in (-1, 1):
+            for sy in (0, 1):
+                bx, by = w * (i + 0.5) / 3 + sx * w * 0.12, 1.45 if sy == 0 else h - 1.45
+                d = np.hypot(f.x - bx, f.y - by)
+                f.put(d < 0.34, p["line"])
+                f.put(d < 0.24, p["gold_hi"])
+
+
+def steel(f, face):
+    """Оружейная сталь: полированный скос, дол вдоль длинной стороны, кромка светится."""
+    w, h, p = f.w, f.h, f.pal
+    t, n = (f.y / h, h) if w >= h else (f.x / w, w)
+    f.col[:] = p["blade"]
+    f.blend(0.3 + 0.35 * f.noise(1.6), p["blade_lo"])
+    f.blend(np.where(t < 0.5, 0.55, 0), p["blade_hi"])
+    if n >= 3:
+        f.put(np.abs(t - 0.45) < 0.3 / n, p["blade_lo"])
+        f.put(np.abs(t - 0.45) < 0.12 / n, p["cyan"], True)
+    f.put(f.edge() < 0.14, p["line"])
+    if n >= 2:
+        f.put(t > 1 - 0.55 / n, p["cyan"], True)
+        f.put(t > 1 - 0.22 / n, p["cyan_hi"], True)
+
+
+def cell(f, face):
+    """Светящийся элемент: линза у квадратного, трубка у длинного."""
+    w, h, p = f.w, f.h, f.pal
+    f.col[:] = p["cyan"]
+    f.lit[:] = True
+    if max(w, h) >= 2 * min(w, h):
+        t = np.abs((f.y / h if w >= h else f.x / w) - 0.5) * 2
+        f.put(t > 0.72, p["cyan_lo"], True)
+        f.put(t < 0.34, p["cyan_hi"], True)
+        along, n = (f.x, w) if w >= h else (f.y, h)
+        f.put((along % 4 < 0.3) & (n > 6), p["gold"])
+        return
+    d = np.hypot(f.x - w / 2, f.y - h / 2) / (min(w, h) / 2)
+    f.put(d > 1.0, p["gold_lo"])
+    f.put((d > 0.8) & (d <= 1.0), p["cyan_lo"], True)
+    f.put(d < 0.45, p["cyan_hi"], True)
+    if min(w, h) >= 4:
+        f.put((d > 0.56) & (d < 0.63), p["cyan_lo"], True)
+
+
+def cloth(f, face, kind, name):
+    """Ткань: складки, золотая кайма, у знамени и плаща — солнце Цитадели."""
+    w, h, p = f.w, f.h, f.pal
+    lo, mid, hi = (np.array(c, float) for c in p[kind])
+    wave = np.sin(f.x * 2.1 + 0.8 * np.sin(f.y * 0.35 + 1.3)) * 0.5 + 0.5
+    if face not in ("north", "south"):
+        wave[:] = 0.4
+    wave = np.clip(wave + 0.12 * f.noise(0.8), 0, 1)[..., None]
+    f.col[:] = lo + (mid - lo) * np.clip(wave * 1.6, 0, 1) + (hi - mid) * np.clip(wave - 0.6, 0, 1)
+    f.blend(0.35 * f.y / h, lo)
+    if face not in ("north", "south") or w < 3:
+        return
+    e = 0.7 if w > 6 else 0.5
+    f.band([(e / 2 + 0.1, 0), (e / 2 + 0.1, h - e / 2 - 0.1), (w - e / 2 - 0.1, h - e / 2 - 0.1), (w - e / 2 - 0.1, 0)], e)
+    if h >= 12 and w >= 8:
+        half_sun(f, w / 2, h * 0.36, w * 0.17, full=True)
+        for s in (-1, 1):
+            f.band([(w / 2 + s * w * 0.3, h * 0.62), (w / 2, h * 0.7)], 0.4)
+            f.band([(w / 2 + s * w * 0.3, h * 0.72), (w / 2, h * 0.8)], 0.4)
 
 
 def helmet(f, face):

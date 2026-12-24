@@ -9,69 +9,16 @@
 - textures/entity/castellan/<имя>_shadow.png и _shadow_glowmask.png — взломанный облик
   (геймкарта: мрамор матово-чёрный, золото тёмно-фиолетовое, схемы светятся фиолетовым).
 
-Текстуры — без Pillow (struct + zlib), как требует спецификация.
+Текстуры красит hd.py (нужны Pillow и numpy): у каждого куба свой материал и рисунок (@имя).
 """
 import json
 import math
 import os
-import random
-import struct
 import sys
-import zlib
 
-# ===================== PNG =====================
+from PIL import Image
 
-
-def write_png(path, w, h, pixels):
-    raw = bytearray()
-    for y in range(h):
-        raw.append(0)
-        for x in range(w):
-            r, g, b, a = pixels[y * w + x]
-            raw += bytes((r, g, b, a))
-
-    def chunk(t, data):
-        c = struct.pack(">I", len(data)) + t + data
-        return c + struct.pack(">I", zlib.crc32(t + data) & 0xFFFFFFFF)
-
-    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
-    png += chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(png)
-
-
-# ===================== Материалы =====================
-# Обычный облик и взломанный: (основной цвет, цвет прожилок/узора, светится ли)
-PALETTE = {
-    "normal": {
-        "marble": ((234, 233, 228), (178, 178, 184), False),
-        "dark": ((74, 66, 58), (52, 46, 40), False),
-        "gold": ((214, 168, 64), (255, 222, 120), False),
-        "cyan": ((96, 228, 255), (200, 250, 255), True),
-        "steel": ((206, 228, 236), (120, 220, 255), False),
-        "cloth": ((228, 226, 218), (196, 192, 182), False),
-        "red": ((168, 40, 44), (120, 26, 30), False),
-    },
-    "shadow": {
-        "marble": ((30, 28, 36), (52, 48, 62), False),
-        "dark": ((16, 14, 20), (28, 24, 34), False),
-        "gold": ((78, 44, 112), (128, 84, 176), False),
-        "cyan": ((178, 92, 255), (232, 190, 255), True),
-        "steel": ((46, 40, 62), (176, 96, 255), False),
-        "cloth": ((24, 22, 30), (40, 36, 50), False),
-        "red": ((62, 22, 84), (40, 14, 56), False),
-    },
-}
-SHADE = {"up": 1.10, "down": 0.68, "north": 1.0, "south": 0.84, "east": 0.94, "west": 0.90}
-
-
-def clamp(v):
-    return max(0, min(255, int(v)))
-
-
-def mul(c, k):
-    return (clamp(c[0] * k), clamp(c[1] * k), clamp(c[2] * k))
-
+import hd
 
 # ===================== Модель =====================
 
@@ -142,73 +89,6 @@ def faces(c):
         "east": (u + d + w, v + d, d, h),
         "south": (u + 2 * d + w, v + d, w, h),
     }
-
-
-def paint(bones, tw, th, variant, seed):
-    rnd = random.Random(seed)
-    px = [(0, 0, 0, 0)] * (tw * th)
-    glow = [(0, 0, 0, 0)] * (tw * th)
-    pal = PALETTE[variant]
-
-    def put(x, y, col, lit=False):
-        if 0 <= x < tw and 0 <= y < th:
-            px[y * tw + x] = (col[0], col[1], col[2], 255)
-            glow[y * tw + x] = (col[0], col[1], col[2], 255) if lit else (0, 0, 0, 0)
-
-    for b in bones:
-        for c in b.cubes:
-            mats = c.mat.split("+")
-            base_name = mats[0]
-            base, vein, lit = pal[base_name]
-            for face, (fx, fy, fw, fh) in faces(c).items():
-                k = SHADE[face]
-                for yy in range(fh):
-                    for xx in range(fw):
-                        n = 1 + (rnd.random() - 0.5) * (0.10 if base_name != "cyan" else 0.05)
-                        # Мягкий вертикальный градиент: сверху светлее
-                        g = 1.04 - 0.10 * (yy / max(1, fh - 1)) if face not in ("up", "down") else 1.0
-                        col = mul(base, k * n * g)
-                        put(fx + xx, fy + yy, col, lit)
-                # Прожилки мрамора: косые линии
-                if base_name in ("marble", "cloth", "red") and fw * fh >= 6:
-                    for _ in range(max(1, fw * fh // 28)):
-                        sx, sy = rnd.randrange(fw), rnd.randrange(fh)
-                        dx = rnd.choice((-1, 1))
-                        for t in range(rnd.randint(2, 5)):
-                            x, y = sx + dx * t, sy + t // 2 + (t % 2)
-                            if 0 <= x < fw and 0 <= y < fh:
-                                put(fx + x, fy + y, mul(vein, k * (0.95 + rnd.random() * 0.1)))
-                if base_name == "gold":
-                    # Блик сверху-слева
-                    for xx in range(min(fw, 2)):
-                        put(fx + xx, fy, mul(vein, k))
-                if base_name == "steel" and face in ("north", "south", "up", "down", "east", "west"):
-                    # Светящаяся кромка вдоль длинной стороны
-                    if fw >= fh:
-                        for xx in range(fw):
-                            put(fx + xx, fy + fh - 1, pal["cyan"][0], True)
-                    else:
-                        for yy in range(fh):
-                            put(fx + fw - 1, fy + yy, pal["cyan"][0], True)
-                if "gold" in mats[1:] and face not in ("down",) and fw >= 3 and fh >= 3:
-                    gc = mul(pal["gold"][0], k)
-                    for xx in range(fw):
-                        put(fx + xx, fy, gc)
-                        put(fx + xx, fy + fh - 1, gc)
-                    for yy in range(fh):
-                        put(fx, fy + yy, gc)
-                        put(fx + fw - 1, fy + yy, gc)
-                if "cyan" in mats[1:] and face in ("north", "south", "east", "west") and fw >= 3 and fh >= 3:
-                    # «Схема»: горизонталь на трети высоты и отвод вниз
-                    cc = pal["cyan"][0]
-                    yl = fy + max(1, fh // 3)
-                    x0, x1 = fx + 1, fx + fw - 2
-                    for xx in range(x0, x1 + 1):
-                        put(xx, yl, cc, True)
-                    xv = fx + max(1, fw // 4) if rnd.random() < 0.5 else fx + fw - 1 - max(1, fw // 4)
-                    for yy in range(yl, fy + fh - 1):
-                        put(xv, yy, cc, True)
-    return px, glow
 
 
 def geo_json(name, bones, tw, th, bounds):
@@ -445,30 +325,30 @@ def klinkovik():
 def topornik():
     arm_r = [
         C([-11, 20, -4], [6, 6, 8], "marble+gold"),
-        C([-10, 15, -2], [4, 5, 4]),
-        C([-10, 13, -2], [4, 2, 4], "gold"),
-        C([-10.5, 8, -2.5], [5, 5, 5], "marble+gold"),
-        C([-10, 6, -2], [4, 2, 4], "dark"),
+        C([-10, 15, -2], [4, 5, 4], "marble+@upperarm"),
+        C([-10, 13, -2], [4, 2, 4], "gold+@elbow"),
+        C([-10.5, 8, -2.5], [5, 5, 5], "marble+@bracer"),
+        C([-10, 6, -2], [4, 2, 4], "dark+@hand"),
     ]
     leg_r = [
-        C([-4.5, 6, -2.5], [4, 5, 5]),
+        C([-4.5, 6, -2.5], [4, 5, 5], "marble+@thigh"),
         C([-4, 5, -2], [3, 1, 4], "dark"),
         C([-4.5, 4, -3], [4, 2, 1], "gold"),
-        C([-4.5, 1, -2.5], [4, 4, 5], "marble+cyan"),
+        C([-4.5, 1, -2.5], [4, 4, 5], "marble+@greave"),
         C([-5, 0, -3.5], [5, 1, 6], "gold"),
     ]
     bones = [
         Bone("body", None, [0, 12, 0], [
-            C([-5, 11, -3], [10, 3, 6]),
-            C([-4, 14, -2.5], [8, 2, 5], "dark"),
+            C([-5, 11, -3], [10, 3, 6], "marble+@pelvis"),
+            C([-4, 14, -2.5], [8, 2, 5], "dark+@spine"),
             C([-5, 15, -3], [10, 1, 6], "cyan"),
-            C([-6, 16, -3.5], [12, 9, 7], "marble+cyan"),
-            C([-2, 19, -4.5], [4, 4, 1], "gold"),
+            C([-6, 16, -3.5], [12, 9, 7], "marble+@breast"),
+            C([-2, 19, -4.5], [4, 4, 1], "gold+@emblem"),
         ]),
         Bone("head", "body", [0, 25, 0], [
-            C([-3, 25, -3], [6, 7, 6]),
+            C([-3, 25, -3], [6, 7, 6], "marble+@visor"),
             C([-2, 28, -4], [4, 2, 1], "cyan"),
-            C([-1, 32, -2], [2, 3, 5]),
+            C([-1, 32, -2], [2, 3, 5], "gold+@crest"),
             C([-3.5, 25, -3.5], [7, 1, 7], "gold"),
         ]),
         Bone("armR", "body", [-6, 23, 0], arm_r),
@@ -497,23 +377,23 @@ def topornik():
 def snayper():
     arm_r = [
         C([-7, 26, -2], [3, 3, 4], "marble+gold"),
-        C([-6.5, 21, -1], [2, 5, 2]),
+        C([-6.5, 21, -1], [2, 5, 2], "marble+@upperarm"),
         C([-6.5, 20, -1], [2, 1, 2], "gold"),
-        C([-7, 15, -1.5], [3, 5, 3], "marble+cyan"),
-        C([-6.5, 13, -1], [2, 2, 2], "dark"),
+        C([-7, 15, -1.5], [3, 5, 3], "marble+@bracer"),
+        C([-6.5, 13, -1], [2, 2, 2], "dark+@hand"),
     ]
     leg_r = [
-        C([-3, 8, -1.5], [3, 6, 3]),
+        C([-3, 8, -1.5], [3, 6, 3], "marble+@thigh"),
         C([-2.5, 7, -1], [2, 1, 2], "dark"),
         C([-3, 6, -2], [3, 2, 1], "gold"),
-        C([-3, 1, -1.5], [3, 6, 3], "marble+cyan"),
+        C([-3, 1, -1.5], [3, 6, 3], "marble+@greave"),
         C([-3.5, 0, -2.5], [4, 1, 4], "gold"),
     ]
     bones = [
         Bone("body", None, [0, 15, 0], [
-            C([-3, 14, -2], [6, 3, 4]),
-            C([-2, 17, -1.5], [4, 3, 3], "dark"),
-            C([-4, 20, -2.5], [8, 9, 5], "marble+cyan"),
+            C([-3, 14, -2], [6, 3, 4], "marble+@pelvis"),
+            C([-2, 17, -1.5], [4, 3, 3], "dark+@spine"),
+            C([-4, 20, -2.5], [8, 9, 5], "marble+@breast"),
             C([-1, 24, -3], [2, 2, 1], "gold"),
             C([-3, 29, -2], [6, 1, 4], "gold"),
         ]),
@@ -525,7 +405,7 @@ def snayper():
         ]),
         Bone("armR", "body", [-5, 28, 0], arm_r),
         Bone("weapon", "armR", [-5.5, 14, 0], [
-            C([-6.5, 13.5, -9], [2, 2, 10]),
+            C([-6.5, 13.5, -9], [2, 2, 10], "marble+gold"),
             C([-11, 14, -9], [11, 1, 1], "gold"),
             C([-6, 15.5, -11], [1, 1, 4], "cyan"),
         ]),
@@ -564,8 +444,8 @@ def snayper():
 def remontny():
     arm_r = [
         C([-11, 17, -3], [4, 5, 6], "marble+gold"),
-        C([-10.5, 10, -2], [3, 7, 4]),
-        C([-11, 7, -2.5], [4, 3, 5], "gold"),
+        C([-10.5, 10, -2], [3, 7, 4], "marble+@upperarm"),
+        C([-11, 7, -2.5], [4, 3, 5], "gold+@elbow"),
     ]
     tool_hi = [C([-15, 19, -4], [9, 1, 1], "steel"), C([-17, 18, -5], [2, 3, 3], "gold"), C([-18, 19, -4], [1, 1, 1], "cyan")]
     tool_lo = [C([-15, 13, -4], [9, 1, 1], "steel"), C([-17, 12, -5], [2, 3, 3], "gold"), C([-18, 12, -4], [1, 1, 1], "gold")]
@@ -576,17 +456,17 @@ def remontny():
     ]
     bones = [
         Bone("body", None, [0, 10, 0], [
-            C([-7, 9, -6], [14, 14, 12], "marble+cyan"),
-            C([-6, 7, -5], [12, 2, 10]),
+            C([-7, 9, -6], [14, 14, 12], "marble+@breast"),
+            C([-6, 7, -5], [12, 2, 10], "dark"),
             C([-6, 23, -5], [12, 2, 10]),
             C([-7.5, 15, -6.5], [15, 1, 13], "gold"),
         ]),
         Bone("head", "body", [0, 25, 0], [
-            C([-4, 25, -4], [8, 4, 8]),
+            C([-4, 25, -4], [8, 4, 8], "marble+gold"),
             C([-1, 26, -5], [2, 2, 1], "cyan"),
         ]),
         Bone("core", "body", [0, 16, -7], [
-            C([-3, 13, -7], [6, 6, 1], "gold"),
+            C([-3, 13, -7], [6, 6, 1], "gold+@emblem"),
             C([-2, 14, -8], [4, 4, 1], "cyan"),
         ]),
         Bone("armR", "body", [-7, 20, 0], arm_r),
@@ -641,25 +521,25 @@ def remontny():
 
 
 def taran():
-    leg = lambda z: [C([-11, 5, z - 2], [5, 6, 5], "marble+gold"), C([-11, 1, z - 2], [5, 4, 5]), C([-12, 0, z - 3], [7, 1, 7], "gold")]
+    leg = lambda z: [C([-11, 5, z - 2], [5, 6, 5], "marble+gold"), C([-11, 1, z - 2], [5, 4, 5], "marble+@greave"), C([-12, 0, z - 3], [7, 1, 7], "gold")]
     bones = [
         Bone("body", None, [0, 10, 0], [
-            C([-9, 9, -8], [18, 11, 18], "marble+cyan"),
+            C([-9, 9, -8], [18, 11, 18], "marble+@hull"),
             C([-7, 20, -6], [14, 2, 14], "marble+gold"),
-            C([-10, 12, -5], [1, 8, 10], "gold"),
-            C([9, 12, -5], [1, 8, 10], "gold"),
-            C([-4, 13, 10], [8, 5, 1], "dark"),
+            C([-10, 12, -5], [1, 8, 10], "gold+@rack"),
+            C([9, 12, -5], [1, 8, 10], "gold+@rack"),
+            C([-4, 13, 10], [8, 5, 1], "dark+@vent"),
         ]),
         Bone("head", "body", [0, 16, -8], [
-            C([-4, 13, -12], [8, 6, 4]),
+            C([-4, 13, -12], [8, 6, 4], "marble+gold"),
             C([-3, 15, -13], [6, 1, 1], "cyan"),
         ]),
         Bone("ram", "body", [0, 11, -8], [
             C([-6, 10, -16], [2, 2, 8], "gold"),
             C([4, 10, -16], [2, 2, 8], "gold"),
             C([-1, 11, -16], [2, 1, 8], "cyan"),
-            C([-7, 5, -23], [14, 11, 7], "marble+gold"),
-            C([-2, 8, -24], [4, 4, 1], "gold"),
+            C([-7, 5, -23], [14, 11, 7], "marble+@shield"),
+            C([-2, 8, -24], [4, 4, 1], "gold+@emblem"),
         ]),
         Bone("legFR", "body", [-8.5, 10, -5], leg(-5)),
         Bone("legFL", "body", mp([-8.5, 10, -5]), mirror(leg(-5))),
@@ -711,30 +591,30 @@ def taran():
 def komandor():
     arm_r = [
         C([-12, 33, -5], [6, 6, 10], "marble+gold"),
-        C([-11, 27, -2.5], [5, 6, 5]),
-        C([-11, 25, -2.5], [5, 2, 5], "gold"),
-        C([-11.5, 19, -3], [6, 6, 6], "marble+cyan"),
-        C([-11, 16, -2.5], [5, 3, 5], "dark"),
+        C([-11, 27, -2.5], [5, 6, 5], "marble+@upperarm"),
+        C([-11, 25, -2.5], [5, 2, 5], "gold+@elbow"),
+        C([-11.5, 19, -3], [6, 6, 6], "marble+@bracer"),
+        C([-11, 16, -2.5], [5, 3, 5], "dark+@hand"),
     ]
     leg_r = [
-        C([-6, 10, -3], [5, 8, 6]),
+        C([-6, 10, -3], [5, 8, 6], "marble+@thigh"),
         C([-5.5, 8, -2], [4, 2, 4], "dark"),
         C([-6, 8, -3.5], [5, 3, 1], "gold"),
-        C([-6, 2, -3], [5, 6, 6], "marble+cyan"),
+        C([-6, 2, -3], [5, 6, 6], "marble+@greave"),
         C([-6.5, 0, -4.5], [6, 2, 8], "marble+gold"),
     ]
     bones = [
         Bone("body", None, [0, 20, 0], [
-            C([-6, 18, -4], [12, 4, 8]),
-            C([-5, 22, -3.5], [10, 4, 7], "dark"),
+            C([-6, 18, -4], [12, 4, 8], "marble+@pelvis"),
+            C([-5, 22, -3.5], [10, 4, 7], "dark+@spine"),
             C([-6.5, 21, -4.5], [13, 1, 9], "gold"),
-            C([-7, 26, -5], [14, 12, 10], "marble+cyan"),
-            C([-2.5, 31, -6], [5, 5, 1], "gold"),
+            C([-7, 26, -5], [14, 12, 10], "marble+@breast"),
+            C([-2.5, 31, -6], [5, 5, 1], "gold+@sun"),
             C([-3, 8, -5], [6, 13, 1], "red+gold"),
         ]),
         Bone("cape", "body", [0, 38, 5], [C([-7, 10, 5], [14, 28, 1], "red+gold")]),
         Bone("head", "body", [0, 38, 0], [
-            C([-4, 38, -4], [8, 9, 8]),
+            C([-4, 38, -4], [8, 9, 8], "marble+@visor"),
             C([-3, 41, -5], [6, 1, 1], "cyan"),
             C([-1, 42, -5], [2, 4, 1], "gold"),
             C([-4.5, 46, -4.5], [9, 2, 9], "gold"),
@@ -749,7 +629,7 @@ def komandor():
             C([-0.5, 26, 6], [1, 38, 1], "gold"),
             C([-7, 60, 6], [14, 1, 1], "gold"),
             C([-6, 40, 7], [12, 20, 1], "cloth+gold"),
-            C([-2, 49, 8], [4, 4, 1], "gold"),
+            C([-2, 49, 8], [4, 4, 1], "gold+@emblem"),
             C([-0.5, 64, 6], [1, 3, 1], "steel"),
         ]),
         Bone("armR", "body", [-8, 36, 0], arm_r),
@@ -761,8 +641,8 @@ def komandor():
         ]),
         Bone("armL", "body", mp([-8, 36, 0]), mirror(arm_r)),
         Bone("shield", "armL", [12, 22, 0], [
-            C([12, 8, -7], [2, 22, 14], "marble+gold"),
-            C([14, 16, -3], [1, 6, 6], "gold"),
+            C([12, 8, -7], [2, 22, 14], "marble+@shield"),
+            C([14, 16, -3], [1, 6, 6], "gold+@emblem"),
         ]),
         Bone("legR", "body", [-3.5, 18, 0], leg_r),
         Bone("legL", "body", mp([-3.5, 18, 0]), mirror(leg_r)),
@@ -810,36 +690,36 @@ def komandor():
 def strazh():
     arm_r = [
         C([-19, 43, -7], [9, 9, 14], "marble+gold"),
-        C([-17, 36, -4], [7, 8, 8]),
-        C([-17, 33, -4], [7, 3, 8], "gold"),
-        C([-18, 24, -5], [9, 9, 10], "marble+gold"),
-        C([-17, 20, -4], [7, 4, 8]),
+        C([-17, 36, -4], [7, 8, 8], "marble+@upperarm"),
+        C([-17, 33, -4], [7, 3, 8], "gold+@elbow"),
+        C([-18, 24, -5], [9, 9, 10], "marble+@bracer"),
+        C([-17, 20, -4], [7, 4, 8], "dark+@hand"),
     ]
     blade_r = [C([-15, 21, -27], [3, 2, 24], "cyan"), C([-16, 20.5, -5], [5, 3, 2], "gold")]
     leg_r = [
-        C([-9, 14, -4], [8, 10, 8]),
+        C([-9, 14, -4], [8, 10, 8], "marble+@thigh"),
         C([-8.5, 12, -3], [7, 2, 6], "dark"),
         C([-9, 12, -4.5], [8, 3, 1], "gold"),
-        C([-9, 3, -4], [8, 9, 8], "marble+cyan"),
+        C([-9, 3, -4], [8, 9, 8], "marble+@greave"),
         C([-10, 0, -6], [10, 3, 11], "marble+gold"),
     ]
     ring = lambda: [C([-9, 59, 9], [18, 1, 1], "cyan"), C([-9, 29, 9], [18, 1, 1], "cyan"),
                     C([-13, 32, 9], [1, 25, 1], "cyan"), C([12, 32, 9], [1, 25, 1], "cyan")]
     bones = [
         Bone("body", None, [0, 26, 0], [
-            C([-8, 24, -5], [16, 6, 10]),
-            C([-7, 30, -5], [14, 5, 10], "dark"),
-            C([-11, 35, -7], [22, 16, 14], "marble+cyan"),
+            C([-8, 24, -5], [16, 6, 10], "marble+@pelvis"),
+            C([-7, 30, -5], [14, 5, 10], "dark+@spine"),
+            C([-11, 35, -7], [22, 16, 14], "marble+@breast"),
             C([-10, 50, -6], [20, 1, 12], "gold"),
         ]),
         Bone("core", "body", [0, 43, -7], [
-            C([-4, 39, -8], [8, 8, 1], "gold"),
+            C([-4, 39, -8], [8, 8, 1], "gold+@emblem"),
             C([-3, 40, -9], [6, 6, 1], "cyan"),
         ]),
         Bone("head", "body", [0, 51, 0], [
-            C([-4, 51, -4], [8, 8, 8]),
+            C([-4, 51, -4], [8, 8, 8], "marble+@visor"),
             C([-3, 54, -5], [6, 1, 1], "cyan"),
-            C([-4.5, 59, -4.5], [9, 2, 9]),
+            C([-4.5, 59, -4.5], [9, 2, 9], "marble+gold"),
             C([-4.5, 61, -4.5], [2, 2, 2]),
             C([2.5, 61, -4.5], [2, 2, 2]),
             C([-4.5, 61, 2.5], [2, 2, 2]),
@@ -909,8 +789,6 @@ def strazh():
 
 
 # Модели с покраской высокого разрешения (hd.py); остальные — пока в старой
-STYLE_HD = {"klinkovik"}
-
 MOBS = [klinkovik, topornik, snayper, remontny, taran, komandor, strazh]
 
 
@@ -934,16 +812,9 @@ def main(root):
         with open(os.path.join(anim_dir, f"{name}.animation.json"), "w", encoding="utf-8") as f:
             json.dump({"format_version": "1.8.0", "animations": {f"{name}.{k}": v for k, v in anims.items()}}, f, indent=1)
         for variant, suffix in (("normal", ""), ("shadow", "_shadow")):
-            if name in STYLE_HD:
-                from PIL import Image
-                import hd
-                px, glow = hd.paint_hd(bones, tw, th, variant, 1000 + i, faces)
-                Image.fromarray(px).save(os.path.join(tex_dir, f"{name}{suffix}.png"), optimize=True)
-                Image.fromarray(glow).save(os.path.join(tex_dir, f"{name}{suffix}_glowmask.png"), optimize=True)
-                continue
-            px, glow = paint(bones, tw, th, variant, 1000 + i)
-            write_png(os.path.join(tex_dir, f"{name}{suffix}.png"), tw, th, px)
-            write_png(os.path.join(tex_dir, f"{name}{suffix}_glowmask.png"), tw, th, glow)
+            px, glow = hd.paint_hd(bones, tw, th, variant, 1000 + i, faces)
+            Image.fromarray(px).save(os.path.join(tex_dir, f"{name}{suffix}.png"), optimize=True)
+            Image.fromarray(glow).save(os.path.join(tex_dir, f"{name}{suffix}_glowmask.png"), optimize=True)
         cubes = sum(len(b.cubes) for b in bones)
         print(f"{name:18s} костей {len(bones):2d} кубов {cubes:3d} текстура {tw}x{th} анимаций {len(anims)}")
 

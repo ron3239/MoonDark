@@ -111,7 +111,7 @@ public class StorageGateScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
         ToolUi.panel(g, x, y, W, H);
-        g.drawString(font, title, x + 8, y + 6, 0xFFE0C8FF, false);
+        UiTheme.title(g, font, title, x + 2, y + 2, W - 4, 0);
         if (wasFormed) renderStorage(g, mx, my);
         else renderAssembly(g);
     }
@@ -123,7 +123,7 @@ public class StorageGateScreen extends Screen {
         int hovered = cellAt(mx, my);
         for (int i = 0; i < COLS * ROWS; i++) {
             int cx = x + 9 + i % COLS * CELL, cy = y + 40 + i / COLS * CELL, n = i + scroll * COLS;
-            g.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, n == hovered && n < list.size() ? 0xFF5A3A90 : 0xFF1C1424);
+            g.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, n == hovered && n < list.size() ? 0xFF5A3A90 : UiTheme.DEEP);
             if (n >= list.size()) continue;
             Entry e = list.get(n);
             g.renderItem(new ItemStack(e.item), cx + 2, cy + 1);
@@ -136,19 +136,19 @@ public class StorageGateScreen extends Screen {
         }
         if (rows > ROWS) {
             int h = ROWS * CELL - 1, bar = Math.max(8, h * ROWS / rows), by = y + 40 + (h - bar) * scroll / (rows - ROWS);
-            g.fill(x + W - 7, y + 40, x + W - 5, y + 40 + h, 0xFF1C1424);
-            g.fill(x + W - 7, by, x + W - 5, by + bar, 0xFFC9A6FF);
+            g.fill(x + W - 7, y + 40, x + W - 5, y + 40 + h, UiTheme.DEEP);
+            g.fill(x + W - 7, by, x + W - 5, by + bar, UiTheme.ACCENT);
         }
         DomainManager.Plot plot = DomainClientState.plot();
         if (plot == null) {
-            g.drawCenteredString(font, Component.translatable("gui.moon_dark.transmitter.no_domain"), x + W / 2, y + 90, 0xFFFF9090);
+            g.drawCenteredString(font, Component.translatable("gui.moon_dark.transmitter.no_domain"), x + W / 2, y + 90, UiTheme.BAD);
         } else if (list.isEmpty()) {
             g.drawCenteredString(font, Component.translatable(query.isBlank() ? "gui.moon_dark.storage_gate.empty" : "gui.moon_dark.storage_gate.nothing"), x + W / 2, y + 90, ToolUi.DIM);
         }
         long fuel = plot == null ? 0 : plot.storage.get(DomainResource.DARK_MATTER);
         int fy = y + 154;
         g.renderItem(DomainResource.DARK_MATTER.icon(), x + 7, fy - 2);
-        g.drawString(font, Component.translatable("gui.moon_dark.storage_gate.fuel", fuel, DomainTransfer.ITEMS_PER_FEE), x + 25, fy + 2, fuel > 0 ? ToolUi.TEXT : 0xFFFF9090, false);
+        g.drawString(font, Component.translatable("gui.moon_dark.storage_gate.fuel", fuel, DomainTransfer.ITEMS_PER_FEE), x + 25, fy + 2, fuel > 0 ? ToolUi.TEXT : UiTheme.BAD, false);
         // Ячейка выхода: что ядро отдаёт воронке снизу
         Item out = gate() == null ? null : gate().exported();
         g.fill(x + W - 27, y + 152, x + W - 8, y + 171, out == null ? 0xFF3A2456 : 0xFFC9A6FF);
@@ -176,7 +176,7 @@ public class StorageGateScreen extends Screen {
         // Схема спереди: каждая клетка — сам блок, готовое подсвечено зелёным, чужое — красным
         int gx = x + W - 8 - 5 * 18, gy = y + 34;
         for (int row = 0; row < 5; row++)
-            for (int col = 0; col < 5; col++) g.fill(gx + col * 18, gy + row * 18, gx + col * 18 + 17, gy + row * 18 + 17, 0xFF1C1424);
+            for (int col = 0; col < 5; col++) g.fill(gx + col * 18, gy + row * 18, gx + col * 18 + 17, gy + row * 18 + 17, UiTheme.DEEP);
         for (var c : checks) {
             BlockPos o = c.part().offset();
             // Вид спереди: правая сторона ядра — слева от смотрящего
