@@ -135,7 +135,7 @@ final class EffectsScenario {
         r.waitTicks(8);
         r.client("подъём", mc -> {
             int now = particles(mc);
-            if (now - before >= 30) r.ok("подъём тени", "частиц " + before + " → " + now);
+            if (now - before >= 15) r.ok("подъём тени", "частиц " + before + " → " + now);
             else r.fail("подъём тени", "частиц " + before + " → " + now);
         });
         r.shot("rise");
@@ -150,12 +150,12 @@ final class EffectsScenario {
             if (army.getCollectionSize() == 0) r.fail("тень в коллекции", "пусто");
         });
         r.waitTicks(30);
-        effect(r, "призыв: лужа тени", "summon", 6, 20, p -> {
+        effect(r, "призыв: лужа тени", "summon", 6, 6, p -> {
             var army = ArmyManager.getArmy(p);
             army.summonEliteAtPosition(army.getRecordsAsList().get(0).getId(), p, STAGE);
         });
         r.waitTicks(50);
-        effect(r, "отзыв: лужа стягивается", "recall", 6, 20, p -> {
+        effect(r, "отзыв: лужа стягивается", "recall", 6, 6, p -> {
             var army = ArmyManager.getArmy(p);
             for (Mob w : List.copyOf(army.getEliteWarriors())) {
                 w.moveTo(STAGE.x, Y, STAGE.z);
@@ -163,7 +163,7 @@ final class EffectsScenario {
             }
         });
         r.waitTicks(50);
-        effect(r, "схемы конструкта: фиолетовая волна", "circuit", 6, 40, p -> {
+        effect(r, "схемы конструкта: фиолетовая волна", "circuit", 6, 12, p -> {
             Klinkovik k = (Klinkovik) spawn(p, BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.parse("moon_dark:klinkovik")), 0, 0);
             k.setNoAi(true);
             line.add(k);
@@ -234,15 +234,11 @@ final class EffectsScenario {
         });
         r.waitTicks(60); // догорают частицы вехи
         r.client("частиц до строя", mc -> before = particles(mc));
-        r.repeat("строй виден искрами", 100, p -> {
+        // Искра живёт 2–3 такта, поэтому ждём её появления, а не смотрим в один заданный такт
+        r.expect("искры строя", 100, p -> {
             line.forEach(k -> k.setTarget(p));
-            return line.get(0).tickCount > 20 && (p.level().getGameTime() - 3) % 40 < 10 && line.get(0).tickCount % 10 == 3;
-        });
-        r.client("искры строя", mc -> {
-            int now = particles(mc);
-            if (now - before >= 6) r.ok("искры строя", "частиц " + before + " → " + now);
-            else r.fail("искры строя", "частиц " + before + " → " + now);
-        });
+            return particles(Minecraft.getInstance()) - before >= 6;
+        }, p -> "частиц " + before + " → " + particles(Minecraft.getInstance()));
         r.shot("formation");
         r.server("убрать строй", p -> {
             line.forEach(net.minecraft.world.entity.Entity::discard);

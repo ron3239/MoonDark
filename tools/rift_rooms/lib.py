@@ -331,6 +331,26 @@ def ramp(t, cx, cz, r0, r1, height, mat, square=False, under=None):
                     t.set(x, y - 1, z, under)
 
 
+def wild(t, air, doors, paint, points=12):
+    """
+    Процедурный зал: чертёж даёт только оболочку, проходы и метки; деревья, кости, обломки, пятна пола и
+    подвесы каждый раз по-новому ставит код мода (rift/RiftDecor) — по имени чертежа «wild_…».
+    """
+    if air is not None:
+        t.shell(air | entries(doors, 4), paint)
+    for d in doors:
+        t.door(*d, t.theme.corridors)
+    spots = sorted(p for p in ((x, 1, z) for x, z in t.interior) if t.stands(*p) and all(
+        (p[0] + dx, p[2] + dz) in t.interior for dx in (-2, 0, 2) for dz in (-2, 0, 2)) and all(math.hypot(p[0] - d[0], p[2] - d[2]) > 7 for d in doors))
+    picked = [min(spots, key=lambda p: math.hypot(p[0] - t.w / 2, p[2] - t.d / 2))]
+    while len(picked) < points:  # каждая следующая — дальше всех от уже выбранных
+        picked.append(max(spots, key=lambda p: min(math.hypot(p[0] - q[0], p[2] - q[2]) for q in picked)))
+    x, y, z = picked[0]
+    t.marker(x + 1, y, z, "kind:combat")
+    t.mobs(picked)
+    return t
+
+
 def pool(root, theme, name, entries_):
     path = os.path.join(root, "data", NS, "worldgen", "template_pool", "rift", theme.name, name + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)

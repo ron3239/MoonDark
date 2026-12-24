@@ -5,7 +5,7 @@
 	"textures": {
 		"0": "moon_dark:block/flame"
 	},
-	"render_type": "translucent",
+	"render_type": "cutout",
 	"elements": [
 		{
 			"from": [7, 2, 11],

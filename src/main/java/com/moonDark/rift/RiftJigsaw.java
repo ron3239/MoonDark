@@ -131,10 +131,14 @@ public final class RiftJigsaw {
             MoonDark.LOGGER.warn("Разлом #{}: Jigsaw-сборка без зала босса за {} попыток — линейная раскладка", instance.id, ATTEMPTS);
             return null;
         }
+        long t1 = System.nanoTime();
         place(level, generator, best);
+        long t2 = System.nanoTime();
+        furnish(level, instance.theme, instance.depth, best);
         float yaw = startYaw(best);
-        MoonDark.LOGGER.info("Разлом #{}: сборка {} кусков (боевых {}, нужно {}) с попытки {}, глубина {}, за {} мс", instance.id,
-                best.pieces.size(), best.combat, targetCombat, bestAttempt + 1, bestDepth, (System.nanoTime() - t0) / 1_000_000);
+        MoonDark.LOGGER.info("Разлом #{}: сборка {} кусков (боевых {}, нужно {}) с попытки {}, глубина {}, за {} мс (подбор {}, постройка {}, убранство {})", instance.id,
+                best.pieces.size(), best.combat, targetCombat, bestAttempt + 1, bestDepth, (System.nanoTime() - t0) / 1_000_000,
+                (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000, (System.nanoTime() - t2) / 1_000_000);
         return new Result(best.rooms, yaw, best.combat, best.bosses, bestAttempt);
     }
 
@@ -297,6 +301,23 @@ public final class RiftJigsaw {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
                 }
             }
+        }
+    }
+
+    /** Случайное убранство боевых комнат и места под сундуки: чем глубже, тем чаще; хотя бы один сундук есть всегда. */
+    private static void furnish(ServerLevel level, RiftTheme theme, int depth, Plan plan) {
+        Map<Integer, List<RiftRoom.Gate>> open = new HashMap<>();
+        for (Map.Entry<Integer, List<int[]>> e : plan.links.entrySet()) {
+            for (int[] link : e.getValue()) {
+                Door door = plan.doors.get(link[0]);
+                open.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).add(new RiftRoom.Gate(door.pos, door.facing));
+            }
+        }
+        List<RiftRoom> combat = plan.rooms.stream().filter(r -> r.kind == RiftRoom.Kind.COMBAT).toList();
+        int sure = combat.isEmpty() ? -1 : combat.get(level.random.nextInt(combat.size())).index;
+        for (RiftRoom room : combat) {
+            boolean chest = room.index == sure || level.random.nextFloat() < 0.25F + 0.07F * depth;
+            RiftDecor.decorate(level, theme, room, open.getOrDefault(room.index, List.of()), chest, level.random);
         }
     }
 

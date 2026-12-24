@@ -5,7 +5,7 @@ import com.moonDark.domain.Building;
 import com.moonDark.domain.BuildingBlueprints;
 import com.moonDark.rift.RiftRoom;
 import com.moonDark.rift.RiftTheme;
-import com.moonDark.rift.castellan.CastellanConstruct;
+import com.moonDark.rift.RiftMob;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -93,55 +93,65 @@ public final class MoonEffects {
 
     // ===== Монарх и тени =====
 
-    /** Подъём тени: столб Пустоты снизу вверх за 0,6 с и души по кругу. */
+    /**
+     * Сколько призывов и взломов в один такт получают полный эффект. Армия встаёт вся разом: у первых
+     * {@link #FULL} эффект целиком, остальные проявляются без частиц — в общей толпе разницы не видно.
+     */
+    static final class Budget {
+        private static final int FULL = 8;
+        private long tick = -1;
+        private int used;
+
+        boolean take(long now) {
+            if (now != tick) {
+                tick = now;
+                used = 0;
+            }
+            return used++ < FULL;
+        }
+    }
+
+    private static final java.util.Map<ServerLevel, Budget> BUDGETS = new java.util.WeakHashMap<>();
+
+    /** Есть ли ещё место на эффект в этом такте. */
+    static boolean spend(ServerLevel level) {
+        return BUDGETS.computeIfAbsent(level, l -> new Budget()).take(level.getGameTime());
+    }
+
+    /** Подъём тени: четыре волны Пустоты снизу вверх за 0,6 с. */
     public static void rise(Entity body, boolean sound) {
         if (!(body.level() instanceof ServerLevel level)) return;
         Vec3 at = body.position();
-        double w = Math.max(0.8, body.getBbWidth()), h = Math.max(1.6, body.getBbHeight()) * 1.5;
-        if (sound) level.playSound(null, at.x, at.y, at.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.3F, 1.7F);
+        double w = Math.max(0.8, body.getBbWidth()), h = Math.max(1.6, body.getBbHeight());
+        if (sound) level.playSound(null, at.x, at.y, at.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.1F, 1.7F);
+        if (!spend(level)) return;
         play(level, 12, t -> {
-            double y = at.y + h * t / 12;
-            for (int i = 0; i < 7; i++) {
-                double a = level.random.nextDouble() * Math.PI * 2, r = w * 0.45 * Math.sqrt(level.random.nextDouble());
-                one(level, ParticleTypes.REVERSE_PORTAL, at.x + Math.cos(a) * r, y + level.random.nextDouble() * h / 12, at.z + Math.sin(a) * r, 0, 0.05, 0);
-            }
-            for (int i = 0; i < 2; i++) {
-                double a = (t / 12.0 + i / 2.0) * Math.PI * 2;
-                one(level, ParticleTypes.SOUL, at.x + Math.cos(a) * w, at.y + 0.15, at.z + Math.sin(a) * w, 0, 0.04, 0);
-            }
+            if (t % 3 == 0) level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + h * t / 9, at.z, 4, w * 0.25, 0.1, w * 0.25, 0.02);
         });
     }
 
-    /** Призыв: под воином за 10 тактов растекается лужа тени. */
+    /** Призыв: под воином растекается лужа тени — две волны. */
     public static void summon(Entity warrior) {
-        if (!(warrior.level() instanceof ServerLevel level)) return;
+        if (!(warrior.level() instanceof ServerLevel level) || !spend(level)) return;
         Vec3 at = warrior.position();
         double w = Math.max(0.8, warrior.getBbWidth());
-        play(level, 10, t -> puddle(level, at, w * (0.25 + 1.0 * t / 9), 0.02));
-    }
-
-    /** Отзыв — призыв наоборот: лужа стягивается, тень уходит вниз. */
-    public static void recall(Entity warrior) {
-        if (!(warrior.level() instanceof ServerLevel level) || warrior.isRemoved()) return;
-        Vec3 at = warrior.position();
-        double w = Math.max(0.8, warrior.getBbWidth()), h = Math.max(1, warrior.getBbHeight());
-        play(level, 10, t -> {
-            puddle(level, at, w * (1.25 - 1.0 * t / 9), -0.02);
-            // Частица портала летит из точки «начало + скорость» к началу: отсюда — сверху вниз
-            for (int i = 0; i < 4; i++) {
-                one(level, ParticleTypes.PORTAL, at.x + (level.random.nextDouble() - 0.5) * w, at.y - 0.6,
-                        at.z + (level.random.nextDouble() - 0.5) * w, 0, h * (1 - t / 14.0), 0);
-            }
+        play(level, 6, t -> {
+            if (t % 5 == 0) puddle(level, at, w * (0.3 + 0.1 * t));
         });
     }
 
-    private static void puddle(ServerLevel level, Vec3 at, double r, double outward) {
-        int n = Mth.clamp((int) (r * 9), 5, 18);
-        double turn = level.random.nextDouble();
-        for (int i = 0; i < n; i++) {
-            double a = (i + turn) / n * Math.PI * 2;
-            one(level, ParticleTypes.SQUID_INK, at.x + Math.cos(a) * r, at.y + 0.08, at.z + Math.sin(a) * r, Math.cos(a) * outward, 0, Math.sin(a) * outward);
-        }
+    /** Отзыв — призыв наоборот: лужа стягивается. */
+    public static void recall(Entity warrior) {
+        if (!(warrior.level() instanceof ServerLevel level) || warrior.isRemoved() || !spend(level)) return;
+        Vec3 at = warrior.position();
+        double w = Math.max(0.8, warrior.getBbWidth());
+        play(level, 6, t -> {
+            if (t % 5 == 0) puddle(level, at, w * (0.8 - 0.1 * t));
+        });
+    }
+
+    private static void puddle(ServerLevel level, Vec3 at, double r) {
+        level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 0.08, at.z, 5, r * 0.6, 0.02, r * 0.6, 0.005);
     }
 
     /** Веха: уровень 10, 20, … — кольцо света расходится от пояса. */
@@ -247,7 +257,7 @@ public final class MoonEffects {
     public static void bossFallen(ServerLevel level, Vec3 at, RiftTheme theme) {
         level.sendParticles(ParticleTypes.FLASH, at.x, at.y + 1.5, at.z, 1, 0, 0, 0, 0);
         ParticleOptions main = switch (theme) {
-            case CASTELLAN -> CastellanConstruct.BLUE;
+            case CASTELLAN -> RiftMob.BLUE;
             case ASKADAR -> ParticleTypes.FLAME;
             case MALKHOR -> ParticleTypes.REVERSE_PORTAL;
         };
@@ -280,15 +290,10 @@ public final class MoonEffects {
 
     /** Конструкт стал тенью: фиолетовая волна проходит по схемам снизу вверх за полсекунды. */
     public static void circuitWave(Entity construct) {
-        if (!(construct.level() instanceof ServerLevel level)) return;
-        double r = construct.getBbWidth() * 0.62, h = construct.getBbHeight();
+        if (!(construct.level() instanceof ServerLevel level) || !spend(level)) return;
+        double r = construct.getBbWidth() * 0.4, h = construct.getBbHeight();
         play(level, 10, t -> {
-            int n = Mth.clamp((int) (r * 22), 12, 40);
-            for (int i = 0; i < n; i++) {
-                double a = i * Math.PI * 2 / n;
-                level.sendParticles(CastellanConstruct.VIOLET, construct.getX() + Math.cos(a) * r, construct.getY() + h * (t + 0.5) / 10,
-                        construct.getZ() + Math.sin(a) * r, 1, 0, 0.03, 0, 0);
-            }
+            if (t % 2 == 0) level.sendParticles(RiftMob.VIOLET, construct.getX(), construct.getY() + h * (t + 1) / 10, construct.getZ(), 5, r, 0.05, r, 0);
         });
     }
 }

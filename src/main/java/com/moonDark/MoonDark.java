@@ -37,6 +37,8 @@ public class MoonDark {
         Items.ITEMS.register(modEventBus);
         com.moonDark.item.ShadowGear.ARMOR_MATERIALS.register(modEventBus);
         com.moonDark.item.ModCreativeTabs.TABS.register(modEventBus);
+        com.moonDark.item.MoonDark.SwordLook.COMPONENTS.register(modEventBus);
+        com.moonDark.item.MoonDark.SwordLook.Recipe.init();
         com.moonDark.item.PromotionSealRecipe.SERIALIZERS.register(modEventBus);
         ModParticles.PARTICLES.register(modEventBus);
         ModBlocks.BLOCKS.register(modEventBus);

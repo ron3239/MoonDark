@@ -20,6 +20,12 @@ public final class ModCreativeTabs {
             .displayItems((params, output) -> Items.ITEMS.getEntries().forEach(item -> {
                 // Строительные блоки тем — на своей вкладке, их восемьдесят
                 if (!com.moonDark.block.ThemeBlocks.isThemeItem(item.get())) output.accept(item.get());
+                // «Чёрная Луна» — во всех обликах
+                if (item.get() == Items.MOONDARK_SWORD.get()) {
+                    for (var look : com.moonDark.item.MoonDark.SwordLook.values()) {
+                        if (look.ordinal() > 0) output.accept(look.on(new ItemStack(item.get())));
+                    }
+                }
             }))
             .build());
 

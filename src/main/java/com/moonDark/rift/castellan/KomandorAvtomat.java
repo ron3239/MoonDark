@@ -1,5 +1,8 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftBoss;
+import com.moonDark.rift.RiftMob;
+import com.moonDark.rift.RiftTheme;
 import com.moonDark.army.Warriors;
 import com.moonDark.entity.ModEntities;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -47,7 +50,7 @@ import java.util.UUID;
  * Пока щит в руке, удар спереди ослаблен. Взломанный — элитный мечник; знамя остаётся аурой и
  * усиливает ближайших воинов Монарха.
  */
-public class KomandorAvtomat extends CastellanBoss {
+public class KomandorAvtomat extends RiftBoss {
 
     private static final EntityDataAccessor<Boolean> BANNER = SynchedEntityData.defineId(KomandorAvtomat.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> SHIELD = SynchedEntityData.defineId(KomandorAvtomat.class, EntityDataSerializers.BOOLEAN);
@@ -106,6 +109,11 @@ public class KomandorAvtomat extends CastellanBoss {
     }
 
     @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
+    }
+
+    @Override
     public String modelName() {
         return "komandor_avtomat";
     }
@@ -161,7 +169,7 @@ public class KomandorAvtomat extends CastellanBoss {
     private void bannerAura() {
         ServerLevel server = (ServerLevel) level();
         Vec3 top = position().add(0, 3.8, 0);
-        for (CastellanConstruct c : server.getEntitiesOfClass(CastellanConstruct.class, getBoundingBox().inflate(AURA_RADIUS),
+        for (RiftMob c : server.getEntitiesOfClass(RiftMob.class, getBoundingBox().inflate(AURA_RADIUS),
                 c -> c != this && c.isAlive() && sameSide(this, c))) {
             c.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 40, 0, false, true));
             c.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 0, false, true));

@@ -39,7 +39,7 @@ import software.bernie.geckolib.animation.*;
  * Две способности: обычная атака — череп (с «Залпом» — три), и «Ливень Пустоты» по области, который
  * изучается в Скриптории и начинается, когда рядом с целью двое и больше врагов. От врага вплотную
  * маг отходит. Анимации: idle, walk, attack_fire (череп), atack_aue и atack_aue_spin (ливень),
- * big_attack (сфера группового залпа).
+ * big_attack (сфера группового залпа), hurt, death.
  */
 public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
@@ -218,6 +218,18 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
         }
         setAttacking(true);
         attackTimer = 0;
+        castTarget = target;
+    }
+
+    /** Тик броска: рука выпрямлена ({@code attack_fire}). */
+    public static final int CAST_TICK = 6;
+    @javax.annotation.Nullable
+    private LivingEntity castTarget;
+
+    private void cast(ServerLevel server) {
+        LivingEntity target = castTarget;
+        castTarget = null;
+        if (target == null || !SkillCombat.enemy(this, target)) return;
         int spread = WarriorSkill.VOLLEY.active(this) ? 1 : 0;
         for (int i = -spread; i <= spread; i++) {
             var skull = new ShadowSkullProjectile(server, this, target, getAttributeValue(Attributes.ATTACK_DAMAGE));
@@ -256,7 +268,10 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
         if (!isAueAttacking()) aueTicks = 0;
         else aueTicks++;
         if (!(level() instanceof ServerLevel server)) return;
-        if (isAttacking() && ++attackTimer >= 25) setAttacking(false);
+        if (isAttacking()) {
+            if (++attackTimer == CAST_TICK) cast(server);
+            if (attackTimer >= 16) setAttacking(false);
+        }
         if (!isAueAttacking() || aueCenter == null) return;
         if (aueTicks >= 25 && aueTicks < 125) {
             server.sendParticles(ParticleTypes.DRAGON_BREATH, aueCenter.x, aueCenter.y + 2, aueCenter.z,
@@ -281,8 +296,9 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        AnimationController<ShadowMageEntity> movementController = new AnimationController<>(this, "movement", 0, event -> {
-            if (isAttacking() || isAueAttacking()) {
+        AnimationController<ShadowMageEntity> movementController = new AnimationController<>(this, "movement", 4, event -> {
+            if (isDeadOrDying()) return event.setAndContinue(DEATH_ANIM);
+            if (isAueAttacking()) {
                 return PlayState.CONTINUE;
             }
 
@@ -321,6 +337,7 @@ public class ShadowMageEntity extends ShadowEntity implements RangedAttackMob {
 
         controllers.add(movementController);
         controllers.add(attackController);
+        addReactions(controllers);
     }
 
     // ============================================================

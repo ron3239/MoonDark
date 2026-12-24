@@ -14,8 +14,8 @@ import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
 import com.moonDark.playerclass.PlayerClass;
 import com.moonDark.playerclass.PlayerClasses;
-import com.moonDark.rift.castellan.CastellanBoss;
-import com.moonDark.rift.castellan.CastellanConstruct;
+import com.moonDark.rift.RiftBoss;
+import com.moonDark.rift.RiftMob;
 import com.moonDark.rift.castellan.KomandorAvtomat;
 import com.moonDark.rift.castellan.StrazhCitadeli;
 import com.moonDark.stats.ArmyManager;
@@ -153,8 +153,8 @@ final class BossScenario {
     }
 
     private static long minions(ServerPlayer p) {
-        return p.serverLevel().getEntitiesOfClass(CastellanConstruct.class, new AABB(40, -64, Z - 30, 130, -40, Z + 60),
-                c -> c.isAlive() && !(c instanceof CastellanBoss)).size();
+        return p.serverLevel().getEntitiesOfClass(RiftMob.class, new AABB(40, -64, Z - 30, 130, -40, Z + 60),
+                c -> c.isAlive() && !(c instanceof RiftBoss)).size();
     }
 
     static void build(ScenarioRunner r) {
@@ -239,8 +239,8 @@ final class BossScenario {
         r.shot("komandor_squad");
         r.client("интерфейс", mc -> mc.options.hideGui = false);
         r.server("убрать отряд, отойти", p -> {
-            p.serverLevel().getEntitiesOfClass(CastellanConstruct.class, new AABB(40, -64, Z - 30, 130, -40, Z + 60),
-                    c -> !(c instanceof CastellanBoss)).forEach(Entity::discard);
+            p.serverLevel().getEntitiesOfClass(RiftMob.class, new AABB(40, -64, Z - 30, 130, -40, Z + 60),
+                    c -> !(c instanceof RiftBoss)).forEach(Entity::discard);
             stand(p, 72.5, Z + 20.5, 180);
             komandor.setTarget(p);
             p.setLastHurtByMob(null);
@@ -248,7 +248,7 @@ final class BossScenario {
         r.expect("рывок к цели", 200, p -> {
             if (p.getHealth() < 10) p.setHealth(p.getMaxHealth());
             if (komandor.getTarget() != p) komandor.setTarget(p);
-            if (komandor.constructPose() == CastellanConstruct.POSE_CHARGE) sawCharge = true;
+            if (komandor.constructPose() == RiftMob.POSE_CHARGE) sawCharge = true;
             return sawCharge && p.getLastHurtByMob() == komandor;
         }, p -> "поза " + komandor.constructPose() + " до цели " + String.format("%.1f", komandor.distanceTo(p)));
 
@@ -421,7 +421,7 @@ final class BossScenario {
                 p -> p.serverLevel().getEntity(hackedId) + "");
         r.server("взломанный ранен до трети", p -> ((Mob) p.serverLevel().getEntity(hackedId)).setHealth(30));
         r.waitTicks(10);
-        r.expect("у взломанного фаз нет", 5, p -> ((CastellanBoss) p.serverLevel().getEntity(hackedId)).phase() == 0, p -> "");
+        r.expect("у взломанного фаз нет", 5, p -> ((RiftBoss) p.serverLevel().getEntity(hackedId)).phase() == 0, p -> "");
         r.expect("второго Командора не взломать, Стража — можно", 5, p -> ShadowAbilitiesSword.hasOwnCopy(p, komandor)
                 && !ShadowAbilitiesSword.hasOwnCopy(p, strazh), p -> "");
         r.server("добивание второго Командора мечом", p -> ShadowAbilitiesSword.onKill(p, komandor));
@@ -454,14 +454,16 @@ final class BossScenario {
         r.expect("сверх полной шкалы опыт не начисляется", 5, p -> MonarchManager.get(p).getTotalXp() == a && MonarchManager.get(p).getLevel() == 49,
                 p -> "всего " + MonarchManager.get(p).getTotalXp() + " было " + a);
         r.expect("Приказ Короля закрыт до 50 уровня", 5, p -> KingsOrder.activate(p) == KingsOrder.Result.LOW_LEVEL, p -> "");
-        r.expect("рецепт: осколок Кастелана → Печать (одна тема — один осколок, В15)", 5, p -> {
-            CraftingInput one = CraftingInput.of(2, 2, List.of(new ItemStack(Items.SEAL_SHARD_CASTELLAN.get()), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY));
-            CraftingInput two = CraftingInput.of(2, 2, List.of(new ItemStack(Items.SEAL_SHARD_CASTELLAN.get()), new ItemStack(Items.SEAL_SHARD_CASTELLAN.get()), ItemStack.EMPTY, ItemStack.EMPTY));
+        r.expect("рецепт: три осколка разных тем → Печать, одинаковые не подходят", 5, p -> {
+            ItemStack castellan = new ItemStack(Items.SEAL_SHARD_CASTELLAN.get());
+            CraftingInput all = CraftingInput.of(2, 2, List.of(castellan, new ItemStack(Items.SEAL_SHARD_ASKADAR.get()),
+                    new ItemStack(Items.SEAL_SHARD_MALKHOR.get()), ItemStack.EMPTY));
+            CraftingInput same = CraftingInput.of(2, 2, List.of(castellan, castellan, castellan, ItemStack.EMPTY));
             var rm = p.server.getRecipeManager();
-            var found = rm.getRecipeFor(RecipeType.CRAFTING, one, p.level());
-            return PromotionSealItem.shardsNeeded() == 1 && found.isPresent()
-                    && found.get().value().assemble(one, p.registryAccess()).is(Items.PROMOTION_SEAL.get())
-                    && rm.getRecipeFor(RecipeType.CRAFTING, two, p.level()).isEmpty();
+            var found = rm.getRecipeFor(RecipeType.CRAFTING, all, p.level());
+            return PromotionSealItem.shardsNeeded() == 3 && found.isPresent()
+                    && found.get().value().assemble(all, p.registryAccess()).is(Items.PROMOTION_SEAL.get())
+                    && rm.getRecipeFor(RecipeType.CRAFTING, same, p.level()).isEmpty();
         }, p -> "нужно осколков " + PromotionSealItem.shardsNeeded());
         r.server("чужая печать", p -> {
             ItemStack seal = new ItemStack(Items.PROMOTION_SEAL.get());

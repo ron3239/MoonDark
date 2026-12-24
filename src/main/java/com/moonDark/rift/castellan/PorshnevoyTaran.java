@@ -1,5 +1,7 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftMob;
+import com.moonDark.rift.RiftTheme;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -31,7 +33,7 @@ import java.util.UUID;
  * по зафиксированному направлению: всех на пути сбивает. Удар в стену — оглушение, в это время
  * получает больше урона. Вплотную — удар по земле с волной крестом по четырём сторонам света.
  */
-public class PorshnevoyTaran extends CastellanConstruct {
+public class PorshnevoyTaran extends RiftMob {
 
     /** Разгон: подготовка, длительность бега, скорость; оглушение; волна. TODO(balance) */
     static final int WINDUP = 16, RUSH = 30, STUN = 70, CHARGE_COOLDOWN = 90, SLAM_COOLDOWN = 110, SLAM_HIT = 11;
@@ -55,6 +57,17 @@ public class PorshnevoyTaran extends CastellanConstruct {
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
                 .add(Attributes.FOLLOW_RANGE, 32)
                 .add(Attributes.STEP_HEIGHT, 1.0);
+    }
+
+    /** Голова утоплена в корпус: широкий поворот вывел бы её сквозь плиты. */
+    @Override
+    public float maxHeadTurn() {
+        return 14;
+    }
+
+    @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
     }
 
     @Override

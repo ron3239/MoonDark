@@ -19,7 +19,7 @@ import net.minecraft.world.level.GameType;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Сценарий «взлом»: убийство мечом превращает моба в теневого воина его же типа. */
+/** Сценарий «взлом»: убийство мечом превращает моба в теневого воина — готового по шаблону или его же типа. */
 final class HackScenario {
 
     private HackScenario() {
@@ -28,6 +28,12 @@ final class HackScenario {
     private static final List<EntityType<? extends Mob>> TYPES = List.of(EntityType.ZOMBIE, EntityType.SKELETON,
             EntityType.WITCH, EntityType.CREEPER, EntityType.PIGLIN, EntityType.VILLAGER);
     private static final List<Mob> victims = new ArrayList<>();
+
+    /** Каким воином встаёт моб: шаблон из warriors.json или он сам. */
+    private static EntityType<?> expected(EntityType<?> type) {
+        var template = com.moonDark.entity.ShadowAssignments.template(type);
+        return template == null ? type : template.getEntityType();
+    }
 
     private static List<Mob> warriors(ServerPlayer p) {
         return p.serverLevel().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(40),
@@ -80,17 +86,15 @@ final class HackScenario {
             return true;
         });
         r.waitTicks(10);
-        r.expect("каждый стал воином своего типа", 40, p -> {
+        r.expect("каждый стал воином по шаблону или своего типа", 40, p -> {
             List<Mob> w = warriors(p);
             int matched = 0;
             for (EntityType<? extends Mob> type : TYPES) {
-                if (w.stream().anyMatch(m -> m.getType() == type && ShadowMark.isMarked(m))) matched++;
+                if (w.stream().anyMatch(m -> m.getType() == expected(type)
+                        && (m instanceof com.moonDark.entity.ShadowEntity || ShadowMark.isMarked(m)))) matched++;
             }
             return matched >= TYPES.size() - 1; // 97%: одному может не повезти
         }, HackScenario::state);
-        r.expect("скелет-воин с луком", 5, p -> warriors(p).stream()
-                .anyMatch(m -> m.getType() == EntityType.SKELETON && m.getMainHandItem().is(net.minecraft.world.item.Items.BOW)),
-                HackScenario::state);
         r.client("смотреть на воинов", mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         r.server("встать перед воинами", p -> p.teleportTo(0.5, -60, -6));
         r.server("посмотреть на воинов", p -> p.connection.teleport(0.5, -60, -6, 0, 10));

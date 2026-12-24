@@ -40,8 +40,24 @@ public class Items {
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.KOMANDOR_AVTOMAT, 0xF2F0EA, 0xB83A2E, new Item.Properties()));
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> STRAZH_CITADELI_SPAWN_EGG = ITEMS.register("strazh_citadeli_spawn_egg",
             () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.STRAZH_CITADELI, 0xF2F0EA, 0x4FD8FF, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> DRAKE_OHOTNIK_SPAWN_EGG = ITEMS.register("drake_ohotnik_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.DRAKE_OHOTNIK, 0x262C52, 0xD6A03E, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> DRAKON_STRAZH_SPAWN_EGG = ITEMS.register("drakon_strazh_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.DRAKON_STRAZH, 0x262C52, 0xFF7A18, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ZVEZDNY_ZMEY_SPAWN_EGG = ITEMS.register("zvezdny_zmey_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.ZVEZDNY_ZMEY, 0x262C52, 0xA0CCF4, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ZVEZDNY_STAREJSHINA_SPAWN_EGG = ITEMS.register("zvezdny_starejshina_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.ZVEZDNY_STAREJSHINA, 0x16203F, 0xFFE692, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> OSKOLOK_PESHKA_SPAWN_EGG = ITEMS.register("oskolok_peshka_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.OSKOLOK_PESHKA, 0x2C2638, 0x8C3EF0, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> SLEPOY_SLON_SPAWN_EGG = ITEMS.register("slepoy_slon_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.SLEPOY_SLON, 0x2C2638, 0xCEC8D6, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> PUSTAYA_LADYA_SPAWN_EGG = ITEMS.register("pustaya_ladya_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.PUSTAYA_LADYA, 0x2C2638, 0x5A1E9E, new Item.Properties()));
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> BEZYMYANNY_FERZ_SPAWN_EGG = ITEMS.register("bezymyanny_ferz_spawn_egg",
+            () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(ModEntities.BEZYMYANNY_FERZ, 0x1A1424, 0xE8C8FF, new Item.Properties()));
 
-    /** Пыль Малхора: вход в данж 40-го дня через сон. */
+    /** Пыль Малхора: вход в данж 20-го дня через сон. */
     public static final DeferredItem<MalhorDustItem> MALHOR_DUST = ITEMS.register("malhor_dust",
             MalhorDustItem::new);
 

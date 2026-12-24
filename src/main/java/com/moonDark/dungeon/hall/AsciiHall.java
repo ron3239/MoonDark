@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.*;
 
 /**
- * Временный зал, построенный кодом по текстовому плану (вид сверху, одна строка — один ряд по Z).
+ * Зал, построенный по текстовому плану (вид сверху, одна строка — один ряд по Z).
  * <p>
  * Символы:
  * <pre>
@@ -20,9 +20,11 @@ import java.util.*;
  */
 public final class AsciiHall implements TrialHall {
 
-    public static final int WALL_HEIGHT = 4;
+    public static final int WALL_HEIGHT = 6;
     /** Через сколько клеток ставить невидимый свет. */
     private static final int LIGHT_STEP = 4;
+    /** Шаг комнат в планах: на пересечениях стен встают колонны. */
+    private static final int ROOM = 9;
 
     private final String id;
     private final String[] rows;
@@ -113,17 +115,25 @@ public final class AsciiHall implements TrialHall {
 
                 set(level, pos.set(origin.getX() + x, origin.getY() - 1, origin.getZ() + z), style.foundation());
                 if (c == '#') {
-                    for (int y = 0; y <= WALL_HEIGHT; y++) {
-                        set(level, pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z), style.wall());
+                    // Угол комнаты — колонна с кристаллом выше стены
+                    boolean pillar = x % ROOM == 0 && z % ROOM == 0;
+                    for (int y = 0; y <= (pillar ? WALL_HEIGHT + 2 : WALL_HEIGHT); y++) {
+                        set(level, pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z), style.wall(x, y, z, pillar));
                     }
                     continue;
                 }
-                set(level, pos.set(origin.getX() + x, origin.getY(), origin.getZ() + z), floorFor(markerOf(c)));
+                set(level, pos.set(origin.getX() + x, origin.getY(), origin.getZ() + z), floorFor(markerOf(c), x, z));
                 for (int y = 1; y <= WALL_HEIGHT; y++) {
                     set(level, pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z), air);
                 }
-                if (x % LIGHT_STEP == 2 && z % LIGHT_STEP == 2) {
-                    set(level, pos.set(origin.getX() + x, origin.getY() + WALL_HEIGHT, origin.getZ() + z), style.light());
+                String kind = markerOf(c);
+                if (kind != null && (kind.startsWith(HallMarkers.DOOR) || kind.startsWith(HallMarkers.TIMED_DOOR))) {
+                    // Над дверью — глухая перемычка
+                    for (int y = HallStyle.DOOR_HEIGHT + 1; y <= WALL_HEIGHT; y++) {
+                        set(level, pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z), style.wall(x, y, z, false));
+                    }
+                } else if (x % LIGHT_STEP == 2 && z % LIGHT_STEP == 2) {
+                    set(level, pos.set(origin.getX() + x, origin.getY() + 4, origin.getZ() + z), style.light());
                 }
             }
         }
@@ -133,18 +143,19 @@ public final class AsciiHall implements TrialHall {
             style.buildRuneBase(level, rune);
         }
         world.resetState(level, 0);
+        if (id.startsWith("generated/")) style.scenery(level, origin, width(), depth());
         return world;
     }
 
-    private BlockState floorFor(String kind) {
-        if (kind == null) return style.floor();
+    private BlockState floorFor(String kind, int x, int z) {
+        if (kind == null) return style.floor(x, z);
         return switch (HallMarkers.prefix(kind)) {
             case HallMarkers.TRAINING_END -> style.trainingFloor();
             case HallMarkers.TRAP -> style.trapFloor();
             case HallMarkers.RECORD -> style.recordFloor();
             case HallMarkers.EXIT -> style.exitFloor();
             case HallMarkers.TORCH_GATE -> style.torchGateFloor();
-            default -> style.floor();
+            default -> style.floor(x, z);
         };
     }
 
@@ -155,7 +166,7 @@ public final class AsciiHall implements TrialHall {
         int w = width();
         for (int x = -1; x <= w; x++) {
             for (int z = -1; z <= rows.length; z++) {
-                for (int y = -2; y <= WALL_HEIGHT + 2; y++) {
+                for (int y = -2; y <= WALL_HEIGHT + 3; y++) {
                     pos.set(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
                     if (!level.getBlockState(pos).isAir()) set(level, pos, air);
                 }

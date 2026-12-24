@@ -30,12 +30,16 @@ import java.util.Map;
 
 /**
  * Окно Врат Склада. Арка собрана — содержимое склада владений: щелчок забирает стопку, с Shift —
- * сколько поместится, правой кнопкой — одну штуку, средней — назначает выход для воронки под ядром. Не собрана — список недостающих блоков, схема
+ * сколько поместится, правой кнопкой — одну штуку. Средняя кнопка выбирает предмет для изъятия: рамка
+ * становится зелёной, ядро отдаёт выбранное воронке снизу; ещё раз — отмена. Не собрана — список недостающих блоков, схема
  * спереди и кнопка призрака в мире.
  */
 public class StorageGateScreen extends Screen {
 
-    private static final int W = 194, H = 198, COLS = 8, CELL = 22, ROWS = 5;
+    private static final int W = 194, H = 204, COLS = 8, CELL = 22, ROWS = 5;
+
+    /** Рамка выбранного для изъятия. */
+    private static final int CHOSEN = 0xFF55FF77;
 
     private final BlockPos pos;
     private EditBox search;
@@ -90,17 +94,26 @@ public class StorageGateScreen extends Screen {
         DomainManager.Plot plot = DomainClientState.plot();
         if (plot == null) return out;
         for (DomainResource r : DomainResource.values()) {
-            if (r.transferable() && plot.storage.get(r) > 0) out.add(new Entry(r.item(), plot.storage.get(r)));
+            if (r.transferable() && (plot.storage.get(r) > 0 || chosen(r.item()))) out.add(new Entry(r.item(), plot.storage.get(r)));
         }
         plot.storage.goods().forEach((id, n) -> {
             if (n > 0) out.add(new Entry(BuiltInRegistries.ITEM.get(id), n));
         });
+        // Выбранное, но закончившееся остаётся на виду, иначе выбор нельзя снять
+        if (gate() != null) for (Item item : gate().exports()) {
+            if (out.stream().noneMatch(e -> e.item == item)) out.add(new Entry(item, 0));
+        }
         String q = query.trim().toLowerCase(java.util.Locale.ROOT);
         if (!q.isEmpty()) {
             out.removeIf(e -> !e.item.getDescription().getString().toLowerCase(java.util.Locale.ROOT).contains(q)
                     && !BuiltInRegistries.ITEM.getKey(e.item).toString().contains(q));
         }
         return out;
+    }
+
+    /** Выбран ли предмет для изъятия. */
+    private boolean chosen(Item item) {
+        return gate() != null && gate().exports().contains(item);
     }
 
     private int cellAt(double mx, double my) {
@@ -126,12 +139,17 @@ public class StorageGateScreen extends Screen {
             g.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, n == hovered && n < list.size() ? 0xFF5A3A90 : UiTheme.DEEP);
             if (n >= list.size()) continue;
             Entry e = list.get(n);
+            if (chosen(e.item)) {
+                g.fill(cx, cy, cx + CELL - 1, cy + CELL - 1, 0x4040E060);
+                g.renderOutline(cx, cy, CELL - 1, CELL - 1, CHOSEN);
+                g.renderOutline(cx + 1, cy + 1, CELL - 3, CELL - 3, 0xFF1F8A3A);
+            }
             g.renderItem(new ItemStack(e.item), cx + 2, cy + 1);
             String c = TransmitterScreen.compact(e.count);
             g.pose().pushPose();
             g.pose().translate(cx + CELL - 2, cy + CELL - 7, 200);
             g.pose().scale(0.65F, 0.65F, 1);
-            g.drawString(font, c, -font.width(c), 0, 0xFFFFFFFF, true);
+            g.drawString(font, c, -font.width(c), 0, e.count > 0 ? 0xFFFFFFFF : UiTheme.BAD, true);
             g.pose().popPose();
         }
         if (rows > ROWS) {
@@ -149,13 +167,16 @@ public class StorageGateScreen extends Screen {
         int fy = y + 154;
         g.renderItem(DomainResource.DARK_MATTER.icon(), x + 7, fy - 2);
         g.drawString(font, Component.translatable("gui.moon_dark.storage_gate.fuel", fuel, DomainTransfer.ITEMS_PER_FEE), x + 25, fy + 2, fuel > 0 ? ToolUi.TEXT : UiTheme.BAD, false);
-        // Ячейка выхода: что ядро отдаёт воронке снизу
-        Item out = gate() == null ? null : gate().exported();
-        g.fill(x + W - 27, y + 152, x + W - 8, y + 171, out == null ? 0xFF3A2456 : 0xFFC9A6FF);
-        g.fill(x + W - 26, y + 153, x + W - 9, y + 170, 0xFF1C1424);
-        if (out != null) g.renderItem(new ItemStack(out), x + W - 26, y + 153);
-        else g.drawCenteredString(font, "▼", x + W - 17, y + 158, ToolUi.DIM);
-        int ty = y + 172;
+        // Сколько предметов выбрано для изъятия и кнопка «снять все»
+        int picked = gate() == null ? 0 : gate().exports().size();
+        g.drawString(font, picked == 0 ? Component.translatable("gui.moon_dark.storage_gate.picked_none")
+                : Component.translatable("gui.moon_dark.storage_gate.picked", picked), x + 8, y + 170, picked > 0 ? CHOSEN : ToolUi.DIM, false);
+        if (picked > 0) {
+            g.fill(x + W - 22, y + 167, x + W - 8, y + 181, overClear(mx, my) ? 0xFF8A3A4A : UiTheme.DEEP);
+            g.renderOutline(x + W - 22, y + 167, 14, 14, UiTheme.FRAME_DARK);
+            g.drawCenteredString(font, "✕", x + W - 15, y + 170, 0xFFFFFFFF);
+        }
+        int ty = y + 182;
         for (var line : font.split(Component.translatable("gui.moon_dark.storage_gate.hint"), W - 16)) {
             g.drawString(font, line, x + 8, ty, ToolUi.DIM, false);
             ty += 10;
@@ -211,17 +232,17 @@ public class StorageGateScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         super.render(g, mx, my, pt);
         if (wasFormed) {
-            if (overOutput(mx, my)) {
-                Item out = gate() == null ? null : gate().exported();
-                g.renderTooltip(font, font.split(out == null ? Component.translatable("gui.moon_dark.storage_gate.output_none")
-                        : Component.translatable("gui.moon_dark.storage_gate.output", out.getDescription()), 170), mx, my);
+            if (overClear(mx, my)) {
+                g.renderTooltip(font, Component.translatable("gui.moon_dark.storage_gate.clear"), mx, my);
                 return;
             }
             List<Entry> list = entries();
             int i = cellAt(mx, my);
             if (i < 0 || i >= list.size()) return;
             Entry e = list.get(i);
-            g.renderComponentTooltip(font, List.of(e.item.getDescription(), Component.translatable("gui.moon_dark.storage_gate.count", e.count).withStyle(ChatFormatting.GRAY)), mx, my);
+            g.renderComponentTooltip(font, List.of(e.item.getDescription(), Component.translatable("gui.moon_dark.storage_gate.count", e.count).withStyle(ChatFormatting.GRAY),
+                    Component.translatable(chosen(e.item) ? "gui.moon_dark.storage_gate.chosen" : "gui.moon_dark.storage_gate.choose")
+                            .withStyle(chosen(e.item) ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY)), mx, my);
         } else {
             int i = (int) Math.floor((my - y - 32) / 17);
             List<Block> blocks = StorageGateStructure.parts().stream().map(TransmitterStructure.Part::block).distinct().toList();
@@ -237,11 +258,11 @@ public class StorageGateScreen extends Screen {
         return i < 0 || i >= list.size() ? ItemStack.EMPTY : new ItemStack(list.get(i).item);
     }
 
-    private boolean overOutput(double mx, double my) {
-        return mx >= x + W - 27 && mx < x + W - 8 && my >= y + 152 && my < y + 171;
+    private boolean overClear(double mx, double my) {
+        return gate() != null && !gate().exports().isEmpty() && mx >= x + W - 22 && mx < x + W - 8 && my >= y + 167 && my < y + 181;
     }
 
-    /** Назначить выход для воронки; пустая строка — закрыть. */
+    /** Выбрать предмет для изъятия или снять выбор; пустая строка — снять все. */
     private void export(String item) {
         CompoundTag tag = new CompoundTag();
         tag.putString("Export", item);
@@ -250,7 +271,7 @@ public class StorageGateScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (wasFormed && overOutput(mx, my)) {
+        if (wasFormed && overClear(mx, my)) {
             export("");
             return true;
         }
@@ -258,15 +279,16 @@ public class StorageGateScreen extends Screen {
             List<Entry> list = entries();
             int i = cellAt(mx, my);
             if (i >= 0 && i < list.size()) {
-                boolean same = gate() != null && gate().exported() == list.get(i).item;
-                export(same ? "" : BuiltInRegistries.ITEM.getKey(list.get(i).item).toString());
+                export(BuiltInRegistries.ITEM.getKey(list.get(i).item).toString());
+                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, chosen(list.get(i).item) ? 0.8F : 1.2F));
                 return true;
             }
         }
         if (wasFormed) {
             List<Entry> list = entries();
             int i = cellAt(mx, my);
-            if (i >= 0 && i < list.size() && button <= 1) {
+            if (i >= 0 && i < list.size() && button <= 1 && list.get(i).count > 0) {
                 Item item = list.get(i).item;
                 CompoundTag tag = new CompoundTag();
                 tag.putString("Item", BuiltInRegistries.ITEM.getKey(item).toString());

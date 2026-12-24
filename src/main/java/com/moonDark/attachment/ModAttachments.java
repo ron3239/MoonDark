@@ -95,7 +95,7 @@ public class ModAttachments {
                     .build()
     );
 
-    /** Прохождение данжа 40-го дня: факелы, испытание, вещи игрока на время сна. */
+    /** Прохождение данжа 20-го дня: факелы, испытание, вещи игрока на время сна. */
     public static final Supplier<AttachmentType<DungeonSession>> DUNGEON_SESSION = ATTACHMENTS.register(
             "dungeon_session", () -> AttachmentType.builder(DungeonSession::new)
                     .serialize(new IAttachmentSerializer<CompoundTag, DungeonSession>() {

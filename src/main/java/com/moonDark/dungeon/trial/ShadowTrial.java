@@ -114,6 +114,15 @@ public final class ShadowTrial {
         player.sendSystemMessage(Component.translatable("message.moon_dark.shadow.start", run.runes.size()));
     }
 
+    /** Для HUD: зажжено рун, всего, удержание ближайшей в сотых. */
+    public int[] hud(ServerPlayer player) {
+        Run run = runs.get(player.getUUID());
+        if (run == null) return new int[3];
+        int hold = 0;
+        for (int i = 0; i < run.runeHold.length; i++) if (!run.runeActive[i]) hold = Math.max(hold, run.runeHold[i]);
+        return new int[]{run.activeRunes(), run.runes.size(), Math.min(100, hold * 100 / Math.max(1, MoonDarkConfig.SHADOW_RUNE_TICKS.get()))};
+    }
+
     public boolean isRunning(ServerPlayer player) {
         return runs.containsKey(player.getUUID());
     }
@@ -215,8 +224,6 @@ public final class ShadowTrial {
                 continue;
             }
             int hold = ++run.runeHold[i];
-            player.displayClientMessage(Component.translatable("message.moon_dark.shadow.rune_progress",
-                    progressBar(hold, need)), true);
             if (hold % 5 == 0) {
                 level.sendParticles(ParticleTypes.ENCHANT, rune.getX() + 0.5, rune.getY() + 1.2, rune.getZ() + 0.5,
                         8, 0.4, 0.4, 0.4, 0.6);
@@ -338,11 +345,5 @@ public final class ShadowTrial {
         double dx = pos.x - (cell.getX() + 0.5);
         double dz = pos.z - (cell.getZ() + 0.5);
         return Math.sqrt(dx * dx + dz * dz);
-    }
-
-    static String progressBar(int current, int max) {
-        int bars = 10;
-        int filled = Math.min(bars, current * bars / Math.max(1, max));
-        return "§d" + "█".repeat(filled) + "§8" + "░".repeat(bars - filled);
     }
 }

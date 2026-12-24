@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
  * <p>
  * Роль определяется убитым мобом ({@link com.moonDark.utils.ShadowRoles}) и меняет
  * характеристики; базовое поведение танка, целителя и ремесленника — {@link com.moonDark.army.WarriorRoles}.
- * Взломанный моб сохраняет свой облик (этап 3а), поэтому отдельные модели классов не нужны.
+ * Облик — свой или готовый шаблон класса ({@link WarriorType#body}) — задаёт {@link ShadowAssignments}.
  */
 public enum ShadowRole {
     SWORDSMAN("swordsman", 1.0, 1.0),

@@ -147,7 +147,7 @@ public final class PlayerClasses {
 
     /**
      * Сброс прогресса класса: уровень и опыт, а для Монарха ещё армия,
-     * счётчик убийств и данные сна (чтобы данж 40-го дня можно было пройти заново).
+     * счётчик убийств и данные сна (чтобы данж 20-го дня можно было пройти заново).
      */
     private static void resetProgress(Player player, PlayerClass oldClass) {
         MonarchManager.get(player).reset();

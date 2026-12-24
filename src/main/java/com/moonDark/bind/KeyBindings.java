@@ -47,11 +47,12 @@ public class KeyBindings {
     );
 
     // K - энергетическая сфера
-    public static final KeyMapping ENERGY_SPHERE = new KeyMapping(
-            "key.moon_dark.energy_sphere",
-            InputConstants.KEY_K,
-            "key.categories.moon_dark"
-    );
+    // Выключено вместе со способностью
+//    public static final KeyMapping ENERGY_SPHERE = new KeyMapping(
+//            "key.moon_dark.energy_sphere",
+//            InputConstants.KEY_K,
+//            "key.categories.moon_dark"
+//    );
 
     // V (удерживать) - радиальное меню приказов армии (вопрос В34)
     public static final KeyMapping ARMY_MENU = new KeyMapping(
@@ -81,8 +82,16 @@ public class KeyBindings {
             "key.categories.moon_dark"
     );
 
+    // Без клавиши по умолчанию — показать или скрыть ауру на модели
+    public static final KeyMapping AURA_LOOK = new KeyMapping(
+            "key.moon_dark.aura_look",
+            InputConstants.UNKNOWN.getValue(),
+            "key.categories.moon_dark"
+    );
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(AURA_LOOK);
         event.register(KINGS_ORDER);
         event.register(DOMAIN);
         event.register(PLAYER_TREE);
@@ -92,6 +101,6 @@ public class KeyBindings {
         event.register(SUMMON_ELITE_ALL);
         event.register(RETURN_ELITE);
         event.register(OPEN_COLLECTION);
-        event.register(ENERGY_SPHERE);
+//        event.register(ENERGY_SPHERE);
     }
 }

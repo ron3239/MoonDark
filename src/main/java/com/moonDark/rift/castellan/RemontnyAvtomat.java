@@ -1,5 +1,7 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftMob;
+import com.moonDark.rift.RiftTheme;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -20,7 +22,7 @@ import java.util.List;
  * зарядку). Оглушение — замедление IV и сильнее (своего эффекта оглушения в моде пока нет).
  * Взломанный лечит волной всех своих: Монарха и его воинов.
  */
-public class RemontnyAvtomat extends CastellanConstruct {
+public class RemontnyAvtomat extends RiftMob {
 
     /** Шкала до зарядки (тики боя), длительность зарядки, радиус и сила волны, порог прерывания. TODO(balance) */
     static final int METER_FULL = 160, CHARGE = 60;
@@ -42,6 +44,11 @@ public class RemontnyAvtomat extends CastellanConstruct {
                 .add(Attributes.ARMOR, 8)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.6)
                 .add(Attributes.FOLLOW_RANGE, 32);
+    }
+
+    @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
     }
 
     @Override
@@ -99,7 +106,7 @@ public class RemontnyAvtomat extends CastellanConstruct {
         boolean owned = com.moonDark.army.Warriors.owner(this) != null;
         for (net.minecraft.world.entity.LivingEntity ally : level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 getBoundingBox().inflate(WAVE_RADIUS), c -> c.isAlive() && c.distanceTo(this) <= WAVE_RADIUS
-                        && (c == this || (owned ? com.moonDark.army.Warriors.isAlly(this, c) : c instanceof CastellanConstruct && sameSide(this, c))))) {
+                        && (c == this || (owned ? com.moonDark.army.Warriors.isAlly(this, c) : c instanceof RiftMob && sameSide(this, c))))) {
             ally.heal(ally.getMaxHealth() * WAVE_HEAL);
             if (level() instanceof ServerLevel server) {
                 server.sendParticles(ParticleTypes.HAPPY_VILLAGER, ally.getX(), ally.getY() + ally.getBbHeight() / 2, ally.getZ(), 6, 0.4, 0.5, 0.4, 0);

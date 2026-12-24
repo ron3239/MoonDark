@@ -1,6 +1,7 @@
 package com.moonDark.entity;
 
 import com.moonDark.entity.shadowType.ShadowMageEntity;
+import com.moonDark.entity.shadowType.ShadowTemplateEntity;
 import com.moonDark.entity.shadowType.ShadowWarriorEntity;
 import com.moonDark.stats.ShadowRecord;
 import net.minecraft.world.entity.EntityType;
@@ -77,4 +78,33 @@ public class WarriorType {
             (record, level, owner) -> ShadowMageEntity.createFromRecord(record, level, owner),
             (original, owner) -> ShadowMageEntity.createFromMob(original, owner)
     );
+
+    public static final WarriorType HEALER = new WarriorType("HEALER",
+            ModEntities.SHADOW_HEALER,
+            (record, level, owner) -> ShadowTemplateEntity.createFromRecord(ShadowTemplateEntity.Kind.HEALER, record, level, owner),
+            (original, owner) -> ShadowTemplateEntity.createFromMob(ShadowTemplateEntity.Kind.HEALER, original, owner)
+    );
+
+    public static final WarriorType TANK = new WarriorType("TANK",
+            ModEntities.SHADOW_TANK,
+            (record, level, owner) -> ShadowTemplateEntity.createFromRecord(ShadowTemplateEntity.Kind.TANK, record, level, owner),
+            (original, owner) -> ShadowTemplateEntity.createFromMob(ShadowTemplateEntity.Kind.TANK, original, owner)
+    );
+
+    public static final WarriorType CRAFTSMAN = new WarriorType("CRAFTSMAN",
+            ModEntities.SHADOW_ARTISAN,
+            (record, level, owner) -> ShadowTemplateEntity.createFromRecord(ShadowTemplateEntity.Kind.ARTISAN, record, level, owner),
+            (original, owner) -> ShadowTemplateEntity.createFromMob(ShadowTemplateEntity.Kind.ARTISAN, original, owner)
+    );
+
+    /** Готовое тело класса; у воина без класса — тело мечника. */
+    public static WarriorType body(ShadowRole role) {
+        return switch (role) {
+            case MAGE -> MAGE;
+            case HEALER -> HEALER;
+            case TANK -> TANK;
+            case CRAFTSMAN -> CRAFTSMAN;
+            default -> WARRIOR;
+        };
+    }
 }

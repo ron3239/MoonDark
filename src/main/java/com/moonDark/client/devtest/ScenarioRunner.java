@@ -64,6 +64,8 @@ public final class ScenarioRunner {
             Map.entry("boss", BossScenario::build),
             Map.entry("travel", TravelScenario::build),
             Map.entry("model", ModelScenario::build),
+            Map.entry("mobs", MobsScenario::build),
+            Map.entry("sword", SwordScenario::build),
             Map.entry("edits", EditsScenario::build),
             Map.entry("effects", EffectsScenario::build),
             Map.entry("visual", VisualScenario::build),

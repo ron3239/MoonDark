@@ -154,6 +154,11 @@ public class ArenaRookEntity extends ArenaFigureEntity implements GeoEntity {
         }
     }
 
+    /** Скользит ли фигура сейчас (для анимаций). */
+    protected boolean isGliding() {
+        return this.entityData.get(IS_MOVING);
+    }
+
     private void killPlayerIfInRange(double radius) {
         if (level().isClientSide) return;
         var entities = this.level().getEntitiesOfClass(

@@ -1,7 +1,6 @@
 package com.moonDark.event;
 
 import com.moonDark.MoonDark;
-import com.moonDark.ability.EnergySphere.EnergySphereManager;
 import com.moonDark.command.DungeonCommand;
 import com.moonDark.command.MoonDarkCommand;
 import com.moonDark.command.ShadowStatsCommand;
@@ -93,6 +92,6 @@ public class CommonEvents {
             monarch.markClean();
         }
 
-        EnergySphereManager.getInstance().tick(player);
+        // Групповая ульта магов выключена: EnergySphereManager.getInstance().tick(player);
     }
 }

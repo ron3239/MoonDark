@@ -198,7 +198,20 @@ public final class StructureGameTests {
             tag.putString("Export", "");
             gate.edit(null, tag);
             hopper.clearContent();
-        }).thenIdle(30).thenExecute(() -> helper.assertTrue(hopper.isEmpty(), "Закрыли — больше не идёт")).thenSucceed();
+            // Алмаз — ресурс владений: его Врата берут из запаса ресурса, а не из товаров
+            storage.add(com.moonDark.domain.DomainResource.DIAMOND, 10, 100000);
+        }).thenIdle(30).thenExecute(() -> {
+            helper.assertTrue(hopper.isEmpty(), "Закрыли — больше не идёт");
+            for (String id : new String[]{"minecraft:emerald", "minecraft:gold_ingot", "minecraft:diamond", "minecraft:gold_ingot"}) {
+                CompoundTag tag = new CompoundTag();
+                tag.putString("Export", id);
+                gate.edit(null, tag);
+            }
+            helper.assertTrue(gate.exports().equals(java.util.List.of(Items.EMERALD, Items.DIAMOND)), "Повторный щелчок снимает выбор: " + gate.exports());
+        }).thenIdle(50).thenExecute(() -> {
+            int emeralds = hopper.countItem(Items.EMERALD), diamonds = hopper.countItem(Items.DIAMOND);
+            helper.assertTrue(emeralds >= 2 && diamonds >= 2 && Math.abs(emeralds - diamonds) <= 1, "Два предмета идут по очереди: " + emeralds + " и " + diamonds);
+        }).thenSucceed();
     }
 
     /** Воронка под Передатчиком третьей ступени вместо среднего камня: ступень на месте, берёт только из выхода. */

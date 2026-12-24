@@ -1,7 +1,7 @@
 package com.moonDark.dungeon;
 
 /**
- * Испытания данжа 40-го дня по порядку (геймкарта, раздел 5).
+ * Испытания данжа 20-го дня по порядку (геймкарта, раздел 5).
  */
 public enum DungeonTrial {
     /** Испытание 1: шахматная доска, стратегия. */
@@ -34,7 +34,7 @@ public enum DungeonTrial {
 
     /** Есть ли у испытания свой зал ({@link com.moonDark.dungeon.hall.TrialHalls}). */
     public boolean hasHall() {
-        return this == SHADOW || this == ECHO;
+        return this != CALCULATION;
     }
 
     public static DungeonTrial byId(String id) {

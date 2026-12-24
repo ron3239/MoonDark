@@ -56,6 +56,7 @@ final class ResearchPanel {
         }
         List<WarriorSkill> skills = new ArrayList<>();
         for (WarriorSkill s : WarriorSkill.values()) if (s.role == tab) skills.add(s);
+        skills.sort(java.util.Comparator.comparingInt(s -> s.level));
         int stateH = state.size() * 9 + (current != null ? 18 : 0);
         int h = 20 + stateH + 4 + 20 + 12 + 4 * ROW + 4;
         UiTheme.glass(g, x, y, W, h);
@@ -93,14 +94,21 @@ final class ResearchPanel {
 
         int ry = ty + 31;
         for (WarriorSkill skill : skills) {
-            boolean learned = stats.knows(skill), busy = skill == current;
-            boolean can = !learned && current == null && !b.workers.isEmpty() && pearls >= skill.pearls;
+            boolean learned = stats.knows(skill), busy = skill == current, open = b.level >= skill.level;
+            boolean can = !learned && open && current == null && !b.workers.isEmpty() && pearls >= skill.pearls;
             boolean hover = screen.hover(x + 4, ry, x + W - 4, ry + ROW - 2);
             g.fill(x + 4, ry, x + W - 4, ry + ROW - 2, busy ? 0xFF3A2468 : hover && can ? 0xFF583975 : 0xFF1C1430);
             int color = learned ? 0xFF95E8BA : can || busy ? 0xFFFFFFFF : 0xFF8F809E;
             g.drawString(font, skill.title(), x + 8, ry + 3, color);
             if (learned) {
                 g.drawString(font, "✓", x + W - 16, ry + 7, color);
+            } else if (!open && !busy) {
+                UiTheme.lock(g, x + W - 17, ry + 7);
+                g.pose().pushPose();
+                g.pose().translate(x + 8, ry + 13, 0);
+                g.pose().scale(0.8F, 0.8F, 1);
+                g.drawString(font, Component.translatable("research.moon_dark.level", skill.level), 0, 0, UiTheme.DIM);
+                g.pose().popPose();
             } else {
                 double speed = Math.max(1, b.workSpeed());
                 String time = "⌚ " + DomainScreen.duration((int) Math.ceil(skill.work() / speed));
@@ -119,6 +127,7 @@ final class ResearchPanel {
             UiTheme.gap(tip);
             if (learned) tip.add(Component.translatable("research.moon_dark.known").withStyle(ChatFormatting.GREEN));
             else if (busy) tip.add(Component.translatable("research.moon_dark.busy_this").withStyle(ChatFormatting.LIGHT_PURPLE));
+            else if (!open) tip.add(Component.translatable("research.moon_dark.level.tip", skill.level).withStyle(ChatFormatting.RED));
             else {
                 tip.add(Component.translatable("research.moon_dark.cost", skill.pearls).withStyle(pearls >= skill.pearls ? ChatFormatting.AQUA : ChatFormatting.RED));
                 if (b.workers.isEmpty()) tip.add(Component.translatable("research.moon_dark.worker").withStyle(ChatFormatting.RED));

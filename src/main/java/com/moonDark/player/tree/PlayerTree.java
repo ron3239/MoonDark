@@ -31,7 +31,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class PlayerTree {
 
     /**
-     * LOCKED — не изучены родители (у «Ауры» — не использован предмет), LEVEL — мал уровень,
+     * LOCKED — не изучены родители или узел ещё скрыт ({@link #visible}), LEVEL — мал уровень,
      * NO_POINTS — не хватает очков, AVAILABLE — можно изучить, LEARNED — изучен.
      */
     public enum State { LOCKED, LEVEL, NO_POINTS, AVAILABLE, LEARNED }
@@ -73,6 +73,11 @@ public final class PlayerTree {
         return Math.max(0, totalPoints(stats) - stats.getTreeSpent());
     }
 
+    /** Есть ли узел в дереве: «Аура» и всё, что от неё зависит, появляются вместе с ней. */
+    public static boolean visible(MonarchStats stats, PlayerTreeNode node) {
+        return node != PlayerTreeNode.AURA && !node.needsAura() || stats.hasNode(PlayerTreeNode.AURA);
+    }
+
     /** Открыт, когда изучены все родители. */
     public static boolean unlocked(MonarchStats stats, PlayerTreeNode node) {
         for (PlayerTreeNode parent : node.parents()) if (!stats.hasNode(parent)) return false;
@@ -81,7 +86,7 @@ public final class PlayerTree {
 
     public static State state(MonarchStats stats, PlayerTreeNode node) {
         if (stats.hasNode(node)) return State.LEARNED;
-        if (node == PlayerTreeNode.AURA || !unlocked(stats, node)) return State.LOCKED;
+        if (!visible(stats, node) || !unlocked(stats, node)) return State.LOCKED;
         if (stats.getLevel() < node.level()) return State.LEVEL;
         return freePoints(stats) >= node.cost() ? State.AVAILABLE : State.NO_POINTS;
     }

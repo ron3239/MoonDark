@@ -1,5 +1,7 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftMob;
+import com.moonDark.rift.RiftTheme;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityType;
@@ -25,7 +27,7 @@ import java.util.List;
  * {@link #LOCK_BEFORE} тиков до выстрела замирает — с неё можно уйти. Выстрел задевает всех на
  * линии до первой стены. Подошли вплотную — отходит.
  */
-public class Snayper extends CastellanConstruct {
+public class Snayper extends RiftMob {
 
     /** Зарядка, когда линия замирает, дальность, перезарядка, дистанции. TODO(balance) */
     static final int CHARGE = 40, LOCK_BEFORE = 12, COOLDOWN = 50;
@@ -43,6 +45,11 @@ public class Snayper extends CastellanConstruct {
                 .add(Attributes.MOVEMENT_SPEED, 0.25)
                 .add(Attributes.ARMOR, 2)
                 .add(Attributes.FOLLOW_RANGE, 40);
+    }
+
+    @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
     }
 
     @Override

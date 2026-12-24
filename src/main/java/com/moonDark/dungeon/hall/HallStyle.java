@@ -12,12 +12,12 @@ import net.minecraft.world.level.block.state.BlockState;
  * Как выглядят изменяемые элементы зала: двери, плиты, руны, факелы.
  * <p>
  * Логика испытания говорит «дверь a открыта», а стиль решает, какими блоками
- * это показать. Когда автор заменит залы структурами, внешний вид можно
- * поменять здесь, не трогая механику.
+ * это показать. Стены и пол залов из текстовых планов — тоже здесь: чёрный камень
+ * Чистилища со светящимся поясом, чёрно-фиолетовый пол и обломки фигур в пустоте вокруг.
  */
 public class HallStyle {
 
-    /** Стиль Чистилища по умолчанию (реквизит из раздела 12 геймкарты, пока ванильными блоками). */
+    /** Стиль Чистилища (реквизит из раздела 12 геймкарты). */
     public static final HallStyle PURGATORY = new HallStyle();
 
     /** Высота рунной двери, блоки. */
@@ -77,20 +77,55 @@ public class HallStyle {
         if (state.getBlock() instanceof DungeonTorchBlock) {
             level.setBlock(pos, state.setValue(DungeonTorchBlock.LIT, lit), Block.UPDATE_ALL);
         } else {
-            level.setBlock(pos, ModBlocks.FLAME.get().defaultBlockState().setValue(DungeonTorchBlock.LIT, lit),
-                    Block.UPDATE_ALL);
+            // Факел крепится к стене: смотрит от неё
+            net.minecraft.core.Direction facing = net.minecraft.core.Direction.NORTH;
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos back = pos.relative(side.getOpposite());
+                if (level.getBlockState(back).isFaceSturdy(level, back, side)) {
+                    facing = side;
+                    break;
+                }
+            }
+            level.setBlock(pos, ModBlocks.FLAME.get().defaultBlockState().setValue(DungeonTorchBlock.LIT, lit)
+                    .setValue(DungeonTorchBlock.FACING, facing), Block.UPDATE_ALL);
         }
     }
 
     // ===== Пол особых клеток (для залов, построенных кодом) =====
 
-    public BlockState wall() { return Blocks.DEEPSLATE_TILES.defaultBlockState(); }
-    public BlockState floor() { return Blocks.POLISHED_DEEPSLATE.defaultBlockState(); }
-    public BlockState foundation() { return Blocks.DEEPSLATE.defaultBlockState(); }
-    public BlockState trainingFloor() { return Blocks.POLISHED_BLACKSTONE.defaultBlockState(); }
-    public BlockState trapFloor() { return Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState(); }
-    public BlockState recordFloor() { return Blocks.LODESTONE.defaultBlockState(); }
-    public BlockState exitFloor() { return Blocks.END_STONE_BRICKS.defaultBlockState(); }
+    /** Кладка стены: цоколь, пояс рун на уровне глаз, светящийся венец; изредка трещина. */
+    public BlockState wall(int x, int y, int z, boolean pillar) {
+        if (pillar) return y == AsciiHall.WALL_HEIGHT + 2 ? PurgatoryKit.CRYSTAL : y == 1 || y == 5 ? PurgatoryKit.CHISELED : PurgatoryKit.PILLAR;
+        int h = (x * 73 ^ z * 151 ^ y * 37) & 31;
+        if (y == AsciiHall.WALL_HEIGHT) return PurgatoryKit.INLAY;
+        if (y == 1) return PurgatoryKit.STONE;
+        if (y == 3 && (x + z) % 5 == 0) return PurgatoryKit.CHISELED;
+        return h == 0 ? PurgatoryKit.CRACK : h < 6 ? PurgatoryKit.STONE : PurgatoryKit.BRICKS;
+    }
+
+    public BlockState floor(int x, int z) {
+        return (x + z) % 2 == 0 ? PurgatoryKit.TILES : PurgatoryKit.STONE;
+    }
+
+    /** Обломки фигур и глыбы в пустоте вокруг зала: на проходимость не влияют. */
+    public void scenery(ServerLevel level, BlockPos origin, int width, int depth) {
+        PurgatoryKit k = new PurgatoryKit(level, origin, width * 31L + depth);
+        k.figure(8, -4, -13, PurgatoryKit.ROOK, 1.0, 40, true);
+        k.figure(width - 10, -5, -13, PurgatoryKit.BISHOP, 1.0, 13, true);
+        k.figure(width / 2, -6, depth + 12, PurgatoryKit.QUEEN, 1.0, 40, true);
+        k.figure(width + 16, -5, depth / 2, PurgatoryKit.PAWN, 1.2, 40, true);
+        k.figure(-15, -5, depth / 2, PurgatoryKit.PAWN, 1.1, 11, true);
+        for (int i = 0; i < 10; i++) {
+            boolean north = i % 2 == 0;
+            k.debris(k.random().nextInt(width), 2 + k.random().nextInt(12), north ? -9 - k.random().nextInt(6) : depth + 8 + k.random().nextInt(6));
+        }
+    }
+
+    public BlockState foundation() { return PurgatoryKit.BRICKS; }
+    public BlockState trainingFloor() { return PurgatoryKit.INLAY; }
+    public BlockState trapFloor() { return Blocks.RED_NETHER_BRICKS.defaultBlockState(); }
+    public BlockState recordFloor() { return PurgatoryKit.CORE; }
+    public BlockState exitFloor() { return PurgatoryKit.LAMP; }
     public BlockState torchGateFloor() { return Blocks.GILDED_BLACKSTONE.defaultBlockState(); }
     /** Невидимый свет под потолком: в измерении данжа нет неба. */
     public BlockState light() { return Blocks.LIGHT.defaultBlockState(); }

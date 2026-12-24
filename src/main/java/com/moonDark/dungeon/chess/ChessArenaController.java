@@ -112,10 +112,6 @@ public class ChessArenaController {
     private void tickSelection(ServerPlayer player, ChessArenaData data) {
         int ticks = data.getSelectionTicks();
         int total = selectTicks();
-        int secondsLeft = Math.max(0, (total - ticks + 19) / 20);
-        String color = secondsLeft > 3 ? "§a" : secondsLeft > 1 ? "§e" : "§c";
-        player.displayClientMessage(Component.literal("⏱ " + color + secondsLeft + "с " + buildProgressBar(ticks, total)), true);
-
         updatePlayerCell(player, data);
         if (ticks % TELEGRAPH_INTERVAL == 0) {
             showTelegraph(player, data);
@@ -127,16 +123,6 @@ public class ChessArenaController {
             lockPlayer(player, data);
             movePieces(player, data);
         }
-    }
-
-    private String buildProgressBar(int current, int max) {
-        int totalBars = 10;
-        int filledBars = Math.min(totalBars, (int) ((float) current / max * totalBars));
-        StringBuilder bar = new StringBuilder("§7[");
-        for (int i = 0; i < totalBars; i++) {
-            bar.append(i < filledBars ? "§a█" : "§7░");
-        }
-        return bar.append("§7]").toString();
     }
 
     // ==================== РАУНД ====================
@@ -213,8 +199,7 @@ public class ChessArenaController {
             data.setArenaActive(false);
             arenaData.remove(player.getUUID());
             if (data.getMode() == ArenaMode.RAID) {
-                player.sendSystemMessage(Component.translatable("message.moon_dark.calculation.complete"));
-                // В данже 40-го дня победа открывает следующее испытание
+                // В данже 20-го дня победа открывает следующее испытание
                 DungeonManager.getInstance().onTrialCompleted(player, DungeonTrial.CALCULATION);
             } else {
                 player.sendSystemMessage(Component.translatable("message.moon_dark.calculation.farm_complete"));
@@ -394,9 +379,43 @@ public class ChessArenaController {
         }
     }
 
+    /**
+     * В данже опасные клетки видны на самом полу: путь — тёмно-красный, конечная клетка — ярко-красная
+     * с горящей серединой. На случайной местности (тренировка по команде) пол не трогаем — там частицы.
+     */
+    private void paintDanger(ServerLevel level, ChessArenaData data) {
+        java.util.Map<BlockPos, Boolean> cells = new HashMap<>();
+        for (ChessPieceData piece : data.getPieces()) {
+            for (BlockPos cell : piece.getDangerZone()) cells.merge(cell, cell.equals(piece.getTargetCell()), Boolean::logicalOr);
+        }
+        cells.forEach((cell, end) -> {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos pos = cell.offset(dx, -2, dz);
+                    var old = level.getBlockState(pos);
+                    if (old.isAir()) continue;
+                    boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                    var state = (end ? dx == 0 && dz == 0 ? Blocks.REDSTONE_BLOCK : edge ? Blocks.RED_CONCRETE : Blocks.RED_GLAZED_TERRACOTTA
+                            : edge ? Blocks.RED_NETHER_BRICKS : Blocks.RED_TERRACOTTA).defaultBlockState();
+                    data.getPainted().putIfAbsent(pos, old);
+                    level.setBlock(pos, state, 2);
+                }
+            }
+        });
+    }
+
+    private void clearPaint(ServerLevel level, ChessArenaData data) {
+        data.getPainted().forEach((pos, state) -> level.setBlock(pos, state, 2));
+        data.getPainted().clear();
+    }
+
     /** Красная разметка: путь и стартовая клетка — тонкая, конечная клетка — плотная. */
     private void showTelegraph(ServerPlayer player, ChessArenaData data) {
         ServerLevel level = arenaLevel(player, data);
+        if (data.getMode() == ArenaMode.RAID) {
+            if (data.getPainted().isEmpty()) paintDanger(level, data);
+            return;
+        }
         double spread = CELL_SIZE * 0.3;
         for (ChessPieceData piece : data.getPieces()) {
             BlockPos end = piece.getTargetCell();
@@ -451,6 +470,7 @@ public class ChessArenaController {
     }
 
     private void removeBarriers(ServerLevel level, ChessArenaData data) {
+        clearPaint(level, data);
         if (data.getPlaceBarriers() == null) return;
         for (BlockPos pos : data.getPlaceBarriers()) {
             if (level.getBlockState(pos).is(Blocks.BARRIER)) {
@@ -497,6 +517,14 @@ public class ChessArenaController {
             removeBarriers(level, data);
             removeAllPieces(level, data);
         }
+    }
+
+    /** Для HUD: раунд, всего раундов, остаток времени на выбор клетки в сотых. */
+    public int[] hud(ServerPlayer player) {
+        ChessArenaData data = arenaData.get(player.getUUID());
+        if (data == null) return new int[3];
+        int bar = data.isSelectionPhase() ? 100 - 100 * data.getSelectionTicks() / Math.max(1, selectTicks()) : 0;
+        return new int[]{Math.min(data.getCurrentWave(), ChessArenaData.RAID_TOTAL_WAVES), ChessArenaData.RAID_TOTAL_WAVES, Math.max(0, bar)};
     }
 
     public boolean isInArena(ServerPlayer player) {

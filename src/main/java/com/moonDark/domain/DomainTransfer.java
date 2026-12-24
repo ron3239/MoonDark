@@ -212,11 +212,10 @@ public final class DomainTransfer {
     }
 
     /**
-     * Выход Врат: взять со склада до {@code amount} выбранного предмета. Склад и плата меняются в том же
+     * Выход Врат: взять со склада до {@code amount} предмета, выбранного для изъятия. Склад и плата меняются в том же
      * такте, что и выдача; {@code simulate} — только посмотреть, сколько дадут.
      */
-    public static ItemStack gateOutput(com.moonDark.block.StorageGateBlockEntity gate, int amount, boolean simulate) {
-        Item item = gate.exported();
+    public static ItemStack gateOutput(com.moonDark.block.StorageGateBlockEntity gate, @Nullable Item item, int amount, boolean simulate) {
         if (item == null || amount <= 0 || !gate.formed() || !(gate.getLevel() instanceof ServerLevel level)) return ItemStack.EMPTY;
         DomainManager.Plot plot = plot(level.getServer(), gate.owner());
         if (plot == null) return ItemStack.EMPTY;

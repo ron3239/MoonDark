@@ -51,7 +51,7 @@ import java.util.UUID;
  * Временные комнаты разлома (этап 4.2, до наполнения тем в 4.3): подземелье строится кодом.
  * <p>
  * Цепочка вдоль +Z от площадки начала: коридор → комната → … → зал босса. Комнат с мобами
- * {@code roomsBase + глубина}; ворота выхода комнаты открываются, когда в ней не осталось мобов.
+ * {@code roomsMinimum + 1,5 × глубина}; ворота выхода комнаты открываются, когда в ней не осталось мобов.
  * Мобы появляются, когда участник входит в комнату; сила — по стадии и числу игроков на старте.
  * После смерти босса: общий сундук (лут-таблица по стадии, сундуков больше с глубиной),
  * Жемчужины Пустоты каждому Монарху лично, трещина выхода в зале и таймер до схлопывания.
@@ -95,12 +95,12 @@ public final class RiftDungeon {
         };
     }
 
-    /** Рядовые мобы темы: у Кастелана свои (этап 4.3, см. {@link #squad}), у остальных — ванильные заместители. */
+    /** Рядовые мобы темы; состав отряда — {@link #squad}. */
     static List<EntityType<? extends Mob>> mobs(RiftTheme theme) {
         return switch (theme) {
             case CASTELLAN -> List.of(com.moonDark.entity.ModEntities.KLINKOVIK.get(), com.moonDark.entity.ModEntities.TOPORNIK.get());
-            case ASKADAR -> List.of(EntityType.HUSK, EntityType.BLAZE, EntityType.PILLAGER);
-            case MALKHOR -> List.of(EntityType.SPIDER, EntityType.ENDERMITE, EntityType.WITCH);
+            case ASKADAR -> List.of(com.moonDark.entity.ModEntities.DRAKE_OHOTNIK.get(), com.moonDark.entity.ModEntities.ZVEZDNY_ZMEY.get());
+            case MALKHOR -> List.of(com.moonDark.entity.ModEntities.OSKOLOK_PESHKA.get(), com.moonDark.entity.ModEntities.SLEPOY_SLON.get());
         };
     }
 
@@ -108,13 +108,20 @@ public final class RiftDungeon {
      * Состав отряда комнаты. Кастелан (геймкарта, «Мобы Кастелана»): мобы собираются в связки —
      * клинковики и топорники давят числом (их на 3 больше обычного счёта: поодиночке слабые),
      * снайпер с 4 мобов (второй с 8), тяжёлый — ремонтный автомат или таран — с 5 мобов, чаще на
-     * глубине, второй тяжёлый с 9. Остальные темы — случайные заместители. TODO(balance)
+     * глубине, второй тяжёлый с 9. Аскадар: стая дрейков, змеи с 3 мобов, страж с 5. Малхор: пешки,
+     * слоны с 3, ладья с 5. TODO(balance)
      */
     public static List<EntityType<? extends Mob>> squad(RiftTheme theme, int count, int depth, RandomSource random) {
         List<EntityType<? extends Mob>> out = new ArrayList<>();
         if (theme != RiftTheme.CASTELLAN) {
-            List<EntityType<? extends Mob>> types = mobs(theme);
-            for (int i = 0; i < count; i++) out.add(types.get(random.nextInt(types.size())));
+            boolean dragons = theme == RiftTheme.ASKADAR;
+            EntityType<? extends Mob> heavy = dragons ? com.moonDark.entity.ModEntities.DRAKON_STRAZH.get() : com.moonDark.entity.ModEntities.PUSTAYA_LADYA.get();
+            EntityType<? extends Mob> special = dragons ? com.moonDark.entity.ModEntities.ZVEZDNY_ZMEY.get() : com.moonDark.entity.ModEntities.SLEPOY_SLON.get();
+            if (count >= 5 && random.nextFloat() < 0.35F + 0.08F * depth) out.add(heavy);
+            if (count >= 9 && random.nextFloat() < 0.4F) out.add(heavy);
+            int specials = count >= 8 ? 2 : count >= 3 ? 1 : 0;
+            for (int i = 0; i < specials; i++) out.add(special);
+            while (out.size() < count + 1) out.add(mobs(theme).getFirst());
             return out;
         }
         int total = count + 3;
@@ -134,20 +141,21 @@ public final class RiftDungeon {
         return out;
     }
 
-    /** Босс темы: у Кастелана — Командор-автомат или Страж Цитадели наугад (геймкарта); у прочих — заместители. */
+    /** Босс темы: у Кастелана — Командор-автомат или Страж Цитадели наугад (геймкарта); у Аскадара — Звёздный Старейшина, у Малхора — Безымянный ферзь (заглушка). */
     static EntityType<? extends Mob> boss(RiftTheme theme, RandomSource random) {
         return switch (theme) {
             case CASTELLAN -> random.nextBoolean() ? com.moonDark.entity.ModEntities.KOMANDOR_AVTOMAT.get()
                     : com.moonDark.entity.ModEntities.STRAZH_CITADELI.get();
-            case ASKADAR -> EntityType.RAVAGER;
-            case MALKHOR -> EntityType.EVOKER;
+            case ASKADAR -> com.moonDark.entity.ModEntities.ZVEZDNY_STAREJSHINA.get();
+            case MALKHOR -> com.moonDark.entity.ModEntities.BEZYMYANNY_FERZ.get();
         };
     }
 
     // ===== Раскладка =====
 
+    /** Боевых комнат до зала босса: основа из настроек и ещё по полторы на глубину. */
     public static int roomCount(int depth) {
-        return MoonDarkConfig.RIFT_ROOMS_BASE.get() + depth;
+        return MoonDarkConfig.RIFT_ROOMS_BASE.get() + (3 * depth + 1) / 2;
     }
 
     /** Помещения экземпляра по порядку постройки (сохраняются вместе с ним). */
@@ -271,6 +279,23 @@ public final class RiftDungeon {
         BoundingBox box = element.getBoundingBox(templates, at, net.minecraft.world.level.block.Rotation.NONE);
         element.place(templates, level, level.structureManager(), level.getChunkSource().getGenerator(), at, at, net.minecraft.world.level.block.Rotation.NONE,
                 BoundingBox.infinite(), level.random, net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING, false);
+        // Убранство — как в настоящей сборке: проходы и точки мобов берутся из чертежа
+        RiftRoom room = new RiftRoom(0, RiftRoom.Kind.COMBAT, box);
+        room.template = name;
+        boolean combat = false;
+        if (element instanceof net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement single) {
+            for (var info : single.getDataMarkers(templates, at, net.minecraft.world.level.block.Rotation.NONE, true)) {
+                String meta = info.nbt() == null ? "" : info.nbt().getString("metadata");
+                if (meta.equals("mob")) room.spawns.add(info.pos());
+                if (meta.equals("kind:combat")) combat = true;
+            }
+        }
+        List<RiftRoom.Gate> doors = new ArrayList<>();
+        for (var info : element.getShuffledJigsawBlocks(templates, at, net.minecraft.world.level.block.Rotation.NONE, level.random)) {
+            if (info.nbt() != null && info.nbt().getString("name").endsWith(":door")) doors.add(new RiftRoom.Gate(info.pos(), net.minecraft.world.level.block.JigsawBlock.getFrontFacing(info.state())));
+        }
+        if (combat) RiftDecor.decorate(level, theme, room, doors, true, level.random);
+        for (BlockPos chest : room.chests) level.setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, RiftDecor.awayFromWall(level, chest)), Block.UPDATE_ALL);
         return box;
     }
 
@@ -406,7 +431,7 @@ public final class RiftDungeon {
                     instance.cleared++;
                     gates(level, room, p, false);
                     for (RiftRoom.Gate gate : room.gates) com.moonDark.effects.MoonEffects.passageOpened(level, gate);
-                    if (room.kind == RiftRoom.Kind.VAULT && level.getDifficulty() != Difficulty.PEACEFUL) vaultChests(level, instance, room);
+                    if (level.getDifficulty() != Difficulty.PEACEFUL) roomChests(level, instance, room);
                     BlockPos at = room.gates.isEmpty() ? room.center() : room.gates.get(0).base();
                     level.playSound(null, at, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0F, 0.6F);
                     tell(server, instance, Component.translatable("message.moon_dark.rift.room_cleared"));
@@ -493,7 +518,7 @@ public final class RiftDungeon {
             Mob boss = spawn(level, instance, boss(instance.theme, random), at, true);
             if (boss != null) {
                 // Босс Цитадели воюет с залом: границы и метки появления — его арена
-                if (boss instanceof com.moonDark.rift.castellan.CastellanBoss castellan) castellan.setArena(room.box, room.spawns);
+                if (boss instanceof com.moonDark.rift.RiftBoss castellan) castellan.setArena(room.box, room.spawns);
                 instance.boss = boss.getUUID();
                 room.mobs.add(boss.getUUID());
                 boss.setCustomName(Component.translatable("rift.moon_dark.boss", boss.getType().getDescription()));
@@ -548,7 +573,7 @@ public final class RiftDungeon {
         mob.setPersistenceRequired();
         AttributeInstance health = mob.getAttribute(Attributes.MAX_HEALTH);
         // Боссы Цитадели со своим здоровьем — без множителя заместителей (только стадия и группа)
-        double mult = healthMultiplier(instance, boss && !(mob instanceof com.moonDark.rift.castellan.CastellanBoss));
+        double mult = healthMultiplier(instance, boss && !(mob instanceof com.moonDark.rift.RiftBoss));
         if (health != null && mult > 1) {
             health.addPermanentModifier(new AttributeModifier(HEALTH_ID, mult - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
@@ -596,30 +621,65 @@ public final class RiftDungeon {
         }
     }
 
-    private static ResourceKey<net.minecraft.world.level.storage.loot.LootTable> lootTable(RiftInstance instance) {
-        return ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "chests/rift/" + instance.stage.id()));
+    /** Чем набит сундук: у каждого вида своя лут-таблица на каждую стадию, у клада темы — ещё и на каждую тему. */
+    public enum Loot {
+        SUPPLIES, ARMS, ARCANE, RICHES, THEME;
+
+        /** Таблица вида для стадии {@code tier} (0…4). */
+        public ResourceKey<net.minecraft.world.level.storage.loot.LootTable> table(RiftTheme theme, int tier) {
+            String stage = RiftStage.byIndex(tier).id();
+            String name = this == THEME ? theme.id() : name().toLowerCase(java.util.Locale.ROOT);
+            return ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "chests/rift/" + stage + "/" + name));
+        }
     }
 
-    private static void chest(ServerLevel level, RiftInstance instance, BlockPos pos, Direction facing) {
+    /**
+     * Ступень добычи: стадия разлома, а каждая ступень глубины сверх первой даёт ещё 15% на содержимое
+     * следующей стадии. TODO(balance)
+     */
+    static int lootTier(RiftStage stage, int depth, RandomSource random) {
+        return Math.min(RiftStage.values().length - 1, stage.ordinal() + (random.nextFloat() < 0.15F * (depth - 1) ? 1 : 0));
+    }
+
+    private static void chest(ServerLevel level, RiftInstance instance, BlockPos pos, Direction facing, Loot loot) {
         level.setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing), Block.UPDATE_ALL);
-        if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) chest.setLootTable(lootTable(instance), level.random.nextLong());
+        if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
+            chest.setLootTable(loot.table(instance.theme, lootTier(instance.stage, instance.depth, level.random)), level.random.nextLong());
+        }
     }
 
-    /** Общий лут: сундуков 1 + (глубина − 1) / 2, содержимое — лут-таблица стадии из датапака. */
+    /** Виды сундуков вперемешку: рядом стоящие не повторяются. */
+    private static List<Loot> shuffledLoot(RandomSource random) {
+        List<Loot> kinds = new ArrayList<>(List.of(Loot.values()));
+        java.util.Collections.shuffle(kinds, new java.util.Random(random.nextLong()));
+        return kinds;
+    }
+
+    /** Общий лут босса: сундуков 1 + (глубина − 1) / 2; первый — всегда клад темы. */
     private static void placeChests(ServerLevel level, RiftInstance instance, RiftRoom room) {
         int chests = 1 + (instance.depth - 1) / 2;
+        List<Loot> kinds = shuffledLoot(level.random);
+        kinds.remove(Loot.THEME);
+        kinds.addFirst(Loot.THEME);
         if (!room.chests.isEmpty()) {
-            for (int i = 0; i < Math.min(chests, room.chests.size()); i++) chest(level, instance, room.chests.get(i), Direction.SOUTH);
+            for (int i = 0; i < Math.min(chests, room.chests.size()); i++) chest(level, instance, room.chests.get(i), Direction.SOUTH, kinds.get(i % kinds.size()));
             return;
         }
         for (int i = 0; i < chests; i++) {
-            chest(level, instance, room.center().offset((i - (chests - 1) / 2) * 2 - ((chests - 1) % 2), 0, -1), Direction.NORTH);
+            chest(level, instance, room.center().offset((i - (chests - 1) / 2) * 2 - ((chests - 1) % 2), 0, -1), Direction.NORTH, kinds.get(i % kinds.size()));
         }
     }
 
-    /** Сокровищница-ответвление: после зачистки — по сундуку на каждую метку. */
-    private static void vaultChests(ServerLevel level, RiftInstance instance, RiftRoom room) {
-        for (BlockPos pos : room.chests) chest(level, instance, pos, Direction.SOUTH);
+    /** Комната зачищена: по сундуку на каждую метку — в сокровищнице их два, в боевых комнатах бывает один. */
+    private static void roomChests(ServerLevel level, RiftInstance instance, RiftRoom room) {
+        List<Loot> kinds = shuffledLoot(level.random);
+        for (int i = 0; i < room.chests.size(); i++) {
+            BlockPos pos = room.chests.get(i);
+            if (!level.getBlockState(pos).isAir()) continue;
+            chest(level, instance, pos, RiftDecor.awayFromWall(level, pos), kinds.get(i % kinds.size()));
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 20, 0.4, 0.4, 0.4, 0.3);
+            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F, 0.8F);
+        }
     }
 
     /** Бросков — глубина, шанс растёт со стадией; минимум одна. */
@@ -666,7 +726,7 @@ public final class RiftDungeon {
                 BOSS_BARS.put(instance.id, bar);
             }
             bar.setProgress(boss.getHealth() / boss.getMaxHealth());
-            if (boss instanceof com.moonDark.rift.castellan.CastellanBoss castellan) {
+            if (boss instanceof com.moonDark.rift.RiftBoss castellan) {
                 bar.setName(Component.translatable("rift.moon_dark.boss_phase", boss.getDisplayName(), castellan.phase() + 1));
             }
             for (UUID uuid : instance.participants) {

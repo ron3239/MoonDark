@@ -31,7 +31,7 @@ public class ShadowAbilitiesSword {
         // Шанс по уровню Монарха (геймкарта: 0,2% → 97%), без счётчика неудач.
         // Чёрный список moon_dark:hack_blacklist и воины армии не взламываются
         if (!MonarchLeveling.canBeHacked(target)) return;
-        if (target instanceof com.moonDark.rift.castellan.CastellanBoss && hasOwnCopy(player, target)) return;
+        if (target instanceof com.moonDark.rift.RiftBoss && hasOwnCopy(player, target)) return;
         MonarchStats stats = MonarchManager.get(player);
         if (player.getRandom().nextDouble() < stats.getHackChance()) {
             transformToShadow(target, player);
@@ -80,7 +80,7 @@ public class ShadowAbilitiesSword {
                 com.moonDark.player.MonarchLeveling.isBoss(target));
         boolean boss = com.moonDark.player.MonarchLeveling.isBoss(target);
         com.moonDark.effects.MoonEffects.rise(shadow, !boss); // у босса свой громкий звук
-        if (shadow instanceof com.moonDark.rift.castellan.CastellanConstruct) com.moonDark.effects.MoonEffects.circuitWave(shadow);
+        if (shadow instanceof com.moonDark.rift.RiftMob) com.moonDark.effects.MoonEffects.circuitWave(shadow);
     }
 
     // ===== ОБМЕН МЕСТАМИ =====

@@ -1,47 +1,135 @@
 {
-  "credit": "Made with Blockbench",
-  "parent": "builtin/entity",
-  "texture_size": [
-    128,
-    128
-  ],
-  "textures": {
-    "1": "moon_dark:item/moondark_sword"
-  },
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "minecraft:builtin/entity",
   "display": {
-    "thirdperson_righthand": {
-      "rotation": [
-        -180,
-        -90,
-        -180
-      ],
-      "translation": [
-        0,
-        -6.75,
-        1
-      ],
-      "scale": [
-        0.6,
-        0.6,
-        0.6
-      ]
-    },
-    "firstperson_righthand": {
-      "rotation": [
-        0,
-        -90,
-        0
-      ],
-      "translation": [
-        0,
-        -3,
-        2.75
-      ],
-      "scale": [
-        0.3,
-        0.3,
-        0.3
-      ]
-    }
+   "thirdperson_righthand": {
+    "rotation": [
+     -180,
+     -90,
+     -180
+    ],
+    "translation": [
+     0,
+     -5.6,
+     1
+    ],
+    "scale": [
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   "thirdperson_lefthand": {
+    "rotation": [
+     -180,
+     -90,
+     -180
+    ],
+    "translation": [
+     0,
+     -5.6,
+     1
+    ],
+    "scale": [
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   "firstperson_righthand": {
+    "rotation": [
+     -180,
+     -62,
+     -180
+    ],
+    "translation": [
+     0,
+     -3.4,
+     0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "firstperson_lefthand": {
+    "rotation": [
+     -180,
+     -62,
+     -180
+    ],
+    "translation": [
+     0,
+     -3.4,
+     0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "head": {
+    "translation": [
+     0,
+     6,
+     0
+    ],
+    "scale": [
+     0.6,
+     0.6,
+     0.6
+    ]
+   }
   }
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "moon_dark:item/monarch_eclipse_icon"
+   }
+  },
+  "ground": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "moon_dark:item/monarch_eclipse_icon"
+   }
+  },
+  "fixed": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "moon_dark:item/monarch_eclipse_icon"
+   }
+  }
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "moon_dark:look": 0.1
+   },
+   "model": "moon_dark:item/monarch_crescent"
+  },
+  {
+   "predicate": {
+    "moon_dark:look": 0.2
+   },
+   "model": "moon_dark:item/monarch_shard"
+  },
+  {
+   "predicate": {
+    "moon_dark:look": 0.3
+   },
+   "model": "moon_dark:item/monarch_crown"
+  },
+  {
+   "predicate": {
+    "moon_dark:look": 0.4
+   },
+   "model": "moon_dark:item/monarch_classic"
+  }
+ ]
 }

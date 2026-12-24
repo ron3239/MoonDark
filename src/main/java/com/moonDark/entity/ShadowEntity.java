@@ -62,6 +62,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
     protected boolean isRangedAttacking = false;
 
     protected static final RawAnimation IDLE_ANIM = RawAnimation.begin().then("idle", Animation.LoopType.LOOP);
+    protected static final RawAnimation DEATH_ANIM = RawAnimation.begin().thenPlayAndHold("death");
     protected static final RawAnimation WALK_ANIM = RawAnimation.begin().then("walk", Animation.LoopType.LOOP);
 
     public ShadowEntity(EntityType<? extends ShadowEntity> type, Level level) {
@@ -71,8 +72,40 @@ public class ShadowEntity extends Monster implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        AnimationController<ShadowEntity> controller = new AnimationController<>(this, "controller", 0, this::predicate);
-        controllers.add(controller);
+        controllers.add(new AnimationController<ShadowEntity>(this, "controller", 4, state ->
+                isDeadOrDying() ? state.setAndContinue(DEATH_ANIM) : predicate(state)));
+        addReactions(controllers);
+    }
+
+    /** Вздрагивание от удара и разовые действия: запускаются с сервера и не мешают шагу. */
+    protected void addReactions(AnimatableManager.ControllerRegistrar controllers) {
+        AnimationController<ShadowEntity> hurt = new AnimationController<>(this, "hurt", 0, state -> PlayState.STOP);
+        hurt.triggerableAnim("hurt", RawAnimation.begin().thenPlay("hurt"));
+        controllers.add(hurt);
+        AnimationController<ShadowEntity> action = new AnimationController<>(this, "action", 2, state -> PlayState.STOP);
+        for (String name : actions()) action.triggerableAnim(name, RawAnimation.begin().thenPlay(name));
+        controllers.add(action);
+    }
+
+    /** Разовые анимации модели, кроме «hurt» и «death». */
+    protected java.util.List<String> actions() {
+        return java.util.List.of();
+    }
+
+    /** Сыграть разовую анимацию; если у модели её нет — ничего. */
+    public void play(String name) {
+        if (!level().isClientSide && actions().contains(name)) triggerAnim("action", name);
+    }
+
+    /** Удар в конце замаха ({@link com.moonDark.entity.ai.ShadowStrikeGoal}). */
+    public void strike(LivingEntity target) {
+        doHurtTarget(target);
+    }
+
+    @Override
+    protected void actuallyHurt(DamageSource source, float amount) {
+        super.actuallyHurt(source, amount);
+        if (!level().isClientSide && isAlive()) triggerAnim("hurt", "hurt");
     }
 
     protected <E extends ShadowEntity> PlayState predicate(final AnimationState<E> event) {
@@ -96,6 +129,7 @@ public class ShadowEntity extends Monster implements GeoEntity {
         if (!level().isClientSide && !armyGoalAdded) {
             armyGoalAdded = true;
             this.goalSelector.addGoal(1, new com.moonDark.army.ArmyOrderGoal(this));
+            com.moonDark.army.WarriorRoles.bind(this);
         }
         // Цель приказа «атаковать» побеждена — снова следовать
         if (!level().isClientSide && order == com.moonDark.army.ArmyOrder.ATTACK

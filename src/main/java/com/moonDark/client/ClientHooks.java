@@ -74,6 +74,17 @@ public final class ClientHooks {
         return trialPressure;
     }
 
+    /** HUD данжа, читает {@link DungeonHudOverlay}. */
+    private static com.moonDark.network.DungeonHudPacket dungeonHud = com.moonDark.network.DungeonHudPacket.NONE;
+
+    public static void setDungeonHud(com.moonDark.network.DungeonHudPacket hud) {
+        dungeonHud = hud;
+    }
+
+    public static com.moonDark.network.DungeonHudPacket dungeonHud() {
+        return dungeonHud;
+    }
+
     // ===== HUD Монарха: КД считаются локально от момента получения =====
     private static long hudReceivedAt;
     private static int hudAuraCooldown;
@@ -95,6 +106,19 @@ public final class ClientHooks {
     public static int hudAuraCooldown() { return Math.max(0, hudAuraCooldown - elapsed()); }
     public static int hudAmuletCooldown() { return Math.max(0, hudAmuletCooldown - elapsed()); }
     public static int hudFieldWarriors() { return hudFieldWarriors; }
+
+    /** Показывать или прятать ауру на моделях игроков (только вид); выбор пишется в клиентский конфиг. */
+    public static void toggleAuraLook() {
+        var option = com.moonDark.config.MoonDarkClientConfig.SHOW_AURA_LAYER;
+        boolean on = !com.moonDark.config.MoonDarkClientConfig.get(option);
+        option.set(on);
+        com.moonDark.config.MoonDarkClientConfig.SPEC.save();
+        Minecraft mc = Minecraft.getInstance();
+        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                on ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME : net.minecraft.sounds.SoundEvents.CANDLE_EXTINGUISH, on ? 1.0F : 0.8F));
+        if (mc.player != null) mc.player.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable("message.moon_dark.aura_look." + (on ? "on" : "off")), true);
+    }
 
     @Nullable
     public static Player getLocalPlayer() {

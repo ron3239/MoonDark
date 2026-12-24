@@ -1,0 +1,109 @@
+{
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "minecraft:builtin/entity",
+  "display": {
+   "thirdperson_righthand": {
+    "rotation": [
+     -180,
+     -90,
+     -180
+    ],
+    "translation": [
+     0,
+     -5.6,
+     1
+    ],
+    "scale": [
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   "thirdperson_lefthand": {
+    "rotation": [
+     -180,
+     -90,
+     -180
+    ],
+    "translation": [
+     0,
+     -5.6,
+     1
+    ],
+    "scale": [
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   "firstperson_righthand": {
+    "rotation": [
+     -180,
+     -62,
+     -180
+    ],
+    "translation": [
+     0,
+     -3.4,
+     0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "firstperson_lefthand": {
+    "rotation": [
+     -180,
+     -62,
+     -180
+    ],
+    "translation": [
+     0,
+     -3.4,
+     0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "head": {
+    "translation": [
+     0,
+     6,
+     0
+    ],
+    "scale": [
+     0.6,
+     0.6,
+     0.6
+    ]
+   }
+  }
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "moon_dark:item/monarch_shard_icon"
+   }
+  },
+  "ground": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "moon_dark:item/monarch_shard_icon"
+   }
+  },
+  "fixed": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "moon_dark:item/monarch_shard_icon"
+   }
+  }
+ }
+}

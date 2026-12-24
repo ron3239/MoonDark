@@ -71,6 +71,13 @@ public final class UiTheme {
         g.drawString(font, s, x + 6, y + 2, TITLE, false);
     }
 
+    /** Маленький замок 7 × 8: закрыто до следующего уровня. */
+    public static void lock(GuiGraphics g, int x, int y) {
+        g.renderOutline(x + 1, y, 5, 5, DIM);
+        g.fill(x, y + 3, x + 7, y + 8, DIM);
+        g.fill(x + 3, y + 5, x + 4, y + 7, DEEP);
+    }
+
     public static void slot(GuiGraphics g, int x, int y) {
         g.fill(x - 1, y - 1, x + 17, y + 17, SLOT_EDGE);
         g.fill(x, y, x + 16, y + 16, SLOT);

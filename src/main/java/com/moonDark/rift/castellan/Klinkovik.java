@@ -1,5 +1,7 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftMob;
+import com.moonDark.rift.RiftTheme;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +19,7 @@ import java.util.List;
  * больше — держат строй, меньше урона спереди). Строй: если рядом ещё двое своих клинковиков,
  * удар спереди ослаблен, стоящий клинковик выставляет клинок.
  */
-public class Klinkovik extends CastellanConstruct {
+public class Klinkovik extends RiftMob {
 
     /** Радиус строя и сколько ещё своих нужно рядом (вместе с ним — трое). */
     static final double FORMATION_RADIUS = 4.0;
@@ -39,6 +41,11 @@ public class Klinkovik extends CastellanConstruct {
                 .add(Attributes.MOVEMENT_SPEED, 0.27)
                 .add(Attributes.ARMOR, 4)
                 .add(Attributes.FOLLOW_RANGE, 32);
+    }
+
+    @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
     }
 
     @Override

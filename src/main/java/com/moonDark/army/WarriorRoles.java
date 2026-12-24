@@ -51,8 +51,8 @@ public final class WarriorRoles {
         return Warriors.role(warrior) == ShadowRole.TANK;
     }
 
-    /** Цели и свойства класса; вызывается из {@link ShadowConversion#bindAi} при каждом появлении. */
-    static void bind(Mob mob) {
+    /** Цели и свойства класса; вызывается при каждом появлении: у оригиналов — из {@link ShadowConversion#bindAi}, у шаблонов — из первого тика. */
+    public static void bind(Mob mob) {
         ShadowRole role = Warriors.role(mob);
         AttributeInstance knockback = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
         if (knockback != null) {
@@ -86,6 +86,7 @@ public final class WarriorRoles {
     public static float heal(Mob healer, LivingEntity target) {
         float amount = (float) Math.max(1.0, target.getMaxHealth() * MoonDarkConfig.HEALER_HEAL_FRACTION.get());
         target.heal(amount);
+        if (healer instanceof com.moonDark.entity.ShadowEntity template) template.play("heal");
         if (healer.level() instanceof ServerLevel level) {
             thread(level, healer, target);
             level.playSound(null, target.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.8F, 1.4F);

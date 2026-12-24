@@ -555,7 +555,7 @@ public class ShadowArmy {
     private static void vanish(Mob warrior) {
         if (warrior.level() instanceof net.minecraft.server.level.ServerLevel level) {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, warrior.getX(), warrior.getY() + warrior.getBbHeight() / 2,
-                    warrior.getZ(), 20, warrior.getBbWidth() / 2, warrior.getBbHeight() / 3, warrior.getBbWidth() / 2, 0.02);
+                    warrior.getZ(), 5, warrior.getBbWidth() / 2, warrior.getBbHeight() / 3, warrior.getBbWidth() / 2, 0.02);
         }
         warrior.discard();
     }

@@ -64,7 +64,7 @@ public final class MoonDarkConfig {
     public static final ModConfigSpec.DoubleValue SWORD_BONUS_PER_LEVEL;
     public static final ModConfigSpec.DoubleValue SWORD_NIGHT_BONUS;
 
-    // ===== Данж 40-го дня =====
+    // ===== Данж 20-го дня =====
     public static final ModConfigSpec.IntValue DREAM_DAY;
     public static final ModConfigSpec.IntValue FAIL_ROLLBACK_DAYS;
     public static final ModConfigSpec.IntValue TRIAL_START_DELAY_TICKS;
@@ -226,10 +226,10 @@ public final class MoonDarkConfig {
         b.pop();
         b.pop();
 
-        b.comment("Данж 40-го дня (Чистилище Малхора)").push("dungeon");
+        b.comment("Данж 20-го дня (Чистилище Малхора)").push("dungeon");
         DREAM_DAY = b
                 .comment("С какого личного дня Пыль Малхора открывает Чистилище во сне")
-                .defineInRange("dreamDay", 40, 1, 1000);
+                .defineInRange("purgatoryDay", 20, 1, 1000);
         FAIL_ROLLBACK_DAYS = b
                 .comment("На сколько дней откатывается счётчик, когда погасли все три факела. TODO(balance)")
                 .defineInRange("failRollbackDays", 10, 0, 1000);
@@ -338,8 +338,8 @@ public final class MoonDarkConfig {
                 .defineInRange("bedDistance", 100, 0, 10000);
         b.comment("Подземелье внутри (этап 4.2): комнаты, сила мобов, босс, награда").push("dungeon");
         RIFT_ROOMS_BASE = b
-                .comment("Комнат с мобами = это число + глубина; затем зал босса. TODO(balance)")
-                .defineInRange("roomsBase", 1, 0, 20);
+                .comment("Комнат с мобами = это число + 1,5 × глубина; затем зал босса. TODO(balance)")
+                .defineInRange("roomsMinimum", 4, 0, 20);
         RIFT_MOBS_PER_ROOM = b
                 .comment("Мобов в комнате при одном игроке (+половина глубины, +2 за каждого игрока сверх первого). TODO(balance)")
                 .defineInRange("mobsPerRoom", 3, 1, 30);

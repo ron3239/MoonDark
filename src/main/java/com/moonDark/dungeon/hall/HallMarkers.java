@@ -21,6 +21,9 @@ public final class HallMarkers {
     /** Выход: игрок, дошедший сюда, проходит испытание. */
     public static final String EXIT = "exit";
 
+    /** Алтарь с мечом: подойти — и данж пройден. */
+    public static final String ALTAR = "altar";
+
     // ===== «Тень» =====
     /** Рунный механизм с лучом: постоять рядом ~2 с. */
     public static final String RUNE = "rune";

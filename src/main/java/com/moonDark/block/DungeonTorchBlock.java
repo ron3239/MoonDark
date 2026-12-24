@@ -19,6 +19,10 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 public class DungeonTorchBlock extends Block {
 
+    /** Пламя Чистилища: от светло-фиолетового к чёрно-лиловому. */
+    private static final net.minecraft.core.particles.DustColorTransitionOptions FIRE = new net.minecraft.core.particles.DustColorTransitionOptions(
+            new org.joml.Vector3f(0.86F, 0.55F, 1.0F), new org.joml.Vector3f(0.30F, 0.05F, 0.55F), 1.1F);
+
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
@@ -93,73 +97,13 @@ public class DungeonTorchBlock extends Block {
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!state.getValue(LIT)) return;
 
-        double baseX = pos.getX() + 0.5;
-        double baseY = pos.getY() + 1.0;
-        double baseZ = pos.getZ() + 0.6875;
-
-        // ===== 1. ЯДРО ОГНЯ (1-2 статичные частицы) =====
-        // Остаются на месте, создают основу
-        for (int i = 0; i < 2; i++) {
-            level.addParticle(
-                    ParticleTypes.FLAME,
-                    baseX + (random.nextDouble() - 0.5) * 0.1,
-                    baseY + random.nextDouble() * 0.1,
-                    baseZ + (random.nextDouble() - 0.5) * 0.1,
-                    0, 0, 0  // ← Нет движения
-            );
+        // Чаша смещена к стене, на которой висит факел
+        Direction facing = state.getValue(FACING);
+        double x = pos.getX() + 0.5 - facing.getStepX() * 0.1875, y = pos.getY() + 1.1, z = pos.getZ() + 0.5 - facing.getStepZ() * 0.1875;
+        for (int i = 0; i < 3; i++) {
+            level.addParticle(FIRE, x + (random.nextDouble() - 0.5) * 0.18, y + random.nextDouble() * 0.45, z + (random.nextDouble() - 0.5) * 0.18, 0, 0.04, 0);
         }
-
-        // ===== 2. ЯЗЫКИ ПЛАМЕНИ (поднимаются вверх) =====
-        // 3-4 частицы летят вверх с разной скоростью
-        for (int i = 0; i < 4; i++) {
-            level.addParticle(
-                    ParticleTypes.FLAME,
-                    baseX + (random.nextDouble() - 0.5) * 0.15,
-                    baseY + random.nextDouble() * 0.1,
-                    baseZ + (random.nextDouble() - 0.5) * 0.15,
-                    (random.nextDouble() - 0.5) * 0.02,
-                    0.06 + random.nextDouble() * 0.04,  // ← Летят вверх
-                    (random.nextDouble() - 0.5) * 0.02
-            );
-        }
-
-        // ===== 3. ИСКРЫ (быстро летят вверх) =====
-        for (int i = 0; i < 2; i++) {
-            level.addParticle(
-                    ParticleTypes.SMALL_FLAME,
-                    baseX + (random.nextDouble() - 0.5) * 0.1,
-                    baseY + 0.1 + random.nextDouble() * 0.1,
-                    baseZ + (random.nextDouble() - 0.5) * 0.1,
-                    (random.nextDouble() - 0.5) * 0.03,
-                    0.08 + random.nextDouble() * 0.04,
-                    (random.nextDouble() - 0.5) * 0.03
-            );
-        }
-
-        // ===== 4. ДЫМ (завершение) =====
-        if (level.getGameTime() % 2 == 0) {
-            level.addParticle(
-                    ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                    baseX + (random.nextDouble() - 0.5) * 0.05,
-                    baseY + 0.3 + random.nextDouble() * 0.3,
-                    baseZ + (random.nextDouble() - 0.5) * 0.05,
-                    0.0,
-                    0.02 + random.nextDouble() * 0.01,
-                    0.0
-            );
-        }
-
-        // ===== 5. ФИОЛЕТОВОЕ СВЕЧЕНИЕ (эффект магии) =====
-        if (level.getGameTime() % 3 == 0) {
-            level.addParticle(
-                    ParticleTypes.ENCHANT,
-                    baseX + (random.nextDouble() - 0.5) * 0.2,
-                    baseY + random.nextDouble() * 0.2,
-                    baseZ + (random.nextDouble() - 0.5) * 0.2,
-                    (random.nextDouble() - 0.5) * 0.01,
-                    0.01 + random.nextDouble() * 0.01,
-                    (random.nextDouble() - 0.5) * 0.01
-            );
-        }
+        if (random.nextInt(3) == 0) level.addParticle(ParticleTypes.WITCH, x, y + 0.3, z, 0, 0.03, 0);
+        if (random.nextInt(8) == 0) level.addParticle(ParticleTypes.SMOKE, x, y + 0.5, z, 0, 0.02, 0);
     }
 }

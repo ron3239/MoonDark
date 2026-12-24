@@ -27,9 +27,12 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
     private String ownerName = "";
     private int prepaid;
     private boolean formed;
-    /** Предмет, который ядро отдаёт воронке снизу (или трубе); null — выход закрыт. */
-    @Nullable
-    private net.minecraft.world.item.Item exported;
+    /** Сколько разных предметов можно выбрать для изъятия. */
+    public static final int MAX_EXPORTS = 27;
+    /** Предметы, которые ядро отдаёт воронке снизу (или трубе), в порядке выбора; пусто — выход закрыт. */
+    private final java.util.List<net.minecraft.world.item.Item> exports = new java.util.ArrayList<>();
+    /** С какого предмета начнёт следующая выдача: выбранные отдаются по очереди. */
+    private int turn;
     private long budgetTick;
     private int budget;
     /** Клиент: проявление пелены 0…1. */
@@ -42,7 +45,7 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
     public static void tick(Level level, BlockPos pos, BlockState state, StorageGateBlockEntity be) {
         if (level.isClientSide) {
             be.veilOld = be.veil;
-            be.veil = Math.max(0, Math.min(1, be.veil + (be.formed ? 0.05F : -0.1F)));
+            be.veil = Math.max(0, Math.min(1, be.veil + (be.formed ? 0.03F : -0.06F)));
             if (be.formed && level.random.nextInt(4) == 0) {
                 Direction right = be.facing().getClockWise();
                 double along = (level.random.nextDouble() - 0.5) * 2.8;
@@ -97,9 +100,12 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
     @Override
     public void edit(net.minecraft.server.level.ServerPlayer player, CompoundTag tag) {
         if (tag.contains("Export")) {
-            var id = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("Export"));
-            var item = id == null ? net.minecraft.world.item.Items.AIR : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id);
-            exported = item == net.minecraft.world.item.Items.AIR ? null : item;
+            // Щелчок по предмету: выбран — снять, не выбран — добавить; пустая строка — снять все
+            if (tag.getString("Export").isEmpty()) exports.clear();
+            else {
+                var item = item(tag.getString("Export"));
+                if (item != null && !exports.remove(item) && exports.size() < MAX_EXPORTS) exports.add(item);
+            }
             sync();
             return;
         }
@@ -114,16 +120,20 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
 
     // ===== Выход для воронки =====
 
-    /** Выход ядра: отдаёт выбранный в окне ресурс прямо со склада владельца, по обычной плате. Вставить ничего нельзя. */
+    /**
+     * Выход ядра: отдаёт выбранные в окне предметы прямо со склада владельца, по обычной плате. Ячейка — один
+     * выбранный предмет; порядок ячеек сдвигается после каждой выдачи, поэтому воронка берёт все по очереди.
+     * Вставить ничего нельзя.
+     */
     private final net.neoforged.neoforge.items.IItemHandler output = new net.neoforged.neoforge.items.IItemHandler() {
         @Override
         public int getSlots() {
-            return 1;
+            return Math.max(1, exports.size());
         }
 
         @Override
         public net.minecraft.world.item.ItemStack getStackInSlot(int slot) {
-            return DomainTransfer.gateOutput(StorageGateBlockEntity.this, 64, true);
+            return DomainTransfer.gateOutput(StorageGateBlockEntity.this, at(slot), 64, true);
         }
 
         @Override
@@ -133,7 +143,9 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
 
         @Override
         public net.minecraft.world.item.ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return DomainTransfer.gateOutput(StorageGateBlockEntity.this, amount, simulate);
+            var out = DomainTransfer.gateOutput(StorageGateBlockEntity.this, at(slot), amount, simulate);
+            if (!simulate && !out.isEmpty()) turn = (turn + slot + 1) % exports.size();
+            return out;
         }
 
         @Override
@@ -152,8 +164,20 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
     }
 
     @Nullable
-    public net.minecraft.world.item.Item exported() {
-        return exported;
+    private net.minecraft.world.item.Item at(int slot) {
+        return slot < 0 || slot >= exports.size() ? null : exports.get((turn + slot) % exports.size());
+    }
+
+    /** Выбранные для изъятия предметы. */
+    public java.util.List<net.minecraft.world.item.Item> exports() {
+        return java.util.Collections.unmodifiableList(exports);
+    }
+
+    @Nullable
+    private static net.minecraft.world.item.Item item(String name) {
+        var id = net.minecraft.resources.ResourceLocation.tryParse(name);
+        return id == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
     }
 
     /** Сколько ещё можно отдать сейчас: не больше {@link DomainTransfer#GATE_RATE} за полсекунды, как у полного Алтаря. */
@@ -182,7 +206,9 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
         tag.putString("OwnerName", ownerName);
         tag.putInt("Prepaid", prepaid);
         tag.putBoolean("Formed", formed);
-        if (exported != null) tag.putString("Export", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(exported).toString());
+        var list = new net.minecraft.nbt.ListTag();
+        for (var item : exports) list.add(net.minecraft.nbt.StringTag.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString()));
+        tag.put("Exports", list);
     }
 
     @Override
@@ -192,9 +218,13 @@ public class StorageGateBlockEntity extends BlockEntity implements DomainTransfe
         ownerName = tag.getString("OwnerName");
         prepaid = tag.getInt("Prepaid");
         formed = tag.getBoolean("Formed");
-        var id = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("Export"));
-        exported = !tag.contains("Export") || id == null ? null
-                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        exports.clear();
+        var list = tag.getList("Exports", net.minecraft.nbt.Tag.TAG_STRING);
+        if (tag.contains("Export")) list.add(net.minecraft.nbt.StringTag.valueOf(tag.getString("Export"))); // старое сохранение: один предмет
+        for (int i = 0; i < list.size(); i++) {
+            var item = item(list.getString(i));
+            if (item != null && !exports.contains(item)) exports.add(item);
+        }
     }
 
     @Override

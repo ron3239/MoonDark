@@ -508,9 +508,13 @@ public final class DomainLogic {
         return def == null ? 0 : def.stat(key);
     }
 
-    /** Алтарь Возврата: доля, на которую короче перезарядка воинов; работает только с магом. */
+    /** Доля силы Алтаря Возврата, когда среди рабочих нет мага. TODO(balance) */
+    public static final double ALTAR_WITHOUT_MAGE = 0.5;
+
+    /** Алтарь Возврата: доля, на которую короче перезарядка воинов. Работает с любым воином, с магом — вдвое сильнее. */
     public static double altarReduction(Player player) {
-        return stat(player, BuildingType.ALTAR, "cooldown_reduction", ShadowRole.MAGE);
+        Building b = working(plotOf(player), BuildingType.ALTAR);
+        return stat(player, BuildingType.ALTAR, "cooldown_reduction", null) * (b != null && b.hasRole(ShadowRole.MAGE) ? 1 : ALTAR_WITHOUT_MAGE);
     }
 
     /** Кузня: прибавка брони воинов (доля). */

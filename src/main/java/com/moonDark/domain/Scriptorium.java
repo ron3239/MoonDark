@@ -39,6 +39,7 @@ public final class Scriptorium {
         if (b == null || skill == null) return Component.translatable("research.moon_dark.invalid");
         if (MonarchManager.get(player).knows(skill) || plot.researched.contains(skill.id))
             return Component.translatable("research.moon_dark.known");
+        if (b.level < skill.level) return Component.translatable("research.moon_dark.level", skill.level);
         if (!b.transmuteTarget.isEmpty()) return Component.translatable("research.moon_dark.busy");
         for (Building other : plot.buildings.values()) {
             if (other.type == BuildingType.SCRIPTORIUM && other.transmuteTarget.equals(skill.id))

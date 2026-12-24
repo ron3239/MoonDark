@@ -9,15 +9,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
 
 /**
  * Теневой воин ближнего боя.
@@ -67,7 +64,7 @@ public class ShadowWarriorEntity extends ShadowEntity {
         this.targetSelector.addGoal(4, new HurtByTargetGoal(this).setAlertOthers());
 
         // Поведение
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2, true));
+        this.goalSelector.addGoal(2, new com.moonDark.entity.ai.ShadowStrikeGoal(this, 1.2, 0.9, 7, 20, "attack", "attack2"));
         this.goalSelector.addGoal(3, new FloatGoal(this));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0f));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -78,13 +75,8 @@ public class ShadowWarriorEntity extends ShadowEntity {
     // ============================================================
 
     @Override
-    protected <E extends ShadowEntity> PlayState predicate(final AnimationState<E> event) {
-        if (event.isMoving()) {
-            event.getController().setAnimation(WALK_ANIM);
-            return PlayState.CONTINUE;
-        }
-        event.getController().setAnimation(IDLE_ANIM);
-        return PlayState.CONTINUE;
+    protected java.util.List<String> actions() {
+        return java.util.List.of("attack", "attack2");
     }
 
     // ============================================================

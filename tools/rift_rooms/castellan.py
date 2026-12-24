@@ -4,7 +4,7 @@
 """
 import math
 
-from lib import CHAIN, Template as Base, Theme, build, pillar_state, slab as _slab, stairs
+from lib import CHAIN, Template as Base, Theme, build, pillar_state, slab as _slab, stairs, wild
 
 # Палитра темы (геймкарта: «Кастелан (Цитадель) — белый мрамор, золото, синие светящиеся схемы»)
 F = "moon_dark:citadel_tiles"
@@ -410,6 +410,29 @@ def gear_hall():
     return t
 
 
+def garden(name, w, h, d, cells, doors, points):
+    """Зимний сад Цитадели: та же отделка по линейке, а растёт и стоит в нём каждый раз разное (rift/RiftDecor)."""
+    t = Template(name, w, h, d, "combat")
+    t.cells(cells, 0, h - 1)
+    lantern_ceiling(t, h - 1)
+    return wild(t, None, doors, None, points)
+
+
+def wild_small():
+    cells = [(x, z) for x in range(1, 28) for z in range(1, 26) if not (min(x, 28 - x) < 4 and min(z, 26 - z) < 4)]
+    return garden("wild_small", 29, 13, 27, cells, [(14, 1, 26, "south"), (0, 1, 13, "west"), (28, 1, 13, "east")], 10)
+
+
+def wild_large():
+    cells = [(x, z) for x in range(1, 40) for z in range(1, 36) if 8 < x < 32 or 7 < z < 29]
+    return garden("wild_large", 41, 16, 37, cells, [(20, 1, 0, "north"), (20, 1, 36, "south"), (0, 1, 18, "west"), (40, 1, 18, "east")], 14)
+
+
+def wild_long():
+    cells = [(x, z) for x in range(1, 26) for z in range(1, 42) if 4 < x < 22 or z % 14 > 5]
+    return garden("wild_long", 27, 14, 43, cells, [(13, 1, 0, "north"), (13, 1, 42, "south")], 12)
+
+
 def vault():
     t = Template("vault", 13, 9, 13, "vault")
     t.box(1, 1, 11, 11, 0, 8, wall=W)
@@ -585,7 +608,8 @@ def corridor_bridge():
 
 
 # Зал босса — не в пуле комнат: код пристыковывает его к самому дальнему свободному проходу коридора
-ROOMS = [(hall_great, 3), (arena_pit, 2), (gallery, 3), (tower_shaft, 2), (forge_l, 3), (crossroads, 2), (gear_hall, 3), (vault, 2)]
+ROOMS = [(hall_great, 3), (arena_pit, 2), (gallery, 3), (tower_shaft, 2), (forge_l, 3), (crossroads, 2), (gear_hall, 3), (vault, 2),
+         (wild_small, 5), (wild_large, 5), (wild_long, 4)]
 CORRIDORS = [(corridor_straight, 4), (corridor_long, 2), (corridor_l, 3), (corridor_t, 2), (corridor_cross, 1),
              (corridor_stairs, 2), (corridor_bridge, 2)]
 

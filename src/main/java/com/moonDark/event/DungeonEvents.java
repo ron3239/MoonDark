@@ -10,7 +10,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * События данжа 40-го дня: смерть гасит факел, возрождение возвращает к испытанию,
+ * События данжа 20-го дня: смерть гасит факел, возрождение возвращает к испытанию,
  * вход в игру продолжает прохождение, тик отключает голод и запускает испытания.
  */
 @EventBusSubscriber(modid = MoonDark.MOD_ID)

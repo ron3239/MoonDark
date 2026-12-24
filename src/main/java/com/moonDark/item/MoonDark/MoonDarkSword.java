@@ -106,10 +106,10 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         ShadowAbilitiesSword.onKill(player, target);
     }
 
-    // ===== АНИМАЦИЯ УДЕРЖАНИЯ (КАК ЛУК) =====
+    // ===== УДЕРЖАНИЕ ПКМ: позу руки ведёт client/sword/SwordMotion =====
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.BOW;
+        return UseAnim.NONE;
     }
 
     @Override
@@ -170,6 +170,10 @@ public class MoonDarkSword extends SwordItem implements GeoItem {
         if (nightBonus() > 0) {
             tooltipComponents.add(Component.literal("  §c● §e+" + String.format("%.0f", nightBonus()) + " урона в ночное время"));
         }
+        tooltipComponents.add(Component.literal(""));
+        tooltipComponents.add(Component.translatable("item.moon_dark.moondark_sword.look", SwordLook.of(stack).title().copy().withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE))
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        tooltipComponents.add(Component.translatable("item.moon_dark.moondark_sword.look.how").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
 
 
     }

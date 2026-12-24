@@ -3,22 +3,25 @@ package com.moonDark.dungeon;
 import com.moonDark.MoonDark;
 import com.moonDark.attachment.DreamData;
 import com.moonDark.attachment.ModAttachments;
-import com.moonDark.block.DungeonTorchBlock;
-import com.moonDark.block.ModBlocks;
 import com.moonDark.config.MoonDarkConfig;
 import com.moonDark.dungeon.chess.ArenaMode;
 import com.moonDark.dungeon.chess.ChessArenaController;
 import com.moonDark.dungeon.hall.HallLayout;
+import com.moonDark.dungeon.hall.PurgatoryArena;
 import com.moonDark.dungeon.hall.TrialHalls;
+import com.moonDark.dungeon.trial.AltarTrial;
 import com.moonDark.dungeon.trial.EchoTrial;
 import com.moonDark.dungeon.trial.ShadowTrial;
 import com.moonDark.item.Items;
+import com.moonDark.network.DungeonHudPacket;
 import com.moonDark.playerclass.PlayerClass;
 import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.world.ModDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -26,13 +29,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -40,9 +38,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Данж 40-го дня — Чистилище Малхора (геймкарта, раздел 5).
+ * Данж 20-го дня — Чистилище Малхора (геймкарта, раздел 5).
  * <p>
- * Путь: Пыль Малхора → сон на 40-й день и позже → Чистилище без вещей → испытания
+ * Путь: Пыль Малхора → сон на 20-й день и позже → Чистилище без вещей → испытания
  * «Расчёт», «Тень», «Эхо» → Алтарь → меч и класс Монарха.
  * Каждая смерть гасит факел; погасли все три — игрок возвращается в мир, вещи
  * возвращаются, счётчик дней откатывается.
@@ -54,28 +52,23 @@ public class DungeonManager {
 
     private static final DungeonManager INSTANCE = new DungeonManager();
 
-    /** Структура Чистилища, ставится заново при каждом входе. */
-    private static final ResourceLocation STRUCTURE = ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "test_table");
-    /** Высота, на которой ставится структура. */
+    /** Высота пола арены. */
     private static final int ORIGIN_Y = 99;
 
-    // Смещения от начала структуры (совпадают с прежними фиксированными координатами при начале 0, 99, 0)
-    private static final BlockPos SPAWN_OFFSET = new BlockPos(4, 2, 21);
+    // Смещения от начала экземпляра, см. PurgatoryArena
+    private static final BlockPos SPAWN_OFFSET = new BlockPos(4, 1, 21);
     private static final float SPAWN_YAW = -90;
-    private static final BlockPos[] TORCH_OFFSETS = {
-            new BlockPos(-2, 1, -2),
-            new BlockPos(2, 1, -2),
-            new BlockPos(0, 1, 2)
-    };
     private static final BlockPos ARENA_CORNER_OFFSET = new BlockPos(7, 2, 1);
-    /** Пауза перед Алтарём после последнего испытания, тики. */
-    private static final int ALTAR_DELAY_TICKS = 40;
+    /** В зале Алтаря ждать нечего: меч виден сразу. */
+    private static final int ALTAR_DELAY_TICKS = 5;
 
     /** Построенный зал текущего испытания игрока (не сохраняется: при входе строится заново). */
     private record PreparedHall(DungeonTrial trial, HallLayout layout) {
     }
 
     private final Map<UUID, PreparedHall> halls = new HashMap<>();
+    /** Последнее отправленное состояние HUD. */
+    private final Map<UUID, DungeonHudPacket> huds = new HashMap<>();
 
     public static DungeonManager getInstance() {
         return INSTANCE;
@@ -166,7 +159,7 @@ public class DungeonManager {
 
         int slot = DungeonWorldData.get(player.server).slotOf(player.getUUID());
         BlockPos origin = new BlockPos(slot * MoonDarkConfig.INSTANCE_SPACING.get(), ORIGIN_Y, 0);
-        placeStructure(dungeon, origin);
+        PurgatoryArena.build(dungeon, origin);
 
         // Во сне у человека нет ничего, кроме него самого
         session.start(origin, player.level().dimension(), player.position(), player.getYRot(),
@@ -193,7 +186,10 @@ public class DungeonManager {
     /** Вызывается каждый серверный тик игрока. */
     public void tick(ServerPlayer player) {
         DungeonSession session = session(player);
-        if (!session.isActive()) return;
+        if (!session.isActive()) {
+            if (huds.remove(player.getUUID()) != null) PacketDistributor.sendToPlayer(player, DungeonHudPacket.NONE);
+            return;
+        }
 
         // Во сне голода нет
         player.getFoodData().setFoodLevel(20);
@@ -208,13 +204,37 @@ public class DungeonManager {
         }
         ShadowTrial.getInstance().tick(player);
         EchoTrial.getInstance().tick(player);
+        AltarTrial.getInstance().tick(player);
+        if (!session.isActive()) return;
+        DungeonHudPacket hud = hud(player, session);
+        if (!hud.equals(huds.put(player.getUUID(), hud))) PacketDistributor.sendToPlayer(player, hud);
     }
 
     private void scheduleTrialStart(DungeonSession session, int ticks) {
         session.setTrialStartDelay(Math.max(1, ticks));
     }
 
+    /** Крупная надпись посреди экрана. */
+    public static void title(ServerPlayer player, Component title, Component subtitle) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 20));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
+        player.connection.send(new ClientboundSetTitleTextPacket(title));
+    }
+
+    /** Что показать в HUD: счёт и полоса — по испытанию. */
+    private DungeonHudPacket hud(ServerPlayer player, DungeonSession session) {
+        int[] v = switch (session.getTrial()) {
+            case CALCULATION -> ChessArenaController.getInstance().hud(player);
+            case SHADOW -> ShadowTrial.getInstance().hud(player);
+            case ECHO -> EchoTrial.getInstance().hud(player);
+            case ALTAR -> new int[]{0, 0, Math.round(100 * AltarTrial.getInstance().progress(player))};
+        };
+        return new DungeonHudPacket(session.getTrial().ordinal(), session.getFuel(), v[0], v[1], v[2]);
+    }
+
     private void startCurrentTrial(ServerPlayer player, DungeonSession session) {
+        title(player, Component.translatable("trial.moon_dark." + session.getTrial().id()),
+                Component.translatable("trial.moon_dark." + session.getTrial().id() + ".sub"));
         switch (session.getTrial()) {
             case CALCULATION -> {
                 ChessArenaController chess = ChessArenaController.getInstance();
@@ -230,7 +250,10 @@ public class DungeonManager {
                 HallLayout hall = hall(player, session, DungeonTrial.ECHO);
                 if (hall != null) EchoTrial.getInstance().start(player, hall);
             }
-            case ALTAR -> complete(player);
+            case ALTAR -> {
+                HallLayout hall = hall(player, session, DungeonTrial.ALTAR);
+                if (hall != null) AltarTrial.getInstance().start(player, hall);
+            }
         }
     }
 
@@ -329,9 +352,17 @@ public class DungeonManager {
             player.drop(sword, false);
         }
 
+        wakeAtDawn(player.serverLevel());
         player.level().playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.6F, 1.2F);
         player.sendSystemMessage(Component.translatable("message.moon_dark.dungeon.complete"));
         MoonDark.LOGGER.info("{} прошёл Чистилище и стал Монархом", player.getGameProfile().getName());
+    }
+
+    /** Сон окончен — наступает утро 21-го дня; если в мире не спят другие игроки, время не трогаем. */
+    private static void wakeAtDawn(ServerLevel level) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || level.isDay()) return;
+        if (level.players().stream().filter(p -> !p.isSpectator() && !p.isSleeping()).count() > 1) return;
+        level.setDayTime((level.getDayTime() / 24000 + 1) * 24000);
     }
 
     /** Все факелы погасли: вещи возвращаются, дни откатываются, пыль сгорает. */
@@ -379,6 +410,7 @@ public class DungeonManager {
 
     /** Игрок вышел из игры: испытание прерывается, при входе начнётся заново. */
     public void onLogout(ServerPlayer player) {
+        huds.remove(player.getUUID());
         stopTrials(player);
         halls.remove(player.getUUID());
     }
@@ -402,6 +434,7 @@ public class DungeonManager {
         ChessArenaController.getInstance().exitArena(player);
         ShadowTrial.getInstance().stop(player);
         EchoTrial.getInstance().stop(player);
+        AltarTrial.getInstance().stop(player);
     }
 
     private void restoreAndReturn(ServerPlayer player) {
@@ -467,31 +500,7 @@ public class DungeonManager {
     }
 
     private void updateTorches(ServerLevel level, DungeonSession session) {
-        int fuel = session.getFuel();
-        for (int i = 0; i < TORCH_OFFSETS.length; i++) {
-            BlockPos pos = session.getOrigin().offset(TORCH_OFFSETS[i]);
-            BlockState state = level.getBlockState(pos);
-            boolean lit = i < fuel;
-            if (state.getBlock() instanceof DungeonTorchBlock) {
-                level.setBlock(pos, state.setValue(DungeonTorchBlock.LIT, lit), Block.UPDATE_ALL);
-            } else {
-                level.setBlock(pos, ModBlocks.FLAME.get().defaultBlockState().setValue(DungeonTorchBlock.LIT, lit),
-                        Block.UPDATE_ALL);
-            }
-        }
-    }
-
-    private void placeStructure(ServerLevel dungeon, BlockPos origin) {
-        Optional<StructureTemplate> template = dungeon.getStructureManager().get(STRUCTURE);
-        if (template.isEmpty()) {
-            MoonDark.LOGGER.error("Структура Чистилища {} не найдена", STRUCTURE);
-            return;
-        }
-        StructurePlaceSettings settings = new StructurePlaceSettings()
-                .setRotation(Rotation.NONE)
-                .setMirror(Mirror.NONE)
-                .setIgnoreEntities(false);
-        template.get().placeInWorld(dungeon, origin, origin, settings, dungeon.random, Block.UPDATE_ALL);
+        PurgatoryArena.setTorches(level, session.getOrigin(), session.getFuel());
     }
 
     // ==================== ДНИ СНА (для DreamEvents и команд) ====================

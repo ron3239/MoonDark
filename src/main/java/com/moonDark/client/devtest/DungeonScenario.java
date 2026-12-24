@@ -105,12 +105,32 @@ final class DungeonScenario {
     // ==================== СЦЕНАРИЙ ====================
 
     static void build(ScenarioRunner r) {
-        r.server("день 40 и вход", p -> {
-            p.getData(ModAttachments.DREAM_DATA).setDayCount(40);
+        r.server("день 20 и вход", p -> {
+            p.getData(ModAttachments.DREAM_DATA).setDayCount(20);
             DungeonManager.getInstance().enter(p);
         });
         r.expect("игрок в Чистилище", 100, DungeonScenario::inDungeon, DungeonScenario::state);
 
+        r.client("без интерфейса", mc -> mc.options.hideGui = true);
+        double[][] views = {{4.5, 0.2, 21, -90, -5}, {12, 9, 40, -135, 25}, {44, 3, 21, 90, -4}, {40, 2, 10, -70, -8}};
+        for (int i = 0; i < views.length; i++) {
+            double[] v = views[i];
+            r.server("обзор " + i, p -> {
+                p.getAbilities().mayfly = p.getAbilities().flying = true;
+                p.onUpdateAbilities();
+                BlockPos o = session(p).getOrigin();
+                p.connection.teleport(o.getX() + v[0], o.getY() + 1 + v[1], o.getZ() + v[2], (float) v[3], (float) v[4]);
+            });
+            r.waitTicks(12);
+            r.shot("arena_" + i);
+        }
+        r.server("обратно на площадку", p -> {
+            p.getAbilities().mayfly = p.getAbilities().flying = false;
+            p.onUpdateAbilities();
+            BlockPos o = session(p).getOrigin();
+            p.connection.teleport(o.getX() + 4, o.getY() + 1, o.getZ() + 21, -90, 0);
+        });
+        r.client("интерфейс обратно", mc -> mc.options.hideGui = false);
         // ---------- «Расчёт»: фигуры копятся, игрок каждый раунд встаёт на безопасную клетку ----------
         ChessArenaController chess = ChessArenaController.getInstance();
         r.client("замер фигур на клиенте", mc -> FigureMotion.start());
@@ -129,6 +149,7 @@ final class DungeonScenario {
                 BlockPos cell = chess.safeCell(p);
                 if (cell != null) p.teleportTo(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
             });
+            if (round == 1) r.shot("calculation_round1");
             if (round == 6) r.shot("calculation_round6");
         }
         r.expect("«Расчёт» пройден, дальше «Тень»", 400, p -> session(p).getTrial() == DungeonTrial.SHADOW
@@ -212,6 +233,16 @@ final class DungeonScenario {
 
         // Выход → Алтарь → меч и класс
         teleport(r, "к выходу", p -> center(hall(p).markers(HallMarkers.EXIT).get(0)));
+        r.expect("зал Алтаря, меч над постаментом", 100, p -> session(p).getTrial() == DungeonTrial.ALTAR
+                && com.moonDark.dungeon.trial.AltarTrial.getInstance().isRunning(p), DungeonScenario::state);
+        r.waitTicks(60);
+        r.shot("altar_hall");
+        teleport(r, "по ступеням", p -> center(hall(p).markers(HallMarkers.ALTAR).get(0)).add(-7, -1, 0));
+        r.waitTicks(10);
+        r.shot("altar_sword");
+        walk(r, "к алтарю", p -> center(hall(p).markers(HallMarkers.ALTAR).get(0)).add(-2, 0, 0));
+        r.waitTicks(30);
+        r.shot("altar_rite");
         r.expect("данж пройден", 200, p -> !session(p).isActive()
                 && p.getInventory().contains(new net.minecraft.world.item.ItemStack(Items.MOONDARK_SWORD.get())),
                 DungeonScenario::state);

@@ -157,7 +157,20 @@ final class EditsScenario {
         r.client("ПКМ по недостроенным Вратам", mc -> click(mc, GATE));
         screen(r, "gate_assembly", "StorageGateScreen");
         r.server("достроить арку", p -> StorageGateStructure.build(p.level(), GATE, Direction.SOUTH));
+        r.client("закрыть окно", mc -> mc.setScreen(null));
+        for (float at : new float[]{0.2F, 0.45F, 0.7F}) {
+            r.expect("Портал раскрылся на " + at, 60, p -> Minecraft.getInstance().level.getBlockEntity(GATE) instanceof StorageGateBlockEntity be && be.veil >= at, p -> "");
+            r.shot("gate_opening_" + (int) (at * 100));
+        }
         r.waitTicks(30);
+        r.client("ПКМ по собранным Вратам", mc -> click(mc, GATE));
+        r.waitTicks(10);
+        r.client("выбрать три предмета колёсиком, один снять", mc -> {
+            int sx = (mc.screen.width - 194) / 2 + 9 + 11, sy = (mc.screen.height - 204) / 2 + 40 + 11;
+            for (int i : new int[]{0, 2, 3, 2, 9}) mc.screen.mouseClicked(sx + i % 8 * 22, sy + i / 8 * 22, 2);
+        });
+        r.expect("Врата помнят три выбранных", 40, p -> ((StorageGateBlockEntity) p.serverLevel().getBlockEntity(GATE)).exports().size() == 3,
+                p -> ((StorageGateBlockEntity) p.serverLevel().getBlockEntity(GATE)).exports().toString());
         screen(r, "gate_storage", "StorageGateScreen");
         r.client("закрыть", mc -> mc.setScreen(null));
         r.waitTicks(15);
@@ -208,9 +221,8 @@ final class EditsScenario {
 
         // ===== JEI =====
         ItemStack[] shown = {new ItemStack(ModBlocks.STORAGE_GATE.get()), new ItemStack(ModBlocks.TRANSMITTER.get()),
-                new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE), new ItemStack(net.minecraft.world.item.Items.DIAMOND),
-                new ItemStack(Items.AURA_CORE.get())};
-        String[] names = {"jei_gate", "jei_altar", "jei_forge", "jei_transmute", "jei_aura_core"};
+                new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE), new ItemStack(net.minecraft.world.item.Items.DIAMOND)};
+        String[] names = {"jei_gate", "jei_altar", "jei_forge", "jei_transmute"};
         for (int i = 0; i < shown.length; i++) {
             int k = i;
             r.client("рецепты " + names[i], mc -> {
@@ -219,6 +231,16 @@ final class EditsScenario {
             });
             screen(r, names[i], "RecipesGui");
         }
+        // Ядро ауры выдают только команда и творческий режим: рецепта нет
+        r.client("рецепт Ядра ауры", mc -> {
+            mc.setScreen(null);
+            JeiBridge.open(new ItemStack(Items.AURA_CORE.get()), false);
+        });
+        r.waitTicks(10);
+        r.client("у Ядра ауры нет рецепта", mc -> {
+            if (mc.screen == null) r.ok("у Ядра ауры нет рецепта", "");
+            else r.fail("у Ядра ауры нет рецепта", mc.screen.getClass().getSimpleName());
+        });
         r.client("применение ядра Врат", mc -> {
             mc.setScreen(null);
             JeiBridge.open(shown[0], true);

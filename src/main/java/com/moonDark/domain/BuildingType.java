@@ -20,7 +20,7 @@ public enum BuildingType {
     ALTAR("altar", 9, 9, 3, 1, Items.ENDER_EYE),
     FORGE("forge", 11, 9, 4, 1, Items.ANVIL),
     SCRIPTORIUM("scriptorium", 7, 7, 5, 1, Items.WRITABLE_BOOK),
-    TRANSMUTER("transmuter", 11, 9, 6, 1, Items.BREWING_STAND);
+    TRANSMUTER("transmuter", 11, 9, 6, 0, Items.BREWING_STAND);
 
     public static final int MAX_LEVEL = 10;
 

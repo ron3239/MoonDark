@@ -2,7 +2,7 @@ package com.moonDark.client.devtest;
 
 import com.moonDark.entity.ModEntities;
 import com.moonDark.hackvisual.ShadowMark;
-import com.moonDark.rift.castellan.CastellanConstruct;
+import com.moonDark.rift.RiftMob;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +27,7 @@ final class ModelScenario {
     /** Центр студии. */
     private static final double CX = 300.5, CZ = 300.5;
     private static final int FLOOR = -61;
-    private static CastellanConstruct model, second;
+    private static RiftMob model, second;
 
     private static void command(ServerPlayer p, String command) {
         p.server.getCommands().performPrefixedCommand(p.createCommandSourceStack().withSuppressedOutput().withPermission(4), command);
@@ -46,7 +46,7 @@ final class ModelScenario {
                 e -> !(e instanceof ServerPlayer)).forEach(Entity::discard);
     }
 
-    private static <T extends CastellanConstruct> T spawn(ServerPlayer p, EntityType<T> type, double x, double z, float yaw, boolean ai) {
+    private static <T extends RiftMob> T spawn(ServerPlayer p, EntityType<T> type, double x, double z, float yaw, boolean ai) {
         T mob = type.create(p.serverLevel());
         mob.moveTo(x, FLOOR + 1, z, yaw, 0);
         mob.setYHeadRot(yaw);
@@ -136,13 +136,13 @@ final class ModelScenario {
 
         // ===== Позы и анимации =====
         r.server("строй", p -> {
-            model.setConstructPose(CastellanConstruct.POSE_GUARD);
+            model.setConstructPose(RiftMob.POSE_GUARD);
             camera(p, CX - 1.6 + 2.6, 0.2, CZ + 3.4, model);
         });
         r.waitTicks(20);
         r.shot("klinkovik_guard");
         r.server("удар", p -> {
-            model.setConstructPose(CastellanConstruct.POSE_NONE);
+            model.setConstructPose(RiftMob.POSE_NONE);
             model.triggerAnim("action", "attack");
         });
         r.waitTicks(2);

@@ -32,6 +32,11 @@ public class ChessArenaData {
     private final Set<Integer> pieceEntityIds = new HashSet<>();
     private List<BlockPos> placeBarriers = new ArrayList<>();
 
+    /** Пол, поверх которого показаны опасные клетки: что вернуть на место. */
+    private final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> painted = new java.util.HashMap<>();
+
+    public java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> getPainted() { return painted; }
+
     public ArenaMode getMode() { return mode; }
     public void setMode(ArenaMode mode) { this.mode = mode; }
 

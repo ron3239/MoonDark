@@ -1,5 +1,7 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftMob;
+import com.moonDark.rift.RiftTheme;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -17,7 +19,7 @@ import java.util.List;
  * Топорник — рядовой с топором (геймкарта: медленнее, широкий замах по дуге, ломает щиты; группы
  * по 3–6). Замах долгий — от него можно отойти; удар задевает всех перед ним в дуге.
  */
-public class Topornik extends CastellanConstruct {
+public class Topornik extends RiftMob {
 
     /** Дальность и ширина дуги удара. TODO(balance) */
     static final double ARC_RANGE = 3.4;
@@ -37,6 +39,11 @@ public class Topornik extends CastellanConstruct {
                 .add(Attributes.ARMOR, 6)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.3)
                 .add(Attributes.FOLLOW_RANGE, 32);
+    }
+
+    @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
     }
 
     @Override

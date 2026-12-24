@@ -169,10 +169,11 @@ final class GrowthScenario {
         r.expect("призванный воин с мечом из записи", 20, p -> live(p) != null
                 && live(p).getMainHandItem().is(Items.IRON_SWORD), GrowthScenario::equipment);
 
-        // Дерево развития (правки 4): центр — Аура, до неё ветви закрыты
-        r.client("ветвь до пробуждения Ауры", mc -> learn("health_1"));
+        // Дерево развития: без Ауры открыты обычные ветви, узлы ауры скрыты
+        r.client("ветвь до пробуждения Ауры", mc -> learn("aura_capacity_1", "dense_aura", "health_1"));
         r.waitTicks(5);
-        r.expect("без Ауры ничего не изучить", 5, p -> MonarchManager.get(p).getTreeSpent() == 0, GrowthScenario::tree);
+        r.expect("без Ауры изучается обычный узел, но не узлы ауры", 5, p -> MonarchManager.get(p).getTreeSpent() == 1
+                && MonarchManager.get(p).hasNode(node("health_1")), GrowthScenario::tree);
         r.client("окно до пробуждения", mc -> mc.setScreen(new PlayerTreeScreen()));
         r.waitTicks(10);
         r.shot("tree_asleep");

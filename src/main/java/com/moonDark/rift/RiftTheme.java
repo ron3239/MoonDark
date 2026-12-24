@@ -2,13 +2,13 @@ package com.moonDark.rift;
 
 /**
  * Тема разлома: мобы, стиль, боссы и награды (геймкарта, «Темы разломов»).
- * Цвета краёв трещины — по разделу «Сущность разлома». Наполнение тем — этапы 4.2–4.3:
- * пока {@link #natural} только у Кастелана (первая тема по В39).
+ * Цвета краёв трещины — по разделу «Сущность разлома». Свои мобы и боссы есть у всех трёх тем
+ * (у Малхора — заглушки), поэтому все они появляются в мире сами ({@link #natural}).
  */
 public enum RiftTheme {
     CASTELLAN("castellan", 0xF2E8C8, 0x4A7BE0, true),
-    ASKADAR("askadar", 0xFFC24A, 0xFFF2B0, false),
-    MALKHOR("malkhor", 0x8A3CF0, 0x1A0A2A, false);
+    ASKADAR("askadar", 0xFFC24A, 0xFFF2B0, true),
+    MALKHOR("malkhor", 0x8A3CF0, 0x1A0A2A, true);
 
     private final String id;
     private final int edgeColor;

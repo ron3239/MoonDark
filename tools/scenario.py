@@ -1,52 +1,89 @@
 """
 Сценарные проверки в настоящем клиенте.
 
-    python tools/scenario.py -m visual,domain     в фоне: окно свёрнуто, фокус и мышь не трогает
+    python tools/scenario.py -m visual,domain     в фоне: окна на экране нет совсем
     python tools/scenario.py visual               с обычным окном
 
 Имена сценариев — в client/devtest/ScenarioRunner. Отчёты и снимки: run-scenario/scenario/<имя>/.
-Gradle готовит файлы запуска, а игру поднимает этот скрипт: он знает номер процесса и держит его окна
-свёрнутыми, через Gradle это невозможно (а его собственный -m — «пробный запуск»).
+Gradle готовит файлы запуска, а игру поднимает этот скрипт: с -m — на невидимом рабочем столе Windows,
+через Gradle это невозможно (а его собственный -m — «пробный запуск»).
 """
 import argparse
 import os
 import re
 import subprocess
 import sys
-import threading
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SW_SHOWMINNOACTIVE = 7
+DESKTOP = "MoonDarkScenario"
 
 
-def keep_minimized(pid, stop):
+def start_hidden(args, cwd, log):
     """
-    Сворачивать окна игры, как только появились. Просьбы «открыться свёрнутым» в свойствах процесса GLFW
-    не слушает, поэтому окна ищутся по номеру процесса: пока игра грузится — часто, дальше раз в секунду.
+    Игра на отдельном рабочем столе Windows, который никогда не показывается: окно не мелькает, не берёт
+    фокус и мышь, но рисуется как обычное. Возвращает функцию «дождаться конца и отдать код выхода».
+    Процесс и его окна закрываются вместе с этим скриптом (объект-задание).
     """
     import ctypes
-    from ctypes import wintypes
-    user = ctypes.windll.user32
-    started = time.time()
-    callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    import msvcrt
+    from ctypes import wintypes as w
+    k, u = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("user32", use_last_error=True)
 
-    def visit(hwnd, _):
-        owner = wintypes.DWORD()
-        user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-        if owner.value == pid and user.IsWindowVisible(hwnd) and not user.IsIconic(hwnd):
-            user.ShowWindowAsync(hwnd, SW_SHOWMINNOACTIVE)
-        return True
-    visit = callback(visit)
-    while not stop.is_set():
-        user.EnumWindows(visit, 0)
-        stop.wait(0.03 if time.time() - started < 60 else 1)
+    class Startup(ctypes.Structure):
+        _fields_ = [("cb", w.DWORD), ("reserved", w.LPWSTR), ("desktop", w.LPWSTR), ("title", w.LPWSTR),
+                    ("x", w.DWORD), ("y", w.DWORD), ("xs", w.DWORD), ("ys", w.DWORD), ("xc", w.DWORD), ("yc", w.DWORD),
+                    ("fill", w.DWORD), ("flags", w.DWORD), ("show", w.WORD), ("cb2", w.WORD), ("res2", ctypes.c_void_p),
+                    ("stdin", w.HANDLE), ("stdout", w.HANDLE), ("stderr", w.HANDLE)]
+
+    class Process(ctypes.Structure):
+        _fields_ = [("process", w.HANDLE), ("thread", w.HANDLE), ("pid", w.DWORD), ("tid", w.DWORD)]
+
+    class Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION; нужен только флаг
+        _fields_ = [("t1", ctypes.c_int64), ("t2", ctypes.c_int64), ("flags", w.DWORD), ("a", ctypes.c_size_t),
+                    ("b", ctypes.c_size_t), ("c", w.DWORD), ("d", ctypes.c_size_t), ("e", w.DWORD), ("f", w.DWORD),
+                    ("io", ctypes.c_uint64 * 6), ("m", ctypes.c_size_t * 4)]
+
+    u.CreateDesktopW.restype = w.HANDLE
+    u.CreateDesktopW.argtypes = [w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p, w.DWORD, w.DWORD, ctypes.c_void_p]
+    k.CreateJobObjectW.restype = w.HANDLE
+    k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+    k.ResumeThread.argtypes = [w.HANDLE]
+    k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+    k.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
+    desk = u.CreateDesktopW(DESKTOP, None, None, 0, 0x10000000, None)
+    if not desk:
+        raise ctypes.WinError(ctypes.get_last_error())
+    out = msvcrt.get_osfhandle(log.fileno())
+    os.set_handle_inheritable(out, True)
+    si = Startup()
+    si.cb, si.desktop, si.flags = ctypes.sizeof(si), DESKTOP, 0x100  # STARTF_USESTDHANDLES
+    si.stdout = si.stderr = out
+    pi = Process()
+    line = ctypes.create_unicode_buffer(subprocess.list2cmdline(args))
+    flags = 0x4 | 0x4000 | 0x08000000  # приостановлен, приоритет ниже обычного, без консоли
+    if not k.CreateProcessW(None, line, None, None, True, flags, None, str(cwd), ctypes.byref(si), ctypes.byref(pi)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    job = k.CreateJobObjectW(None, None)
+    lim = Limits()
+    lim.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    k.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim))
+    k.AssignProcessToJobObject(job, pi.process)
+    k.ResumeThread(pi.thread)
+
+    def wait(keep=(desk, job)):
+        while k.WaitForSingleObject(pi.process, 500) == 0x102:
+            pass
+        code = w.DWORD()
+        k.GetExitCodeProcess(pi.process, ctypes.byref(code))
+        return code.value
+    return wait
 
 
 def main():
     p = argparse.ArgumentParser(description="Сценарные проверки MoonDark")
-    p.add_argument("-m", "--minimized", action="store_true", help="свёрнутое окно, без захвата фокуса и мыши")
+    p.add_argument("-m", "--minimized", action="store_true", help="без окна на экране")
     p.add_argument("-D", action="append", default=[], metavar="имя=значение", help="системное свойство игры")
     p.add_argument("scenarios", help="имена через запятую")
     a = p.parse_args()
@@ -61,22 +98,13 @@ def main():
     extra = [f"-Dmoondark.minimized={'true' if a.minimized else 'false'}"] + [f"-D{d}" for d in a.D]
     args[at:at] = extra
 
-    kw = {}
-    if a.minimized and os.name == "nt":
-        si = subprocess.STARTUPINFO()
-        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        si.wShowWindow = SW_SHOWMINNOACTIVE
-        kw["startupinfo"] = si
-        kw["creationflags"] = subprocess.BELOW_NORMAL_PRIORITY_CLASS  # не отбирать процессор у работы в других окнах
     run = ROOT / "run-scenario"
     run.mkdir(exist_ok=True)
     with open(run / "scenario-out.log", "wb") as log:
-        game = subprocess.Popen(args, cwd=run, stdout=log, stderr=subprocess.STDOUT, **kw)
-        stop = threading.Event()
         if a.minimized and os.name == "nt":
-            threading.Thread(target=keep_minimized, args=(game.pid, stop), daemon=True).start()
-        code = game.wait()
-        stop.set()
+            code = start_hidden(args, run, log)()
+        else:
+            code = subprocess.call(args, cwd=run, stdout=log, stderr=subprocess.STDOUT)
 
     failed = code != 0
     for name in a.scenarios.split(","):

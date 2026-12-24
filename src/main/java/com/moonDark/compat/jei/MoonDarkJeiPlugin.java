@@ -80,7 +80,6 @@ public class MoonDarkJeiPlugin implements IModPlugin {
         registration.addRecipes(FORGE, ForgeRecipes.all());
         registration.addRecipes(MULTIBLOCK, multiblocks());
         registration.addItemStackInfo(new ItemStack(Items.DARK_MATTER.get()), info("dark_matter"));
-        registration.addItemStackInfo(new ItemStack(Items.AURA_CORE.get()), info("aura_core"));
         registration.addItemStackInfo(new ItemStack(Items.VOID_PEARL.get()), info("void_pearl"));
         registration.addItemStackInfo(List.of(new ItemStack(Items.SEAL_SHARD_CASTELLAN.get()), new ItemStack(Items.SEAL_SHARD_ASKADAR.get()),
                 new ItemStack(Items.SEAL_SHARD_MALKHOR.get())), info("seal_shard"));

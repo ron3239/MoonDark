@@ -141,6 +141,26 @@ public final class RiftGameTests {
         helper.succeed();
     }
 
+    /** У каждого вида сундука на каждой стадии и в каждой теме есть своя таблица, и она не пустая. */
+    @GameTest(template = PLATFORM)
+    public static void riftChestsHaveLoot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, helper.absolutePos(BlockPos.ZERO).getCenter())
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        for (RiftTheme theme : RiftTheme.values()) {
+            for (RiftStage stage : RiftStage.values()) {
+                for (RiftDungeon.Loot loot : RiftDungeon.Loot.values()) {
+                    var key = loot.table(theme, stage.ordinal());
+                    var items = level.getServer().reloadableRegistries().getLootTable(key).getRandomItems(params);
+                    helper.assertTrue(items.size() >= 3, key.location() + ": предметов " + items.size());
+                }
+            }
+        }
+        helper.assertTrue(RiftDungeon.lootTier(RiftStage.CLEFT, 1, level.random) == 2, "Глубина I не поднимает ступень");
+        helper.succeed();
+    }
+
     /** Дикий Клинковик сам выбирает целью теневого и ранит его; диких между собой не ссорит даже случайный удар. */
     @GameTest(template = PLATFORM)
     public static void klinkovikFightsItsShadow(GameTestHelper helper) {

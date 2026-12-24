@@ -17,7 +17,6 @@ public class KeyInputHandler {
     private static boolean summonElitePressed = false;
     private static boolean returnPressed = false;
     private static boolean guiPressed = false;
-    private static boolean spherePressed = false;
 
     @SubscribeEvent
     public static void onKeyInput(InputEvent.Key event) {
@@ -42,6 +41,14 @@ public class KeyInputHandler {
         if (KeyBindings.DOMAIN.consumeClick() && Minecraft.getInstance().screen == null
                 && com.moonDark.playerclass.PlayerClasses.getClient(player) == com.moonDark.playerclass.PlayerClass.MONARCH) {
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(com.moonDark.network.ServerboundDomainPacket.INSTANCE);
+            return;
+        }
+
+        // Показать или скрыть ауру; пока она не пробуждена, клавиша молчит
+        if (KeyBindings.AURA_LOOK.consumeClick() && Minecraft.getInstance().screen == null
+                && com.moonDark.playerclass.PlayerClasses.getClient(player) == com.moonDark.playerclass.PlayerClass.MONARCH
+                && com.moonDark.player.MonarchManager.getClientStats(player).hasNode(com.moonDark.player.tree.PlayerTreeNode.AURA)) {
+            com.moonDark.client.ClientHooks.toggleAuraLook();
             return;
         }
 
@@ -94,11 +101,12 @@ public class KeyInputHandler {
         }
 
         // K - энергетическая сфера
-        if (KeyBindings.ENERGY_SPHERE.isDown() && !spherePressed) {
-            spherePressed = true;
-            player.connection.sendCommand("sphere");
-        } else if (!KeyBindings.ENERGY_SPHERE.isDown()) {
-            spherePressed = false;
-        }
+        // Групповая ульта магов («сфера») выключена по решению автора; код в ability/EnergySphere остаётся
+//        if (KeyBindings.ENERGY_SPHERE.isDown() && !spherePressed) {
+//            spherePressed = true;
+//            player.connection.sendCommand("sphere");
+//        } else if (!KeyBindings.ENERGY_SPHERE.isDown()) {
+//            spherePressed = false;
+//        }
     }
 }

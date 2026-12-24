@@ -136,6 +136,12 @@ public class ModMessages {
         );
 
         registrar.playToClient(
+                DungeonHudPacket.TYPE,
+                DungeonHudPacket.CODEC,
+                DungeonHudPacket::handleClient
+        );
+
+        registrar.playToClient(
                 TrialPressurePacket.TYPE,
                 TrialPressurePacket.CODEC,
                 TrialPressurePacket::handleClient

@@ -116,6 +116,21 @@ public final class EchoTrial {
                 MoonDarkConfig.ECHO_RECORD_TICKS.get() / 20));
     }
 
+    /** Для HUD: сколько эхо идёт, сколько можно, полоса — остаток записи, жертва или алтарь факела. */
+    public int[] hud(ServerPlayer player) {
+        Run run = runs.get(player.getUUID());
+        if (run == null) return new int[3];
+        int bar;
+        if (run.recording()) {
+            int max = MoonDarkConfig.ECHO_RECORD_TICKS.get();
+            bar = 100 * (max - run.recording.size()) / Math.max(1, max);
+        } else {
+            bar = Math.max(100 * run.sacrificeTicks / Math.max(1, MoonDarkConfig.ECHO_SACRIFICE_TICKS.get()),
+                    100 * run.gateTicks / Math.max(1, MoonDarkConfig.ECHO_TORCH_GATE_TICKS.get()));
+        }
+        return new int[]{run.echoes.size(), capacity(run), Math.max(0, Math.min(100, bar))};
+    }
+
     public boolean isRunning(ServerPlayer player) {
         return runs.containsKey(player.getUUID());
     }
@@ -400,8 +415,7 @@ public final class EchoTrial {
             return;
         }
         int need = MoonDarkConfig.ECHO_SACRIFICE_TICKS.get();
-        player.displayClientMessage(Component.translatable("message.moon_dark.echo.sacrifice_progress",
-                ShadowTrial.progressBar(++run.sacrificeTicks, need)), true);
+        run.sacrificeTicks++;
         if (run.sacrificeTicks < need) return;
 
         run.sacrificeTicks = 0;
@@ -443,8 +457,7 @@ public final class EchoTrial {
             return;
         }
         int need = MoonDarkConfig.ECHO_TORCH_GATE_TICKS.get();
-        player.displayClientMessage(Component.translatable("message.moon_dark.echo.torch_gate_progress",
-                ShadowTrial.progressBar(++run.gateTicks, need)), true);
+        run.gateTicks++;
         if (run.gateTicks < need) return;
         run.gateTicks = 0;
 

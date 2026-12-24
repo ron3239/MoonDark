@@ -1,16 +1,27 @@
 {
-  "_comment": "Класс теневого воина по типу моба. Значение: класс (swordsman, mage, tank, healer, craftsman) или объект { \"class\": …, \"model\": \"shadow\" | \"original\" }. shadow — облик теневого воина или мага мода, original — моб сохраняет свой облик. Строкой swordsman и mage дают облик мода, остальные классы — свой. Мобы, которых здесь нет, остаются без класса. Мобов отсутствующих модов можно не убирать: они пропускаются. Личные правки без датапака — в config/moon_dark/shadow_classes.json.",
+  "_comment": "Класс теневого воина по типу моба. Значение: класс (swordsman, mage, tank, healer, craftsman) или объект { \"class\": …, \"model\": \"shadow\" | \"original\" }. shadow — готовый теневой воин этого класса, original — моб сохраняет свой облик. Строкой swordsman и mage дают облик мода, остальные классы — свой. Мобы, которых здесь нет, остаются без класса. Мобов отсутствующих модов можно не убирать: они пропускаются. Личные правки без датапака — в config/moon_dark/shadow_classes.json.",
   "assignments": {
     "minecraft:zombie": "swordsman",
     "minecraft:skeleton": "mage",
-    "minecraft:witch": "healer",
+    "minecraft:witch": { "class": "healer", "model": "shadow" },
     "minecraft:evoker": "healer",
+    "minecraft:villager": { "class": "craftsman", "model": "shadow" },
+    "minecraft:iron_golem": { "class": "tank", "model": "shadow" },
+    "minecraft:ravager": { "class": "tank", "model": "shadow" },
     "moon_dark:klinkovik": { "class": "swordsman", "model": "original" },
     "moon_dark:topornik": { "class": "swordsman", "model": "original" },
     "moon_dark:komandor_avtomat": { "class": "swordsman", "model": "original" },
     "moon_dark:snayper": { "class": "mage", "model": "original" },
     "moon_dark:remontny_avtomat": { "class": "tank", "model": "original" },
     "moon_dark:porshnevoy_taran": { "class": "tank", "model": "original" },
-    "moon_dark:strazh_citadeli": { "class": "tank", "model": "original" }
+    "moon_dark:strazh_citadeli": { "class": "tank", "model": "original" },
+    "moon_dark:drake_ohotnik": { "class": "swordsman", "model": "original" },
+    "moon_dark:drakon_strazh": { "class": "tank", "model": "original" },
+    "moon_dark:zvezdny_zmey": { "class": "mage", "model": "original" },
+    "moon_dark:zvezdny_starejshina": { "class": "mage", "model": "original" },
+    "moon_dark:oskolok_peshka": { "class": "swordsman", "model": "original" },
+    "moon_dark:slepoy_slon": { "class": "mage", "model": "original" },
+    "moon_dark:pustaya_ladya": { "class": "tank", "model": "original" },
+    "moon_dark:bezymyanny_ferz": { "class": "mage", "model": "original" }
   }
 }

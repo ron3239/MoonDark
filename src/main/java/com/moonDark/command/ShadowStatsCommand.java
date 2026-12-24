@@ -5,8 +5,6 @@ package com.moonDark.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.moonDark.ability.EnergySphere.EnergySphereAbility;
-import com.moonDark.ability.EnergySphere.EnergySphereManager;
 import com.moonDark.entity.ShadowEntity;
 import com.moonDark.player.MonarchManager;
 import com.moonDark.player.MonarchStats;
@@ -221,30 +219,31 @@ public class ShadowStatsCommand {
                                 })
                         )
         );
-        dispatcher.register(
-                Commands.literal("sphere")
-                        .executes(context -> {
-                            CommandSourceStack source = context.getSource();
-                            if (source.getEntity() instanceof Player player) {
-                                if (!PlayerClasses.requireMonarch(player)) return 0;
-                                if (EnergySphereManager.getInstance().isSphereActive(player)) {
-                                    // Если сфера активна - выстреливаем
-                                    EnergySphereAbility.activate(player);
-                                    player.sendSystemMessage(
-                                            Component.literal("§a✦ Сфера выпущена!")
-                                    );
-                                } else {
-                                    // Если не активна - создаём
-                                    EnergySphereManager.getInstance().startSphere(player);
-                                    player.sendSystemMessage(
-                                            Component.literal("§b✦ Начинаем сбор энергии...")
-                                    );
-                                }
-                                return 1;
-                            }
-                            return 0;
-                        })
-        );
+        // Групповая ульта магов («сфера») выключена по решению автора; код в ability/EnergySphere остаётся
+//        dispatcher.register(
+//                Commands.literal("sphere")
+//                        .executes(context -> {
+//                            CommandSourceStack source = context.getSource();
+//                            if (source.getEntity() instanceof Player player) {
+//                                if (!PlayerClasses.requireMonarch(player)) return 0;
+//                                if (EnergySphereManager.getInstance().isSphereActive(player)) {
+//                                    // Если сфера активна - выстреливаем
+//                                    EnergySphereAbility.activate(player);
+//                                    player.sendSystemMessage(
+//                                            Component.literal("§a✦ Сфера выпущена!")
+//                                    );
+//                                } else {
+//                                    // Если не активна - создаём
+//                                    EnergySphereManager.getInstance().startSphere(player);
+//                                    player.sendSystemMessage(
+//                                            Component.literal("§b✦ Начинаем сбор энергии...")
+//                                    );
+//                                }
+//                                return 1;
+//                            }
+//                            return 0;
+//                        })
+//        );
 
 
     }

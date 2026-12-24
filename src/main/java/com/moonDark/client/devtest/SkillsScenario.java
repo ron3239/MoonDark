@@ -98,6 +98,8 @@ final class SkillsScenario {
         r.server("Все исследования", p -> {
             check(Scriptorium.research(p, id, "dash") != null, "Повторная покупка");
             var plot = plot(p);
+            check(Scriptorium.research(p, id, "execute") != null, "Скрипторий 1 уровня открывает только первые навыки");
+            plot.buildings.get(id).level = 7;
             int sum = 0;
             for (var skill : WarriorSkill.values()) {
                 if (skill == WarriorSkill.DASH) continue;
@@ -126,10 +128,15 @@ final class SkillsScenario {
             position(p, mage, 0);
             first = EntityType.HUSK.create(p.level());
             position(p, first, 4);
-            volley();
+            mage.performRangedAttack(first, 1);
+        });
+        // Черепа вылетают на тике броска, а не сразу: рука успевает выпрямиться
+        r.expect("Залп по одной цели", ShadowMageEntity.CAST_TICK + 6, p -> skulls().size() == 3 && !mage.isAueAttacking(),
+                p -> "Черепов " + skulls().size());
+        r.server("Вторая цель", p -> {
+            skulls().forEach(ShadowSkullProjectile::discard);
             second = EntityType.HUSK.create(p.level());
             position(p, second, 5);
-            r.ok("Залп по одной цели", "3");
             mage.setNoAi(false);
         });
         r.expect("Маг сам начинает ливень по двум целям", 180, p -> mage.isAueAttacking(),
@@ -154,12 +161,9 @@ final class SkillsScenario {
                 p -> first.getHealth() + "/" + second.getHealth());
     }
 
-    private void volley() {
-        mage.performRangedAttack(first, 1);
-        var shots = mage.level().getEntitiesOfClass(ShadowSkullProjectile.class,
-                mage.getBoundingBox().inflate(3), s -> s.getOwner() == mage);
-        check(!mage.isAueAttacking() && shots.size() == 3, "Черепов " + shots.size());
-        shots.forEach(ShadowSkullProjectile::discard);
+    private java.util.List<ShadowSkullProjectile> skulls() {
+        return mage.level().getEntitiesOfClass(ShadowSkullProjectile.class,
+                mage.getBoundingBox().inflate(6), s -> s.getOwner() == mage);
     }
 
     private static void position(ServerPlayer p, Mob mob, int dx) {

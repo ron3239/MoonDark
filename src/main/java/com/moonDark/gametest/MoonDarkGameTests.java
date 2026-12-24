@@ -235,19 +235,19 @@ public class MoonDarkGameTests {
     @GameTest(template = PLATFORM)
     public static void failedDreamRollsBackDays(GameTestHelper helper) {
         DreamData dream = new DreamData();
-        dream.setDayCount(42);
+        dream.setDayCount(22);
         dream.setDustActive(true);
-        helper.assertTrue(dream.isDreamReady(40), "С пылью на 42-й день сон готов");
+        helper.assertTrue(dream.isDreamReady(20), "С пылью на 22-й день сон готов");
 
         dream.setDreamTriggered(true);
         dream.failAndRollback(10);
-        helper.assertTrue(dream.getDayCount() == 32, "Счётчик откатился на 10 дней");
+        helper.assertTrue(dream.getDayCount() == 12, "Счётчик откатился на 10 дней");
         helper.assertTrue(!dream.isDustActive() && !dream.isDreamTriggered(), "Пыль сгорела, вход снова открыт");
-        helper.assertTrue(!dream.isDreamReady(40), "До 40-го дня войти нельзя");
+        helper.assertTrue(!dream.isDreamReady(20), "До 20-го дня войти нельзя");
 
         DreamData noDust = new DreamData();
         noDust.setDayCount(50);
-        helper.assertTrue(!noDust.isDreamReady(40), "Без пыли сон не открывает Чистилище");
+        helper.assertTrue(!noDust.isDreamReady(20), "Без пыли сон не открывает Чистилище");
         helper.succeed();
     }
 
@@ -380,6 +380,41 @@ public class MoonDarkGameTests {
         helper.assertTrue(!el.linkIds(HallMarkers.SACRIFICE).isEmpty(), "В «Эхе» есть плита жертвы");
         helper.assertTrue(!el.linkIds(HallMarkers.TORCH_GATE).isEmpty(), "В «Эхе» есть финальный выбор");
         helper.assertTrue(el.markers(HallMarkers.RECORD).size() >= 3, "Круги записи у каждой задачи");
+        helper.succeed();
+    }
+
+    /** Арена и зал Алтаря: доска целая, к мечу можно дойти пешком, факелы горят и гаснут. */
+    @GameTest(template = PLATFORM)
+    public static void purgatoryIsBuilt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO).offset(3000, 0, 3000).atY(99);
+        com.moonDark.dungeon.hall.PurgatoryArena.build(level, origin);
+        for (int x = 7; x < 47; x++) {
+            for (int z = 1; z < 41; z++) {
+                helper.assertTrue(level.getBlockState(origin.offset(x, 0, z)).isCollisionShapeFullBlock(level, origin.offset(x, 0, z)), "Дыра в доске " + x + ", " + z);
+                helper.assertTrue(level.getBlockState(origin.offset(x, 1, z)).getCollisionShape(level, origin.offset(x, 1, z)).isEmpty(), "Помеха на доске " + x + ", " + z);
+            }
+        }
+        com.moonDark.dungeon.hall.PurgatoryArena.setTorches(level, origin, 2);
+        long lit = 0, all = 0;
+        for (BlockPos p : BlockPos.betweenClosed(origin.offset(-2, 0, 0), origin.offset(50, 12, 42))) {
+            var s = level.getBlockState(p);
+            if (!(s.getBlock() instanceof com.moonDark.block.DungeonTorchBlock)) continue;
+            all++;
+            if (s.getValue(com.moonDark.block.DungeonTorchBlock.LIT)) lit++;
+        }
+        helper.assertTrue(all == 6 && lit == 4, "Факелов " + all + ", горит " + lit);
+
+        HallLayout altar = TrialHalls.build(level, DungeonTrial.ALTAR, origin);
+        BlockPos goal = altar.markers(HallMarkers.ALTAR).getFirst(), at = altar.spawn();
+        while (at.getX() < goal.getX() - 1) {
+            BlockPos next = at.east();
+            // Ступень не выше полублока: ищем пол на этой высоте или на блок выше
+            if (!level.getBlockState(next).getCollisionShape(level, next).isEmpty() && level.getBlockState(next).isCollisionShapeFullBlock(level, next)) next = next.above();
+            helper.assertTrue(level.getBlockState(next.above()).getCollisionShape(level, next.above()).isEmpty(), "Путь к алтарю перекрыт у " + next.subtract(origin));
+            at = next;
+        }
+        helper.assertTrue(Math.abs(at.getY() - goal.getY()) <= 1, "К алтарю ведут ступени");
         helper.succeed();
     }
 
@@ -545,6 +580,7 @@ public class MoonDarkGameTests {
         var mage = helper.spawn(ModEntities.SHADOW_MAGE.get(), CENTER);
         var victim = helper.spawn(net.minecraft.world.entity.EntityType.HUSK, CENTER.east());
         mage.performRangedAttack(victim, 1);
+        for (int i = 0; i < com.moonDark.entity.shadowType.ShadowMageEntity.CAST_TICK; i++) mage.tick(); // череп летит в конце замаха
         var shots = helper.getLevel().getEntitiesOfClass(com.moonDark.entity.projectile.ShadowSkullProjectile.class,
                 mage.getBoundingBox().inflate(3), shot -> shot.getOwner() == mage);
         helper.assertTrue(shots.size() == 1 && !mage.isAueAttacking(), "Маг без исследований стреляет одним черепом");
@@ -560,23 +596,26 @@ public class MoonDarkGameTests {
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.WITCH) == com.moonDark.entity.ShadowRole.HEALER, "Ведьма — целитель (тег)");
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.EVOKER) == com.moonDark.entity.ShadowRole.HEALER, "Эвокер — целитель (тег)");
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.SKELETON) == com.moonDark.entity.ShadowRole.MAGE, "Скелет - маг по JSON");
-        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.IRON_GOLEM) == com.moonDark.entity.ShadowRole.UNASSIGNED, "Здоровье не назначает роль");
-        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.RAVAGER) == com.moonDark.entity.ShadowRole.UNASSIGNED, "Размер не назначает роль");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.IRON_GOLEM) == com.moonDark.entity.ShadowRole.TANK, "Железный голем — танк по JSON");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.RAVAGER) == com.moonDark.entity.ShadowRole.TANK, "Разоритель — танк по JSON");
         helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.ZOMBIE) == com.moonDark.entity.ShadowRole.SWORDSMAN, "Зомби — мечник");
-        var villager = role.apply(net.minecraft.world.entity.EntityType.VILLAGER);
-        helper.assertTrue(villager == com.moonDark.entity.ShadowRole.UNASSIGNED, "Нет случайных назначений");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.VILLAGER) == com.moonDark.entity.ShadowRole.CRAFTSMAN, "Житель — ремесленник по JSON");
+        helper.assertTrue(role.apply(net.minecraft.world.entity.EntityType.POLAR_BEAR) == com.moonDark.entity.ShadowRole.UNASSIGNED, "Здоровье и размер роль не назначают");
         helper.succeed();
     }
 
     @GameTest(template = PLATFORM)
     public static void assignedTemplatesSurviveCollection(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
-        for (var type : java.util.List.of(net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.SKELETON)) {
+        for (var type : java.util.List.of(net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.SKELETON,
+                net.minecraft.world.entity.EntityType.WITCH, net.minecraft.world.entity.EntityType.IRON_GOLEM, net.minecraft.world.entity.EntityType.VILLAGER)) {
             var source = type.create(helper.getLevel());
             source.setPos(helper.absolutePos(CENTER).getCenter());
             var warrior = com.moonDark.army.ShadowConversion.convert(source, owner);
-            boolean mage = source instanceof net.minecraft.world.entity.monster.Skeleton;
-            var expected = mage ? ModEntities.SHADOW_MAGE.get() : ModEntities.SHADOW_WARRIOR.get();
+            var expected = source instanceof net.minecraft.world.entity.monster.Skeleton ? ModEntities.SHADOW_MAGE.get()
+                    : source instanceof net.minecraft.world.entity.monster.Witch ? ModEntities.SHADOW_HEALER.get()
+                    : source instanceof net.minecraft.world.entity.animal.IronGolem ? ModEntities.SHADOW_TANK.get()
+                    : source instanceof net.minecraft.world.entity.npc.Villager ? ModEntities.SHADOW_ARTISAN.get() : ModEntities.SHADOW_WARRIOR.get();
             helper.assertTrue(warrior.getType() == expected, "Подготовленный воин из JSON");
             var record = new com.moonDark.stats.ShadowRecord(warrior, "assigned");
             warrior.discard();

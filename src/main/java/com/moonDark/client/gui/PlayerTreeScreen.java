@@ -161,6 +161,7 @@ public class PlayerTreeScreen extends Screen {
     private PlayerTreeNode nodeAt(double mouseX, double mouseY) {
         if (!inView(mouseX, mouseY)) return null;
         for (PlayerTreeNode node : PlayerTreeNode.values()) {
+            if (!PlayerTree.visible(stats, node)) continue;
             float h = size(node) * zoom / 2, x = sx(node.x()), y = sy(node.y());
             if (layout.inside(mouseX, mouseY, x - h, y - h, x + h, y + h)) return node;
         }
@@ -189,8 +190,13 @@ public class PlayerTreeScreen extends Screen {
         graphics.enableScissor(layout.ix(VIEW_X0), layout.iy(VIEW_Y0), layout.ix(VIEW_X1), layout.iy(VIEW_Y1));
         renderSky(graphics);
         boolean awake = stats.hasNode(PlayerTreeNode.AURA);
-        for (PlayerTreeNode node : PlayerTreeNode.values()) for (PlayerTreeNode parent : node.parents()) link(graphics, parent, node, awake);
-        for (PlayerTreeNode node : PlayerTreeNode.values()) node(graphics, node, node == hovered, awake);
+        for (PlayerTreeNode node : PlayerTreeNode.values()) {
+            if (!PlayerTree.visible(stats, node)) continue;
+            if (node.root()) link(graphics, PlayerTreeNode.AURA, node);
+            for (PlayerTreeNode parent : node.parents()) link(graphics, parent, node);
+        }
+        if (!awake) emptyCore(graphics, sx(0), sy(0), CORE * zoom / 2);
+        for (PlayerTreeNode node : PlayerTreeNode.values()) if (PlayerTree.visible(stats, node)) node(graphics, node, node == hovered);
         branchNames(graphics);
         graphics.disableScissor();
 
@@ -237,16 +243,12 @@ public class PlayerTreeScreen extends Screen {
     /** Импульс проходит столько единиц дерева в секунду; между импульсами — PERIOD единиц. */
     private static final float PULSE_SPEED = 46, PULSE_PERIOD = 92, PULSE_LENGTH = 12;
 
-    private void link(GuiGraphics graphics, PlayerTreeNode parent, PlayerTreeNode node, boolean awake) {
+    /** Связь; начало ветви соединено с центром ({@code parent} — «Аура»), даже пока центр пуст. */
+    private void link(GuiGraphics graphics, PlayerTreeNode parent, PlayerTreeNode node) {
         float length = Mth.sqrt(Mth.square(node.x() - parent.x()) + Mth.square(node.y() - parent.y()));
         float start = size(parent) / 2, end = length - size(node) / 2;
-        boolean parentLearned = stats.hasNode(parent), learned = parentLearned && stats.hasNode(node);
+        boolean parentLearned = parent == PlayerTreeNode.AURA || stats.hasNode(parent), learned = parentLearned && stats.hasNode(node);
         int branch = node.branch().color();
-        if (!awake) {
-            // «Аура» спит: простые линии
-            line(graphics, parent, node, start, end, 1.2F, COLOR_LOCKED);
-            return;
-        }
         if (learned) {
             line(graphics, parent, node, start, end, 6.5F, alpha(branch, 0.10F));
             line(graphics, parent, node, start, end, 4.2F, alpha(branch, 0.20F));
@@ -260,7 +262,7 @@ public class PlayerTreeScreen extends Screen {
             for (float d = start; d < end; d += 4) line(graphics, parent, node, d, Math.min(end, d + 2), 1.1F, 0xFF3C3546);
             return;
         }
-        // Импульсы от центра: расстояние считается от «Ауры», поэтому волна идёт по дереву единым фронтом
+        // Импульсы от центра: расстояние считается от центра, поэтому волна идёт по дереву единым фронтом
         float from = distance(parent);
         float phase = (Util.getMillis() % 1_000_000L) / 1000F * PULSE_SPEED % PULSE_PERIOD;
         for (float at = phase - PULSE_PERIOD - from % PULSE_PERIOD; at < length; at += PULSE_PERIOD) {
@@ -318,11 +320,11 @@ public class PlayerTreeScreen extends Screen {
 
     private static final Map<PlayerTreeNode, Float> DISTANCE = new HashMap<>();
 
-    /** Длина пути по связям от «Ауры» до узла. */
+    /** Длина пути по связям от центра до узла. */
     private static float distance(PlayerTreeNode node) {
         Float known = DISTANCE.get(node);
         if (known != null) return known;
-        float best = node.parents().isEmpty() ? 0 : Float.MAX_VALUE;
+        float best = node.root() ? Mth.sqrt(Mth.square(node.x()) + Mth.square(node.y())) : node.parents().isEmpty() ? 0 : Float.MAX_VALUE;
         for (PlayerTreeNode p : node.parents()) {
             best = Math.min(best, distance(p) + Mth.sqrt(Mth.square(node.x() - p.x()) + Mth.square(node.y() - p.y())));
         }
@@ -330,7 +332,7 @@ public class PlayerTreeScreen extends Screen {
         return best;
     }
 
-    private void node(GuiGraphics graphics, PlayerTreeNode node, boolean hover, boolean awake) {
+    private void node(GuiGraphics graphics, PlayerTreeNode node, boolean hover) {
         float x = sx(node.x()), y = sy(node.y()), h = size(node) * zoom / 2;
         if (x + h < VIEW_X0 - 20 || x - h > VIEW_X1 + 20 || y + h < VIEW_Y0 - 20 || y - h > VIEW_Y1 + 20) return;
         PlayerTree.State state = PlayerTree.state(stats, node);
@@ -338,7 +340,7 @@ public class PlayerTreeScreen extends Screen {
         int branch = node.branch().color();
         float pulse = 0.5F + 0.5F * Mth.sin((Util.getMillis() % 100_000L) / 1000F * Mth.TWO_PI / 1.5F);
         if (node == PlayerTreeNode.AURA) {
-            core(graphics, x, y, h, learned, pulse, hover);
+            core(graphics, x, y, h, pulse);
             return;
         }
         float px = Math.max(zoom, 0.5F); // толщина рамки
@@ -413,26 +415,26 @@ public class PlayerTreeScreen extends Screen {
         layout.fill(graphics, x + half - t, y - half, x + half, y + half, color);
     }
 
-    /** Центр: спит — тусклый ромб, пробуждена — сияющее ядро с вращающимися гранями. */
-    private void core(GuiGraphics graphics, float x, float y, float h, boolean awake, float pulse, boolean hover) {
+    /** Центр с пробуждённой «Аурой»: сияющее ядро с вращающимися гранями. */
+    private void core(GuiGraphics graphics, float x, float y, float h, float pulse) {
         float time = (Util.getMillis() % 1_000_000L) / 1000F;
         int violet = PlayerTreeNode.Branch.CORE.color();
-        if (awake) {
-            for (int i = 4; i >= 1; i--) diamond(graphics, x, y, h * (1.05F + 0.22F * i + 0.05F * pulse), 0, alpha(0x8A3CFF, 0.10F));
-            diamond(graphics, x, y, h * 1.32F, time * 0.5F, alpha(0xA060FF, 0.35F));
-            diamond(graphics, x, y, h * 1.32F, -time * 0.35F + 0.7F, alpha(0xC9A6FF, 0.22F));
-        }
-        diamond(graphics, x, y, h * 1.18F, 0, awake ? 0xFFF0E0FF : hover ? 0xFFB8A8C8 : 0xFF6A6072);
-        diamond(graphics, x, y, h * 1.06F, 0, awake ? 0xFF7A2CE8 : 0xFF2A2430);
-        diamond(graphics, x, y, h * 0.92F, 0, awake ? mix(0xFF2A0F52, violet, 0.12F + 0.12F * pulse) : 0xFF17131C);
+        for (int i = 4; i >= 1; i--) diamond(graphics, x, y, h * (1.05F + 0.22F * i + 0.05F * pulse), 0, alpha(0x8A3CFF, 0.10F));
+        diamond(graphics, x, y, h * 1.32F, time * 0.5F, alpha(0xA060FF, 0.35F));
+        diamond(graphics, x, y, h * 1.32F, -time * 0.35F + 0.7F, alpha(0xC9A6FF, 0.22F));
+        diamond(graphics, x, y, h * 1.18F, 0, 0xFFF0E0FF);
+        diamond(graphics, x, y, h * 1.06F, 0, 0xFF7A2CE8);
+        diamond(graphics, x, y, h * 0.92F, 0, mix(0xFF2A0F52, violet, 0.12F + 0.12F * pulse));
         float icon = h * 1.0F;
         layout.item(graphics, icon(PlayerTreeNode.AURA), x - icon / 2, y - icon / 2, icon);
-        if (!awake) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 250);
-            diamond(graphics, x, y, h * 0.92F, 0, 0x70101010);
-            graphics.pose().popPose();
-        }
+    }
+
+    /** Пустой центр: оправа без узла, от неё расходятся ветви. Не нажимается и ничего не подсказывает. */
+    private void emptyCore(GuiGraphics graphics, float x, float y, float h) {
+        diamond(graphics, x, y, h * 1.18F, 0, 0xFF6A5A80);
+        diamond(graphics, x, y, h * 1.06F, 0, 0xFF1C1426);
+        diamond(graphics, x, y, h * 0.62F, 0, 0xFF3A2E4A);
+        diamond(graphics, x, y, h * 0.54F, 0, 0xFF0B0710);
     }
 
     /** Квадрат, повёрнутый на 45° (+{@code turn} радиан); {@code r} — от центра до угла. */
@@ -488,7 +490,7 @@ public class PlayerTreeScreen extends Screen {
         y = group(graphics, "group_monarch", y, line);
         info(graphics, "§7" + tr("spent_line", "§f" + stats.getTreeSpent() + "§7", "§f" + PlayerTree.totalPoints(stats) + "§7"), y);
         y += line;
-        info(graphics, "§7" + tr("learned_line", "§f" + stats.getTreeCount() + "§7", "§f" + (PlayerTreeNode.values().size() - 1) + "§7"), y);
+        info(graphics, "§7" + tr("learned_line", "§f" + stats.getTreeCount() + "§7", "§f" + visibleNodes() + "§7"), y);
         y += line;
 
         // Текущие значения атрибутов: подпись слева, значение справа (с прибавкой дерева в скобках)
@@ -507,8 +509,10 @@ public class PlayerTreeScreen extends Screen {
         y += line;
         stat(graphics, "speed", "§b" + String.format("%.3f", player.getAttributeValue(Attributes.MOVEMENT_SPEED)), PlayerTreeNode.Effect.MOVE_SPEED, y);
         y += line;
-        stat(graphics, "aura", "§d" + fmt(player.getMaxAbsorption()), PlayerTreeNode.Effect.AURA, y);
-        y += line;
+        if (stats.hasNode(PlayerTreeNode.AURA)) {
+            stat(graphics, "aura", "§d" + fmt(player.getMaxAbsorption()), PlayerTreeNode.Effect.AURA, y);
+            y += line;
+        }
         stat(graphics, "lifesteal", "§a" + effectText(PlayerTreeNode.Effect.LIFESTEAL, PlayerTree.sum(stats, PlayerTreeNode.Effect.LIFESTEAL)), E, y);
         y += line;
         stat(graphics, "xp", "§a" + effectText(PlayerTreeNode.Effect.XP, PlayerTree.sum(stats, PlayerTreeNode.Effect.XP)), E, y);
@@ -524,6 +528,16 @@ public class PlayerTreeScreen extends Screen {
                 + Math.round(stats.getDamageBonus() * 100) + "%", E, y);
         y += line;
         stat(graphics, "collection", "§f" + stats.getArmyLimit() + " §7+ §6" + stats.getBossLimit() + "♛", E, y);
+    }
+
+    private int visibleNodes() {
+        int n = 0;
+        for (PlayerTreeNode node : PlayerTreeNode.values()) if (node != PlayerTreeNode.AURA && PlayerTree.visible(stats, node)) n++;
+        return n;
+    }
+
+    private static boolean auraShown() {
+        return com.moonDark.config.MoonDarkClientConfig.get(com.moonDark.config.MoonDarkClientConfig.SHOW_AURA_LAYER);
     }
 
     /** Крупное число с подписью под ним — половина ширины панели. */
@@ -590,7 +604,9 @@ public class PlayerTreeScreen extends Screen {
         lines.add(Component.translatable("tree.moon_dark.branch." + node.branch().id()).withStyle(s -> s.withColor(node.branch().color() & 0xFFFFFF)));
         UiTheme.gap(lines);
         if (node.ability()) {
-            lines.add(Component.translatable(node.translationKey() + ".desc", abilityArgs(node)).withStyle(ChatFormatting.GRAY));
+            // «Амулет» работает и без ауры: пока её нет, описание её не упоминает
+            String key = node == PlayerTreeNode.AMULET && !stats.hasNode(PlayerTreeNode.AURA) ? ".desc_plain" : ".desc";
+            lines.add(Component.translatable(node.translationKey() + key, abilityArgs(node)).withStyle(ChatFormatting.GRAY));
         }
         node.effects().forEach((effect, value) ->
                 lines.add(Component.translatable("tree.moon_dark.effect." + effect.id(), effectText(effect, value)).withStyle(ChatFormatting.GRAY)));
@@ -600,11 +616,7 @@ public class PlayerTreeScreen extends Screen {
             node.effects().keySet().forEach(effect -> lines.add(Component.translatable("gui.moon_dark.tree.total",
                     effectText(effect, stats.treeSum(effect))).withStyle(ChatFormatting.GREEN)));
             lines.add(Component.translatable("gui.moon_dark.tree.learned").withStyle(ChatFormatting.GOLD));
-            return wrap(lines);
-        }
-        if (node == PlayerTreeNode.AURA) {
-            lines.add(Component.translatable("gui.moon_dark.tree.aura_item", icon(node).getHoverName().copy().withStyle(ChatFormatting.LIGHT_PURPLE))
-                    .withStyle(ChatFormatting.YELLOW));
+            if (node == PlayerTreeNode.AURA) lines.add(Component.translatable("gui.moon_dark.tree.aura_look." + (auraShown() ? "on" : "off")).withStyle(ChatFormatting.YELLOW));
             return wrap(lines);
         }
         int free = PlayerTree.freePoints(stats);
@@ -706,7 +718,8 @@ public class PlayerTreeScreen extends Screen {
             dragging = false;
             if (button == 0 && dragged <= DRAG_THRESHOLD) {
                 PlayerTreeNode node = nodeAt(mouseX, mouseY);
-                if (node != null && PlayerTree.state(stats, node) == PlayerTree.State.AVAILABLE) learn(node);
+                if (node == PlayerTreeNode.AURA) com.moonDark.client.ClientHooks.toggleAuraLook();
+                else if (node != null && PlayerTree.state(stats, node) == PlayerTree.State.AVAILABLE) learn(node);
             }
             return true;
         }

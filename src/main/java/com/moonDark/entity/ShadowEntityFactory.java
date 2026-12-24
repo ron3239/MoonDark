@@ -24,7 +24,7 @@ public class ShadowEntityFactory {
     public static ShadowEntity createTemporaryFromMob(LivingEntity original, Player owner) {
         ShadowRole role = ShadowAssignments.role(original.getType());
         WarriorType type = ShadowAssignments.template(original.getType());
-        if (type == null) type = role == ShadowRole.MAGE ? WarriorType.MAGE : WarriorType.WARRIOR;
+        if (type == null) type = WarriorType.body(role);
         ShadowEntity warrior = type.createTemporary(original, owner);
         warrior.setRole(role);
         warrior.setOrigin(net.minecraft.world.entity.EntityType.getKey(original.getType()).toString(),

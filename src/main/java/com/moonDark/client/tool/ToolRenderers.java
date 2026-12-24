@@ -99,33 +99,82 @@ public final class ToolRenderers {
         }
     }
 
-    /** Пелена в проёме Врат: своя анимированная текстура (tools/storage_gate/gen.py) раскрывается от середины и светится сама. */
+    /**
+     * Портал в проёме Врат: из ядра вверх пробегает светящаяся трещина и рваными краями расходится до столбов,
+     * при разборке так же стягивается обратно. Рисуется пиксельными клетками своей анимированной текстуры
+     * (tools/storage_gate/gen.py); раскрытый целиком — одним прямоугольником.
+     */
     private static final class Veil implements BlockEntityRenderer<StorageGateBlockEntity> {
 
         private static final net.minecraft.resources.ResourceLocation TEXTURE =
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MoonDark.MOD_ID, "block/storage_gate_veil");
+        /** Клеток по стороне проёма 3 × 3 блока: клетка — два пикселя текстуры. */
+        private static final int N = 24;
+        private static final float CELL = 3F / N;
+        /** Когда открывается каждая клетка, 0…1. */
+        private static final float[] OPENS = new float[N * N];
+
+        static {
+            java.util.Random random = new java.util.Random(20);
+            float[] jag = new float[N];
+            float walk = 0;
+            for (int row = 0; row < N; row++) {
+                walk = Mth.clamp(walk + (random.nextFloat() - 0.5F) * 2.6F, -2.5F, 2.5F);
+                jag[row] = walk;
+            }
+            for (int row = 0; row < N; row++) {
+                for (int col = 0; col < N; col++) {
+                    float side = Math.abs(col - (N - 1) / 2F - jag[row]) / (N / 2F + 2.5F), up = row / (float) (N - 1);
+                    float rag = (float) (Math.sin(row * 1.1 + (col < N / 2 ? 0 : 2)) * 0.05 + (random.nextFloat() - 0.5) * 0.1);
+                    OPENS[row * N + col] = Mth.clamp(0.3F * up + 0.62F * (float) Math.pow(side, 0.75) + rag, 0.01F, 0.92F);
+                }
+            }
+        }
 
         @Override
         public void render(StorageGateBlockEntity be, float pt, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
             float k = Mth.lerp(pt, be.veilOld, be.veil);
             if (k <= 0.01F) return;
-            k = 1 - (1 - k) * (1 - k);
             Direction right = be.facing().getClockWise(), front = be.facing();
-            float w = 1.5F * k, h = 1.5F * k, cy = 2.5F;
             var atlas = net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS;
             var sprite = Minecraft.getInstance().getTextureAtlas(atlas).apply(TEXTURE);
             VertexConsumer out = buffers.getBuffer(RenderType.beaconBeam(atlas, false));
             Matrix4f m = pose.last().pose();
+            if (k >= 0.999F) {
+                for (int side = -1; side <= 1; side += 2) quad(out, m, right, front, side, 0.06F, -1.5F, -1.5F, 1.5F, 1.5F, sprite, 0xFFFFFFFF);
+                return;
+            }
             for (int side = -1; side <= 1; side += 2) {
-                float dx = front.getStepX() * 0.06F * side, dz = front.getStepZ() * 0.06F * side;
-                for (int i = 0; i < 4; i++) {
-                    float u = (i == 0 || i == 3 ? -1 : 1) * side * w, v = i < 2 ? -h : h;
-                    // С обеих сторон рисунок одинаковый, не зеркальный
-                    out.addVertex(m, 0.5F + right.getStepX() * u + dx, cy + v, 0.5F + right.getStepZ() * u + dz)
-                            .setColor(0xFFFFFFFF).setUv(sprite.getU(0.5F - side * u / 3), sprite.getV(0.5F - v / 3))
-                            .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0)
-                            .setNormal(front.getStepX() * side, 0, front.getStepZ() * side);
+                for (int i = 0; i < N * N; i++) {
+                    if (OPENS[i] > k) continue;
+                    float u = i % N * CELL - 1.5F, v = i / N * CELL - 1.5F;
+                    quad(out, m, right, front, side, 0.06F, u, v, u + CELL, v + CELL, sprite, 0xFFFFFFFF);
                 }
+            }
+            // Светящаяся кромка: клетки, открывшиеся только что
+            VertexConsumer glow = buffers.getBuffer(RenderType.lightning());
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < N * N; i++) {
+                    float age = (k - OPENS[i]) / 0.1F;
+                    if (age < 0 || age > 1) continue;
+                    float u = i % N * CELL - 1.5F, v = i / N * CELL - 1.5F;
+                    int a = (int) (230 * (1 - age));
+                    quad(glow, m, right, front, side, 0.07F, u, v, u + CELL, v + CELL, null, a << 24 | 0xD9A8FF);
+                }
+            }
+        }
+
+        /** С обеих сторон рисунок одинаковый, не зеркальный. */
+        private static void quad(VertexConsumer out, Matrix4f m, Direction right, Direction front, int side, float off, float u0, float v0, float u1, float v1,
+                                 @org.jetbrains.annotations.Nullable net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, int color) {
+            float dx = front.getStepX() * off * side, dz = front.getStepZ() * off * side;
+            for (int i = 0; i < 4; i++) {
+                float t = (i == 0 || i == 3 ? u0 : u1) * side, v = i < 2 ? v0 : v1;
+                out.addVertex(m, 0.5F + right.getStepX() * t + dx, 2.5F + v, 0.5F + right.getStepZ() * t + dz).setColor(color);
+                if (sprite == null) continue;
+                out.setUv(sprite.getU(0.5F - side * t / 3), sprite.getV(0.5F - v / 3))
+                        .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0)
+                        .setNormal(front.getStepX() * side, 0, front.getStepZ() * side);
             }
         }
 

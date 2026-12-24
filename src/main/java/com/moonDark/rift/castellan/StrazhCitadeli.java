@@ -1,5 +1,7 @@
 package com.moonDark.rift.castellan;
 
+import com.moonDark.rift.RiftBoss;
+import com.moonDark.rift.RiftTheme;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -45,7 +47,7 @@ import java.util.UUID;
  * </ol>
  * Взломанный — элитный танк: спереди держит удар (урон ×0,4).
  */
-public class StrazhCitadeli extends CastellanBoss {
+public class StrazhCitadeli extends RiftBoss {
 
     private static final EntityDataAccessor<Boolean> AEGIS = SynchedEntityData.defineId(StrazhCitadeli.class, EntityDataSerializers.BOOLEAN);
     static final DustParticleOptions WARN = new DustParticleOptions(new Vector3f(1.0F, 0.25F, 0.2F), 2.0F);
@@ -99,6 +101,11 @@ public class StrazhCitadeli extends CastellanBoss {
     @Override
     public boolean boneHidden(String bone) {
         return bone.equals("rings") && !aegis();
+    }
+
+    @Override
+    public RiftTheme theme() {
+        return RiftTheme.CASTELLAN;
     }
 
     @Override

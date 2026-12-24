@@ -1,7 +1,7 @@
 """Снаряжение Кузни владений (правки 8): значки предметов, слои брони, модели предметов.
 
-Четыре ступени — сумерки, тень, пустота, легат: силуэты общие, палитра своя. Чем выше ступень,
-тем темнее металл и ярче акцент (у Легата — золото с фиолетом).
+Четыре ступени — сумерки, тень, пустота, легат: рисунки в art.py, у каждой ступени свой силуэт и палитра.
+Чем выше ступень, тем темнее металл и ярче акцент (у Легата — золото с фиолетом).
 Запуск из корня проекта: python tools/shadow_gear/gen.py
 """
 import json
@@ -9,6 +9,8 @@ import os
 import random
 
 from PIL import Image
+
+from art import ART, rows
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "moon_dark")
 ITEM_TEX = os.path.join(ROOT, "textures", "item")
@@ -21,210 +23,119 @@ def c(h):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
 
 
+# o — контур, m — металл от тени к блику, g — акцент (тень, тело, блик), p — свечение, h — рукоять (тень, свет)
 GRADES = {
-    "dusk": {"o": c("1a1620"), "m": c("4a4556"), "l": c("767088"), "g": c("8a6ab0"), "h": c("3a2a22"), "p": c("8a6ab0")},
-    "shade": {"o": c("140f1a"), "m": c("3a3048"), "l": c("62527a"), "g": c("a060f0"), "h": c("2a1e2e"), "p": c("c58af7")},
-    "void": {"o": c("0a080e"), "m": c("23202d"), "l": c("444058"), "g": c("c070ff"), "h": c("1a1420"), "p": c("e8b8ff")},
-    "legate": {"o": c("08060a"), "m": c("1e1a24"), "l": c("4a4058"), "g": c("d8a840"), "h": c("2a1a10"), "p": c("b060ff")},
+    "dusk": {"o": c("17131d"), "m": [c(x) for x in ("2c2836", "3f3a4c", "565166", "787189", "a8a2ba")],
+             "g": [c(x) for x in ("4d3a6b", "7a5ca3", "a98bd0")], "p": c("c4a8ec"), "h": [c("33251f"), c("59412f")]},
+    "shade": {"o": c("120c19"), "m": [c(x) for x in ("221a2e", "33284a", "4a3b68", "6b578f", "9c86c4")],
+              "g": [c(x) for x in ("5a2590", "8d42d8", "c07dff")], "p": c("e2b5ff"), "h": [c("251a2b"), c("463050")]},
+    "void": {"o": c("07060b"), "m": [c(x) for x in ("131119", "1f1c2a", "302b41", "4a4363", "7a6f9e")],
+             "g": [c(x) for x in ("5c1fa0", "9a3bf2", "cf86ff")], "p": c("f0d2ff"), "h": [c("17121d"), c("332840")]},
+    "legate": {"o": c("080509"), "m": [c(x) for x in ("141019", "211b29", "332a40", "51436a", "82719f")],
+               "g": [c(x) for x in ("85501c", "cf9a35", "ffe08a")], "p": c("b765ff"), "h": [c("2a1709"), c("5a3417")]},
 }
 
-ART = {
-    "sword": [
-        "................",
-        ".............oo.",
-        "............olgo",
-        "...........olmo.",
-        "..........olmo..",
-        ".........olmo...",
-        "........olmo....",
-        ".......olmo.....",
-        "..oo..olmo......",
-        "..ogoolmo.......",
-        "...oggmo........",
-        "....ohgo........",
-        "...ohoogo.......",
-        "..oho..oo.......",
-        ".opo............",
-        ".oo.............",
-    ],
-    "axe": [
-        "................",
-        "....ooooo.......",
-        "...ogllmmo......",
-        "..oglmmmmo......",
-        "..olmmmmoho.....",
-        "..olmmmohho.....",
-        "..ogmmmoho......",
-        "...ogooho.......",
-        "....o.oho.......",
-        "......oho.......",
-        ".....oho........",
-        ".....oho........",
-        "....oho.........",
-        "....oho.........",
-        "...opo..........",
-        "...oo...........",
-    ],
-    "helmet": [
-        "................",
-        "................",
-        "................",
-        ".....oooooo.....",
-        "....ollllllo....",
-        "...olmmggmmlo...",
-        "...olmmmmmmlo...",
-        "...olmoooomlo...",
-        "...olmo..omlo...",
-        "...ogmo..omgo...",
-        "...oooo..oooo...",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-    ],
-    "chestplate": [
-        "................",
-        "................",
-        "..oooo....oooo..",
-        ".ollmoooooomllo.",
-        ".olmmlllllmmmlo.",
-        ".olmmmmggmmmmlo.",
-        ".oooomgmmgmoooo.",
-        "....olmggmlo....",
-        "....olmmmmlo....",
-        "....olmggmlo....",
-        "....olmmmmlo....",
-        "....ollllllo....",
-        "....oooooooo....",
-        "................",
-        "................",
-        "................",
-    ],
-    "leggings": [
-        "................",
-        "................",
-        "....oooooooo....",
-        "....ollggllo....",
-        "....olmmmmlo....",
-        "....olmooolo....",
-        "....olmo.olo....",
-        "....olmo.olo....",
-        "....ogmo.ogo....",
-        "....olmo.olo....",
-        "....olmo.olo....",
-        "....oooo.ooo....",
-        "................",
-        "................",
-        "................",
-        "................",
-    ],
-    "boots": [
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-        "...oooo..oooo...",
-        "...olmo..olmo...",
-        "...olmo..olmo...",
-        "...ogmo..ogmo...",
-        "..oolmo.oolmo...",
-        ".ollmmo.ollmmo..",
-        ".oooooo.oooooo..",
-        "................",
-        "................",
-        "................",
-    ],
-}
+
+def color(pal, ch):
+    if ch in "12345":
+        return pal["m"][int(ch) - 1]
+    if ch in "kgG":
+        return pal["g"]["kgG".index(ch)]
+    if ch in "hH":
+        return pal["h"]["hH".index(ch)]
+    return pal["p"] if ch == "P" else pal["o"]
 
 
 def icon(grade, piece):
-    pal = GRADES[grade]
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    rnd = random.Random(hash((grade, piece)) & 0xFFFF)
-    for y, row in enumerate(ART[piece]):
+    for y, row in enumerate(rows(piece, grade)):
         for x, ch in enumerate(row):
-            if ch == ".":
-                continue
-            col = pal[ch]
-            if ch == "m" and rnd.random() < 0.15:
-                col = pal["l"]
-            img.putpixel((x, y), col)
-    # У старших ступеней — искра на акценте
-    if grade in ("void", "legate"):
-        for y, row in enumerate(ART[piece]):
-            x = row.find("g")
-            if x >= 0:
-                img.putpixel((x, y), pal["p"])
-                break
+            if ch != ".":
+                img.putpixel((x, y), color(GRADES[grade], ch))
     img.save(os.path.join(ITEM_TEX, f"{grade}_{piece}.png"))
 
 
 # ===== Слои брони 64 × 32 (раскладка ванильной брони) =====
 
-def face(img, pal, x0, y0, w, h, rnd, accent_rows=(), edge=True):
-    for y in range(y0, y0 + h):
-        for x in range(x0, x0 + w):
-            col = pal["m"] if rnd.random() > 0.2 else pal["l"]
-            if edge and (x in (x0, x0 + w - 1) or y in (y0, y0 + h - 1)):
+def plate(img, pal, x0, y0, w, h, rnd, light=0, bands=(), rune=None):
+    """Грань доспеха: светлее сверху и слева, темнее к низу; пояски акцента и шов под ними."""
+    for y in range(h):
+        for x in range(w):
+            t = 3.2 + light - 2.0 * y / max(1, h - 1) - (0.7 if x == w - 1 else 0) + (0.6 if x == 0 else 0) + rnd.uniform(-0.35, 0.35)
+            col = pal["m"][max(0, min(4, round(t)))]
+            if y == h - 1:
                 col = pal["o"]
-            img.putpixel((x, y), col)
-    for ry in accent_rows:
-        if 0 <= ry < h:
-            for x in range(x0 + 1, x0 + w - 1):
-                img.putpixel((x, y0 + ry), pal["g"])
+            if y in bands:
+                col = pal["g"][2 if x == 1 else 0 if x == w - 1 else 1]
+            elif y - 1 in bands:
+                col = pal["o"]
+            img.putpixel((x0 + x, y0 + y), col)
+    for x, y, ch in rune or ():
+        img.putpixel((x0 + x, y0 + y), color(pal, ch))
 
 
-def cube(img, pal, u, v, w, h, d, rnd, front_accent=()):
+def cube(img, pal, u, v, w, h, d, rnd, bands=(), rune=None):
     """Развёртка куба w × h × d от (u, v): верх/низ, затем правая, перед, левая, зад."""
-    face(img, pal, u + d, v, w, d, rnd)
-    face(img, pal, u + d + w, v, w, d, rnd)
-    face(img, pal, u, v + d, d, h, rnd)
-    face(img, pal, u + d, v + d, w, h, rnd, front_accent)
-    face(img, pal, u + d + w, v + d, d, h, rnd)
-    face(img, pal, u + d + w + d, v + d, w, h, rnd)
+    plate(img, pal, u + d, v, w, d, rnd, light=0.6)
+    plate(img, pal, u + d + w, v, w, d, rnd, light=-1.5)
+    plate(img, pal, u, v + d, d, h, rnd, bands=bands)
+    plate(img, pal, u + d, v + d, w, h, rnd, light=0.3, bands=bands, rune=rune)
+    plate(img, pal, u + d + w, v + d, d, h, rnd, light=-0.4, bands=bands)
+    plate(img, pal, u + d + w + d, v + d, w, h, rnd, light=-0.2, bands=bands)
+
+
+def art(text):
+    return [(x, y, ch) for y, row in enumerate(text.split("/")) for x, ch in enumerate(row) if ch != "."]
+
+
+# Лицевые рисунки: шлем 8 × 8 и нагрудник 8 × 12
+VISOR = {
+    "dusk": art("......../......../...kk.../gggggggg/3oooooo2/3oHHHHo2/3oHHHHo2/33oooo22"),
+    "shade": art("..g..g../.gG..Gg./..gggg../5kgggGk3/4oooooo2/4oPooPo2/43ogko22/.33oo22."),
+    "void": art("...PP.../...PP.../..5PP4../Gk5PP4kG/4oooooo2/4PPooPP2/43oGGo22/.3oPPo2."),
+    "legate": art("gG.PP.Gg/gggPPggg/kgggggkk/5444g332/4oooooo2/4oPooPo2/4gogkog2/gg.oo.kg"),
+}
+CHEST = {
+    "dusk": art("5.HHHH.3/......../...kk.../..kGgk../...kk.../......../......../......../gggGgggk/ooooooo."),
+    "shade": art("g.HHHH.g/gg....gg/.gg..gg./..gGgg../..gPPg../...gg.../..g..g../......../ggGPPggk/oooooooo"),
+    "void": art("P.HHHH.P/PP....PP/.PP..PP./..PPPP../..PPPP../...PP.../...PP.../..G..G../kgGPPGgk/oooooooo"),
+    "legate": art("gHHHHHHg/Gg.gg.gG/.gggggg./..gPPg../..gPPg../..gGgk../.g.gk.g./g......g/gGgPPggk/oooooooo"),
+}
 
 
 def armor_layers(grade):
     pal = GRADES[grade]
     rnd = random.Random(len(grade) * 97)
     l1 = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-    # Шлем: голова 8×8×8, прорезь забрала и акцент над ней
-    cube(l1, pal, 0, 0, 8, 8, 8, rnd)
-    for x in range(9, 15):
-        l1.putpixel((x, 12), pal["o"])
-        l1.putpixel((x, 10), pal["g"])
-    # Нагрудник: тело 8×12×4 — руна на груди
-    cube(l1, pal, 16, 16, 8, 12, 4, rnd, front_accent=(2,))
-    for (x, y) in ((23, 23), (24, 24), (23, 25), (24, 25), (23, 26)):
-        l1.putpixel((x, y), pal["g"])
-    # Наплечники: рука 4×12×4, светлее сверху
-    cube(l1, pal, 40, 16, 4, 12, 4, rnd, front_accent=(3,))
-    # Ботинки: нижние 5 рядов ноги 4×12×4
-    for y in range(16, 27):
-        for x in range(0, 16):
-            pass
-    for x in range(0, 16):
+    cube(l1, pal, 0, 0, 8, 8, 8, rnd, bands=(3,), rune=VISOR[grade])
+    cube(l1, pal, 16, 16, 8, 12, 4, rnd, bands=(8,), rune=CHEST[grade])
+    # Наплечник в три пластины и наруч
+    cube(l1, pal, 40, 16, 4, 12, 4, rnd, bands=(3, 9))
+    if grade in ("void", "legate"):
+        for x in (45, 46):
+            l1.putpixel((x, 22), pal["p"])
+    # Ботинки: нижние 5 рядов ноги 4 × 12 × 4
+    for x in range(16):
         for y in range(27, 32):
-            l1.putpixel((x, y), pal["o"] if y in (27, 31) else (pal["m"] if rnd.random() > 0.25 else pal["l"]))
-    for x in range(4, 8):
-        l1.putpixel((x, 28), pal["g"])
+            col = pal["g"][2 if x % 4 == 1 else 1] if y == 27 else pal["o"] if y in (28, 31) else pal["m"][max(0, 3 - (y - 29) - (x > 7) + (x % 4 == 0))]
+            l1.putpixel((x, y), col)
     l1.save(os.path.join(ARMOR_TEX, f"{grade}_layer_1.png"))
 
     l2 = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-    # Поножи: нога 4×12×4 целиком, кроме ступни
-    cube(l2, pal, 0, 16, 4, 12, 4, rnd, front_accent=(4,))
-    for x in range(0, 16):
+    # Поножи: нога 4 × 12 × 4 до ступни, наколенник поясом
+    cube(l2, pal, 0, 16, 4, 12, 4, rnd, bands=(5,))
+    for x in range(16):
         for y in range(29, 32):
             l2.putpixel((x, y), (0, 0, 0, 0))
-    # Пояс: верхние ряды тела
+    # Пояс с пряжкой
     for x in range(16, 40):
-        for y in range(20, 23):
-            l2.putpixel((x, y), pal["o"] if y == 22 else pal["l"])
-    for x in range(22, 26):
-        l2.putpixel((x, 21), pal["g"])
+        l2.putpixel((x, 28), pal["g"][1 + (x % 5 == 0)])
+        l2.putpixel((x, 29), pal["m"][2])
+        l2.putpixel((x, 30), pal["m"][1])
+        l2.putpixel((x, 31), pal["o"])
+    for x in (23, 24):
+        l2.putpixel((x, 28), pal["p"])
+        l2.putpixel((x, 29), pal["g"][2])
     l2.save(os.path.join(ARMOR_TEX, f"{grade}_layer_2.png"))
 
 

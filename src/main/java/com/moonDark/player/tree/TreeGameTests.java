@@ -55,14 +55,22 @@ public final class TreeGameTests {
         }
     }
 
-    /** Без «Ауры» закрыто всё, кроме «Владений»; цепочка идёт по порядку; узлу нужны все родители и уровень. */
+    /** Ветви открыты сразу, узлы ауры — только вместе с ней; цепочка идёт по порядку; узлу нужны все родители и уровень. */
     @GameTest(template = PLATFORM)
     public static void treeStartsFromAura(GameTestHelper helper) {
         MonarchStats stats = new MonarchStats();
         stats.setLevel(100);
         for (PlayerTreeNode n : PlayerTreeNode.values()) {
-            PlayerTree.State want = n == PlayerTreeNode.DOMAIN ? PlayerTree.State.AVAILABLE : PlayerTree.State.LOCKED;
+            boolean bound = n == PlayerTreeNode.AURA || n.needsAura();
+            helper.assertTrue(PlayerTree.visible(stats, n) != bound, "До пробуждения Ауры узел " + n + (bound ? " скрыт" : " виден"));
+            PlayerTree.State want = !bound && n.parents().isEmpty() ? PlayerTree.State.AVAILABLE : PlayerTree.State.LOCKED;
             helper.assertTrue(PlayerTree.state(stats, n) == want, "До пробуждения Ауры: " + n + " = " + PlayerTree.state(stats, n));
+        }
+        MonarchStats plain = new MonarchStats();
+        plain.setLevel(100);
+        learnAll(plain);
+        for (PlayerTreeNode n : PlayerTreeNode.values()) {
+            helper.assertTrue(plain.hasNode(n) == PlayerTree.visible(plain, n), "Без Ауры изучается всё, что видно: " + n);
         }
         stats.grantNode(PlayerTreeNode.AURA);
         helper.assertTrue(stats.getTreeSpent() == 0, "Аура очков не стоит");
@@ -181,7 +189,8 @@ public final class TreeGameTests {
         ServerPlayer player = monarch(helper, 30);
         try {
             helper.assertTrue(MonarchDefense.auraLimit(player) == 0, "До пробуждения ауры нет");
-            helper.assertFalse(PlayerTree.learn(player, node("damage_1")), "До пробуждения ветви закрыты");
+            helper.assertTrue(PlayerTree.learn(player, node("damage_1")), "Ветви открыты и без ауры");
+            helper.assertFalse(PlayerTree.learn(player, node("aura_capacity_1")), "Узлы ауры до пробуждения закрыты");
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(com.moonDark.item.Items.AURA_CORE.get()));
             player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
             helper.assertTrue(player.getMainHandItem().isEmpty(), "Ядро израсходовано");

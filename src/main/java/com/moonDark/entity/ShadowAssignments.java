@@ -144,7 +144,7 @@ public final class ShadowAssignments extends SimpleJsonResourceReloadListener {
         if (name.equals("moon_dark:shadow_warrior")) name = "swordsman";
         for (ShadowRole role : ShadowRole.values()) {
             if (role == ShadowRole.UNASSIGNED || !role.id().equals(name)) continue;
-            WarriorType body = role == ShadowRole.MAGE ? WarriorType.MAGE : WarriorType.WARRIOR;
+            WarriorType body = WarriorType.body(role);
             boolean ownBody = role == ShadowRole.SWORDSMAN || role == ShadowRole.MAGE;
             return new Assignment(role, model.equals("shadow") || (ownBody && !model.equals("original")) ? body : null);
         }

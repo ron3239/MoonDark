@@ -175,7 +175,7 @@ final class RiftScenario {
             entry(p).use(p);
         });
         r.expect("в Бездне глубины V", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
-        r.expect("глубина V: 6–8 боевых комнат и один зал босса (Jigsaw)", 5, p -> inst(p).rooms() >= 6 && inst(p).rooms() <= 8
+        r.expect("глубина V: 12–14 боевых комнат и один зал босса (Jigsaw)", 5, p -> inst(p).rooms() >= com.moonDark.rift.RiftDungeon.roomCount(5) && inst(p).rooms() <= com.moonDark.rift.RiftDungeon.roomCount(5) + 2
                 && rooms(p).size() == inst(p).rooms() && bosses(p) == 1, RiftScenario::mobsState);
         r.expect("выходы боевой комнаты закрыты решёткой", 5, p -> gatesAre(p, gatedRoom(p), st -> st.is(com.moonDark.block.ThemeBlocks.get(com.moonDark.block.ThemeBlocks.Theme.CITADEL, com.moonDark.block.ThemeBlocks.Form.GRATE))), RiftScenario::mobsState);
         r.waitTicks(10);
@@ -200,7 +200,7 @@ final class RiftScenario {
         });
         r.waitTicks(4);
         r.shot("dungeon_passage");
-        r.repeat("пройти остальные комнаты", 1600, p -> {
+        r.repeat("пройти остальные комнаты", 3600, p -> {
             RiftInstance i = inst(p);
             if (!roomMobs(p).isEmpty()) {
                 roomMobs(p).forEach(Mob::kill);
@@ -216,7 +216,7 @@ final class RiftScenario {
                         && p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss && boss.isAlive() && boss.hasCustomName(),
                 RiftScenario::mobsState);
         r.expect("босс Кастелана — Командор или Страж, арена — зал босса", 5,
-                p -> p.serverLevel().getEntity(inst(p).boss()) instanceof com.moonDark.rift.castellan.CastellanBoss boss
+                p -> p.serverLevel().getEntity(inst(p).boss()) instanceof com.moonDark.rift.RiftBoss boss
                         && boss.arenaBox() != null && boss.arenaBox().equals(bossRoom(p).box()),
                 RiftScenario::mobsState);
         r.expect("здоровье босса Цитадели ×4 (без множителя заместителей)", 5, p -> p.serverLevel().getEntity(inst(p).boss()) instanceof Mob boss
@@ -284,7 +284,7 @@ final class RiftScenario {
             entry(p).use(p);
         });
         r.expect("в Царапине", 100, p -> RiftManager.isRiftLevel(p.level()), RiftScenario::state);
-        r.expect("глубина I: 2–4 боевые комнаты и один зал босса", 5, p -> inst(p).rooms() >= 2 && inst(p).rooms() <= 4
+        r.expect("глубина I: 6–8 боевых комнат и один зал босса", 5, p -> inst(p).rooms() >= com.moonDark.rift.RiftDungeon.roomCount(1) && inst(p).rooms() <= com.moonDark.rift.RiftDungeon.roomCount(1) + 2
                 && bosses(p) == 1, RiftScenario::mobsState);
         r.server("в первую комнату", p -> {
             dungeonStart = inst(p).start().below();
@@ -500,7 +500,7 @@ final class RiftScenario {
             for (RiftEntity a : list) {
                 double d = Math.sqrt(a.distanceToSqr(p.getX(), a.getY(), p.getZ()));
                 if (d < 23 || d > 65) return false;
-                if (a.stage().ordinal() < RiftStage.CRACK.ordinal() || a.stage().ordinal() > RiftStage.CLEFT.ordinal() || a.theme() != RiftTheme.CASTELLAN) return false;
+                if (a.stage().ordinal() < RiftStage.CRACK.ordinal() || a.stage().ordinal() > RiftStage.CLEFT.ordinal() || !a.theme().natural()) return false;
                 for (RiftEntity b : list) if (a != b && a.distanceTo(b) < 95) return false;
             }
             return true;

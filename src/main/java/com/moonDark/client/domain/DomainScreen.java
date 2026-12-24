@@ -558,7 +558,7 @@ public class DomainScreen extends Screen {
         if (b.type == BuildingType.ALTAR && !b.hasRole(com.moonDark.entity.ShadowRole.MAGE)) {
             int nx = x + slotsX0 + Math.min(slots, perRow) * step + 4;
             String need = Component.translatable("gui.moon_dark.domain.need_mage").getString();
-            g.drawString(font, font.plainSubstrByWidth(need, x + CARD_W - pad - nx), nx, wy0 + 5, UiTheme.BAD);
+            g.drawString(font, font.plainSubstrByWidth(need, x + CARD_W - pad - nx), nx, wy0 + 5, UiTheme.WARN);
         }
         hits.add(new Hit(x, y, x + CARD_W, y + h, NOTHING, List.of()));
     }

@@ -4,7 +4,7 @@
 """
 import math
 
-from lib import (CHAIN, Template as Base, Theme, box, build, cylinder, disc, ellipsoid, entries, pillar_state, ramp, slab, stairs)
+from lib import (CHAIN, Template as Base, Theme, box, build, cylinder, disc, ellipsoid, entries, pillar_state, ramp, slab, stairs, wild)
 
 BR, TI, PA, CH = (f"moon_dark:star_{k}" for k in ("bricks", "tiles", "panel", "chiseled"))
 PI = pillar_state("moon_dark:star_pillar")
@@ -355,6 +355,40 @@ def astrolabe():
     return t
 
 
+def desert(t):
+    """Пески под ночным небом: внизу песчаник пластами, выше — звёзды."""
+    def f(x, y, z, role):
+        r = t.rnd.random()
+        if role == "floor":
+            return CUT if r < 0.12 else "minecraft:sandstone" if r < 0.3 else SAND
+        if y > 5:
+            return night(t)
+        return AU if y == 5 and r < 0.3 else BR if y >= 4 or r < 0.2 else CUT if (y + round(math.sin(x * 0.3) + math.sin(z * 0.3))) % 3 == 0 else SAND
+    return f
+
+
+def wild_small():
+    t = Template("wild_small", 29, 14, 27, "combat")
+    air = {p for p in ellipsoid(14, 1, 13, 13, 11, 12, 1) if p[1] < 13}
+    return wild(t, air, [(14, 1, 26, "south"), (0, 1, 13, "west"), (28, 1, 13, "east")], desert(t), 10)
+
+
+def wild_large():
+    t = Template("wild_large", 41, 18, 37, "combat")
+    air = ellipsoid(15, 1, 20, 14, 14, 15, 1) | ellipsoid(27, 1, 15, 13, 15, 14, 1)
+    air = {p for p in air if 0 < p[0] < 40 and 0 < p[2] < 36 and p[1] < 17}
+    return wild(t, air, [(27, 1, 0, "north"), (15, 1, 36, "south"), (0, 1, 20, "west"), (40, 1, 15, "east")], desert(t), 14)
+
+
+def wild_long():
+    t = Template("wild_long", 27, 15, 43, "combat")
+    air = set()
+    for z in range(2, 42):
+        air |= {(x, y, zz) for x, y, zz in ellipsoid(round(13 + 3 * math.sin(z / 41 * math.tau)), 1, z, 9, 10 + round(2 * math.sin(z * 0.3)), 1, 1) if zz == z}
+    air = {p for p in air if 0 < p[0] < 26 and p[1] < 14}
+    return wild(t, air, [(13, 1, 0, "north"), (13, 1, 42, "south")], desert(t), 12)
+
+
 def vault():
     t = Template("vault", 15, 11, 15, "vault")
     c = 7
@@ -570,7 +604,8 @@ def corridor_bridge():
     return t
 
 
-ROOMS = [(observatory, 3), (dragon_nest, 3), (sky_bridges, 2), (colonnade, 3), (star_well, 2), (hoard, 2), (astrolabe, 2), (vault, 2)]
+ROOMS = [(observatory, 3), (dragon_nest, 3), (sky_bridges, 2), (colonnade, 3), (star_well, 2), (hoard, 2), (astrolabe, 2), (vault, 2),
+         (wild_small, 5), (wild_large, 5), (wild_long, 4)]
 CORRIDORS = [(corridor_straight, 3), (corridor_long, 2), (corridor_curve, 3), (corridor_t, 2), (corridor_rotunda, 1), (corridor_stairs, 2), (corridor_bridge, 2)]
 
 

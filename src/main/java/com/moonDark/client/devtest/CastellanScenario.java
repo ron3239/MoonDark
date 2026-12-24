@@ -8,7 +8,7 @@ import com.moonDark.hackvisual.ShadowMark;
 import com.moonDark.playerclass.PlayerClasses;
 import com.moonDark.rift.RiftDungeon;
 import com.moonDark.rift.RiftTheme;
-import com.moonDark.rift.castellan.CastellanConstruct;
+import com.moonDark.rift.RiftMob;
 import com.moonDark.rift.castellan.Klinkovik;
 import com.moonDark.rift.castellan.PorshnevoyTaran;
 import com.moonDark.rift.castellan.RemontnyAvtomat;
@@ -41,7 +41,7 @@ final class CastellanScenario {
 
     private static final int Z = 40;
     private static final List<Entity> SPAWNED = new ArrayList<>();
-    private static final List<CastellanConstruct> SHOW = new ArrayList<>();
+    private static final List<RiftMob> SHOW = new ArrayList<>();
     private static Klinkovik[] line = new Klinkovik[3];
     private static Topornik axe;
     private static Mob wardA, wardB;
@@ -127,10 +127,10 @@ final class CastellanScenario {
         r.server("витрина: пять конструктов", p -> {
             SHOW.clear();
             double[] xs = {61.5, 65.5, 69.5, 74, 79.5};
-            List<EntityType<? extends CastellanConstruct>> types = List.of(ModEntities.KLINKOVIK.get(), ModEntities.TOPORNIK.get(),
+            List<EntityType<? extends RiftMob>> types = List.of(ModEntities.KLINKOVIK.get(), ModEntities.TOPORNIK.get(),
                     ModEntities.SNAYPER.get(), ModEntities.REMONTNY_AVTOMAT.get(), ModEntities.PORSHNEVOY_TARAN.get());
             for (int i = 0; i < types.size(); i++) {
-                CastellanConstruct c = spawn(p, types.get(i), xs[i], Z + 0.5, 0);
+                RiftMob c = spawn(p, types.get(i), xs[i], Z + 0.5, 0);
                 c.setNoAi(true);
                 SHOW.add(c);
             }
@@ -146,14 +146,14 @@ final class CastellanScenario {
         for (int i = 0; i < names.length; i++) {
             int k = i;
             r.server("крупно: " + names[k], p -> {
-                CastellanConstruct c = SHOW.get(k);
+                RiftMob c = SHOW.get(k);
                 lookAt(p, c.getX() - 1.0, -60 + c.getBbHeight() * 0.6 - 1.2, c.getZ() + dist[k], c);
             });
             r.waitTicks(15);
             r.shot("close_" + names[k]);
         }
         r.server("взломанный облик", p -> {
-            for (CastellanConstruct c : SHOW) ShadowMark.set(c, true);
+            for (RiftMob c : SHOW) ShadowMark.set(c, true);
             view(p, 70.5, -58.2, Z + 9.5, 180, 8);
         });
         r.waitTicks(30);
@@ -223,7 +223,7 @@ final class CastellanScenario {
         });
         r.expect("снайпер встаёт на колено и целится", 120, p -> {
             p.setHealth(p.getMaxHealth());
-            return sniper.constructPose() == CastellanConstruct.POSE_AIM;
+            return sniper.constructPose() == RiftMob.POSE_AIM;
         }, p -> "поза " + sniper.constructPose() + " цель " + name(sniper.getTarget()));
         r.waitTicks(14);
         r.shot("sniper_aim");
@@ -272,7 +272,7 @@ final class CastellanScenario {
             repair.invulnerableTime = 0;
             repair.hurt(p.damageSources().playerAttack(p), 12);
         });
-        r.expect("сильный удар прерывает зарядку", 5, p -> !repair.charging() && repair.constructPose() == CastellanConstruct.POSE_NONE,
+        r.expect("сильный удар прерывает зарядку", 5, p -> !repair.charging() && repair.constructPose() == RiftMob.POSE_NONE,
                 p -> "поза " + repair.constructPose());
         r.waitTicks(80);
         r.expect("прерванная волна не лечит", 5, p -> patient.getHealth() < 5, p -> "клинковик " + hp(patient));

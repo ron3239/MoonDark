@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 /**
- * Состояние прохождения данжа 40-го дня (attachment {@code moon_dark:dungeon_session}).
+ * Состояние прохождения данжа 20-го дня (attachment {@code moon_dark:dungeon_session}).
  * <p>
  * Хранится на игроке и копируется при смерти, поэтому прохождение переживает смерть,
  * выход из игры и перезапуск сервера: игрок возвращается к началу текущего испытания.

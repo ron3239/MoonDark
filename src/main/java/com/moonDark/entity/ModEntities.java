@@ -35,6 +35,24 @@ public class ModEntities {
                             .sized(0.6f, 1.8f)
                             .build("shadow_mage"));
 
+    public static final Supplier<EntityType<com.moonDark.entity.shadowType.ShadowTemplateEntity>> SHADOW_HEALER =
+            ENTITIES.register("shadow_healer",
+                    () -> EntityType.Builder.<com.moonDark.entity.shadowType.ShadowTemplateEntity>of((t, l) -> new com.moonDark.entity.shadowType.ShadowTemplateEntity(t, l, com.moonDark.entity.shadowType.ShadowTemplateEntity.Kind.HEALER), MobCategory.MONSTER)
+                            .sized(0.6f, 1.95f)
+                            .build("shadow_healer"));
+
+    public static final Supplier<EntityType<com.moonDark.entity.shadowType.ShadowTemplateEntity>> SHADOW_TANK =
+            ENTITIES.register("shadow_tank",
+                    () -> EntityType.Builder.<com.moonDark.entity.shadowType.ShadowTemplateEntity>of((t, l) -> new com.moonDark.entity.shadowType.ShadowTemplateEntity(t, l, com.moonDark.entity.shadowType.ShadowTemplateEntity.Kind.TANK), MobCategory.MONSTER)
+                            .sized(1.0f, 2.2f)
+                            .build("shadow_tank"));
+
+    public static final Supplier<EntityType<com.moonDark.entity.shadowType.ShadowTemplateEntity>> SHADOW_ARTISAN =
+            ENTITIES.register("shadow_artisan",
+                    () -> EntityType.Builder.<com.moonDark.entity.shadowType.ShadowTemplateEntity>of((t, l) -> new com.moonDark.entity.shadowType.ShadowTemplateEntity(t, l, com.moonDark.entity.shadowType.ShadowTemplateEntity.Kind.ARTISAN), MobCategory.MONSTER)
+                            .sized(0.6f, 1.95f)
+                            .build("shadow_artisan"));
+
     public static final Supplier<EntityType<ReaperKnightEntity>> REAPER_KNIGHT =
             ENTITIES.register("reaper_knight",
                     () -> EntityType.Builder.of(ReaperKnightEntity::new, MobCategory.MONSTER)
@@ -198,5 +216,76 @@ public class ModEntities {
                             .clientTrackingRange(12)
                             .fireImmune()
                             .build("strazh_citadeli"));
+
+    // ===== Мобы Аскадара и фигуры Малхора =====
+
+    public static final Supplier<EntityType<com.moonDark.rift.askadar.DrakeOhotnik>> DRAKE_OHOTNIK =
+            ENTITIES.register("drake_ohotnik",
+                    () -> EntityType.Builder.<com.moonDark.rift.askadar.DrakeOhotnik>of(com.moonDark.rift.askadar.DrakeOhotnik::new, MobCategory.MONSTER)
+                            .sized(0.9f, 1.75f)
+                            .clientTrackingRange(10)
+                            .build("drake_ohotnik"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.askadar.DrakonStrazh>> DRAKON_STRAZH =
+            ENTITIES.register("drakon_strazh",
+                    () -> EntityType.Builder.<com.moonDark.rift.askadar.DrakonStrazh>of(com.moonDark.rift.askadar.DrakonStrazh::new, MobCategory.MONSTER)
+                            .sized(1.9f, 2.3f)
+                            .clientTrackingRange(10)
+                            .fireImmune()
+                            .build("drakon_strazh"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.askadar.ZvezdnyZmey>> ZVEZDNY_ZMEY =
+            ENTITIES.register("zvezdny_zmey",
+                    () -> EntityType.Builder.<com.moonDark.rift.askadar.ZvezdnyZmey>of(com.moonDark.rift.askadar.ZvezdnyZmey::new, MobCategory.MONSTER)
+                            .sized(1.2f, 1.3f)
+                            .clientTrackingRange(12)
+                            .build("zvezdny_zmey"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.askadar.ZvezdnyStarejshina>> ZVEZDNY_STAREJSHINA =
+            ENTITIES.register("zvezdny_starejshina",
+                    () -> EntityType.Builder.<com.moonDark.rift.askadar.ZvezdnyStarejshina>of(com.moonDark.rift.askadar.ZvezdnyStarejshina::new, MobCategory.MONSTER)
+                            .sized(3.0f, 6.6f)
+                            .clientTrackingRange(14)
+                            .fireImmune()
+                            .build("zvezdny_starejshina"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.askadar.ZatmennyKristall>> ZATMENNY_KRISTALL =
+            ENTITIES.register("zatmenny_kristall",
+                    () -> EntityType.Builder.<com.moonDark.rift.askadar.ZatmennyKristall>of(com.moonDark.rift.askadar.ZatmennyKristall::new, MobCategory.MONSTER)
+                            .sized(1.0f, 2.0f)
+                            .clientTrackingRange(12)
+                            .fireImmune()
+                            .build("zatmenny_kristall"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.malkhor.Figura>> OSKOLOK_PESHKA =
+            ENTITIES.register("oskolok_peshka",
+                    () -> EntityType.Builder.<com.moonDark.rift.malkhor.Figura>of((t, l) -> new com.moonDark.rift.malkhor.Figura(t, l, com.moonDark.rift.malkhor.Figura.Kind.PAWN), MobCategory.MONSTER)
+                            .sized(0.7f, 1.3f)
+                            .clientTrackingRange(10)
+                            .build("oskolok_peshka"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.malkhor.Figura>> SLEPOY_SLON =
+            ENTITIES.register("slepoy_slon",
+                    () -> EntityType.Builder.<com.moonDark.rift.malkhor.Figura>of((t, l) -> new com.moonDark.rift.malkhor.Figura(t, l, com.moonDark.rift.malkhor.Figura.Kind.BISHOP), MobCategory.MONSTER)
+                            .sized(0.8f, 2.5f)
+                            .clientTrackingRange(10)
+                            .build("slepoy_slon"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.malkhor.Figura>> PUSTAYA_LADYA =
+            ENTITIES.register("pustaya_ladya",
+                    () -> EntityType.Builder.<com.moonDark.rift.malkhor.Figura>of((t, l) -> new com.moonDark.rift.malkhor.Figura(t, l, com.moonDark.rift.malkhor.Figura.Kind.ROOK), MobCategory.MONSTER)
+                            .sized(1.6f, 2.4f)
+                            .clientTrackingRange(10)
+                            .fireImmune()
+                            .build("pustaya_ladya"));
+
+    public static final Supplier<EntityType<com.moonDark.rift.malkhor.BezymyannyFerz>> BEZYMYANNY_FERZ =
+            ENTITIES.register("bezymyanny_ferz",
+                    () -> EntityType.Builder.<com.moonDark.rift.malkhor.BezymyannyFerz>of(com.moonDark.rift.malkhor.BezymyannyFerz::new, MobCategory.MONSTER)
+                            .sized(1.6f, 4.4f)
+                            .clientTrackingRange(12)
+                            .fireImmune()
+                            .build("bezymyanny_ferz"));
+
 
 }
